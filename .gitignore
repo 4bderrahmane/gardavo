@@ -1,0 +1,42 @@
+# Gradle
+.gradle/
+build/
+
+# Kotlin
+.kotlin/
+
+# IDEs and editors
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/
+.fleet/
+
+# Android
+local.properties
+*.apk
+*.aab
+*.ap_
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Signing keys and secrets
+*.jks
+*.keystore
+keystore.properties
+.env
+
+# JVM crash reports, heap dumps, and logs
+hs_err_pid*
+*.hprof
+*.log
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Local AI agent settings
+.claude/settings.local.json
