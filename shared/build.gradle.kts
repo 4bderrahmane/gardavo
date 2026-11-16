@@ -28,14 +28,26 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
+            implementation(libs.compose.foundation.layout)
             implementation(libs.compose.material)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.runtime.saveable)
             implementation(libs.compose.ui)
+            implementation(libs.compose.ui.graphics)
+            implementation(libs.compose.ui.text)
+            implementation(libs.compose.ui.unit)
+            implementation(libs.kotlincrypto.hmac.sha2)
+            implementation(libs.kotlincrypto.random.crypto.rand)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.core)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.ktor.client.cio)
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.websockets)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.core)
+            implementation(libs.ktor.server.websockets)
+            implementation(libs.ktor.websockets)
         }
 
         commonTest.dependencies {
@@ -45,10 +57,11 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation(libs.ktor.server.core)
-            implementation(libs.ktor.server.cio)
-            implementation(libs.ktor.server.websockets)
             implementation(libs.oshi.core)
+        }
+
+        jvmTest.dependencies {
+            implementation(libs.compose.ui.test)
         }
     }
 }

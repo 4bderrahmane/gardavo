@@ -21,5 +21,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.runtime)
 }
