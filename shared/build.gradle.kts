@@ -73,3 +73,16 @@ compose.desktop {
         mainClass = "com.gardavo.MainKt"
     }
 }
+
+// The demo reuses everything Compose configures for the desktop run task and only adds the flag.
+tasks.register<JavaExec>("runDemo") {
+    group = "application"
+    description = "Runs the desktop two-panel demo that shows both roles side by side."
+    val desktopRun = tasks.named<JavaExec>("run").get()
+    dependsOn(desktopRun.dependsOn)
+    classpath = desktopRun.classpath
+    mainClass.set(desktopRun.mainClass)
+    javaLauncher.set(desktopRun.javaLauncher)
+    jvmArgs(desktopRun.jvmArgs)
+    args("--demo")
+}
