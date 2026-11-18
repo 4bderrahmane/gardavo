@@ -1,0 +1,226 @@
+package com.gardavo.transport
+
+import com.gardavo.engine.Role
+import com.gardavo.protocol.DeviceIdentity
+import com.gardavo.protocol.HandshakeFailure
+import com.gardavo.protocol.ListenerTrust
+import com.gardavo.protocol.Message
+import com.gardavo.protocol.SecureConnection
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.application.serverConfig
+import io.ktor.server.cio.CIO
+import io.ktor.server.cio.CIOApplicationEngine
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.connector
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.close
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Each accepted socket authenticates independently against [trust]. Only a newly secured socket can replace
+ * the active peer.
+ */
+class WebSocketServerTransport(
+    private val identity: DeviceIdentity,
+    private val role: Role,
+    private val trust: ListenerTrust,
+    private val bindHost: String = "0.0.0.0",
+    private val requestedPort: Int = PairingDetails.DEFAULT_PORT,
+    private val handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
+) : Transport {
+    private val inbox = Channel<Message>(Channel.BUFFERED)
+    private val _connected = MutableStateFlow(false)
+    private val _secured = MutableStateFlow(false)
+    private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
+    private val sessionMutex = Mutex()
+    private val openSessions = linkedSetOf<WebSocketSession>()
+    private val securedSessions = linkedMapOf<WebSocketSession, SecureConnection>()
+    private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
+    private var boundPort: Int = requestedPort
+
+    /** Messages delivered by authenticated sockets. */
+    override val incoming: Flow<Message> = inbox.receiveAsFlow()
+
+    /** True while any accepted socket is open. */
+    override val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+    /** True while a secured peer socket is open. */
+    override val secured: StateFlow<Boolean> = _secured.asStateFlow()
+
+    /** Latest refusal reported while there was no secured peer. */
+    override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
+
+    /** Actual port after [start], including any fallback from a busy port. */
+    val listeningPort: Int
+        get() = boundPort
+
+    /** Starts listening and returns the bound port. */
+    suspend fun start(): Int {
+        if (server != null) return boundPort
+        val created =
+            runCatching { createAndStartServer(requestedPort) }
+                .recoverCatching { error ->
+                    if (requestedPort != 0) {
+                        createAndStartServer(0)
+                    } else {
+                        throw error
+                    }
+                }.getOrThrow()
+        server = created
+        boundPort =
+            created.engine
+                .resolvedConnectors()
+                .first()
+                .port
+        return boundPort
+    }
+
+    private fun createAndStartServer(port: Int): EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration> {
+        val config =
+            serverConfig {
+                // Startup already reports a bind failure. An unhandled second report from the engine would
+                // terminate the Android process.
+                parentCoroutineContext = CoroutineExceptionHandler { _, _ -> }
+                module { secureEachSocket() }
+            }
+        val created =
+            embeddedServer(CIO, config) {
+                connector {
+                    host = bindHost
+                    this.port = port
+                }
+            }
+        try {
+            created.start(wait = false)
+        } catch (error: Throwable) {
+            runCatching { created.stop(gracePeriodMillis = 0L, timeoutMillis = 0L) }
+            throw error
+        }
+        return created
+    }
+
+    private fun Application.secureEachSocket() {
+        install(WebSockets) {
+            pingPeriodMillis = KEEP_ALIVE_PING_MILLIS
+            timeoutMillis = KEEP_ALIVE_TIMEOUT_MILLIS
+        }
+        routing {
+            webSocket(PairingDetails.WEBSOCKET_PATH) {
+                val socket = this
+                val connection = SecureConnection.listener(identity, role, trust)
+                sessionMutex.withLock {
+                    openSessions.add(socket)
+                    _connected.value = true
+                }
+                try {
+                    val failure =
+                        connection.serve(
+                            nextFrame = { socket.nextText() },
+                            sendFrame = { socket.send(Frame.Text(it)) },
+                            handshakeTimeoutMillis = handshakeTimeoutMillis,
+                            onSecured = { promote(socket, connection) },
+                            onMessage = { inbox.send(it) },
+                        )
+                    if (failure != null) {
+                        sessionMutex.withLock {
+                            if (securedSessions.isEmpty()) _securityFailure.value = failure
+                        }
+                    }
+                } finally {
+                    sessionMutex.withLock { forgetLocked(socket) }
+                }
+            }
+        }
+    }
+
+    // The newest secured socket replaces older ones: the peer has reconnected.
+    private suspend fun promote(
+        socket: WebSocketSession,
+        connection: SecureConnection,
+    ) {
+        val replaced =
+            sessionMutex.withLock {
+                val older = securedSessions.keys.toList()
+                securedSessions.clear()
+                securedSessions[socket] = connection
+                _securityFailure.value = null
+                _secured.value = true
+                older
+            }
+        for (older in replaced) {
+            runCatching { older.close() }
+        }
+    }
+
+    private fun forgetLocked(socket: WebSocketSession) {
+        openSessions.remove(socket)
+        securedSessions.remove(socket)
+        _connected.value = openSessions.isNotEmpty()
+        _secured.value = securedSessions.isNotEmpty()
+    }
+
+    /** Sends to secured sockets and evicts any whose send fails. */
+    override suspend fun send(message: Message) {
+        val sessions = sessionMutex.withLock { securedSessions.toList() }
+        if (sessions.isEmpty()) return
+        val failed = mutableListOf<WebSocketSession>()
+        for ((socket, connection) in sessions) {
+            val frame = connection.seal(message) ?: continue
+            try {
+                socket.send(Frame.Text(frame))
+            } catch (_: CancellationException) {
+                // A closing socket cancels its own channel. Only the caller's cancellation propagates.
+                currentCoroutineContext().ensureActive()
+                failed.add(socket)
+            } catch (_: Throwable) {
+                failed.add(socket)
+            }
+        }
+        if (failed.isNotEmpty()) {
+            sessionMutex.withLock { failed.forEach { forgetLocked(it) } }
+        }
+    }
+
+    /** Disconnects all peers and clears the last refusal while keeping the listener running. */
+    suspend fun disconnectPeer() {
+        val sessions =
+            sessionMutex.withLock {
+                val current = openSessions.toList()
+                openSessions.clear()
+                securedSessions.clear()
+                _connected.value = false
+                _secured.value = false
+                _securityFailure.value = null
+                current
+            }
+        for (session in sessions) {
+            runCatching { session.close() }
+        }
+    }
+
+    /** Stops the WebSocket server and closes any connected session. */
+    fun close() {
+        _connected.value = false
+        _secured.value = false
+        val currentServer = server
+        server = null
+        currentServer?.stop(gracePeriodMillis = 50L, timeoutMillis = 200L)
+    }
+}
