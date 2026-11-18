@@ -25,3 +25,15 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
 }
+
+tasks.register<Exec>("runDebug") {
+    group = "application"
+    description = "Installs the debug app on the connected device or emulator and starts it."
+    dependsOn("installDebug")
+    executable(
+        androidComponents.sdkComponents.adb
+            .get()
+            .asFile,
+    )
+    args("shell", "am", "start", "-n", "${android.defaultConfig.applicationId}/.MainActivity")
+}
