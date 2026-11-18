@@ -51,3 +51,10 @@ tasks.register<JavaExec>("ktlintFormat") {
 tasks.named("check") {
     dependsOn(ktlintCheck)
 }
+
+tasks.register("verify") {
+    group = "verification"
+    description = "Runs every check in every project and builds the Android debug APK, as CI does."
+    // A bare "check" here is only the root project's own check, which runs ktlint alone.
+    dependsOn("check", ":shared:check", ":androidApp:check", ":androidApp:assembleDebug")
+}

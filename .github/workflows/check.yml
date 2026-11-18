@@ -20,4 +20,4 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
       - name: Run checks and build the debug APK
-        run: xvfb-run -a ./gradlew --no-daemon check :androidApp:assembleDebug
+        run: xvfb-run -a ./gradlew --no-daemon verify
