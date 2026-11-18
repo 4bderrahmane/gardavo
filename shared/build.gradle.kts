@@ -17,7 +17,7 @@ kotlin {
     android {
         namespace = "com.gardavo.shared"
         compileSdk = 37
-        minSdk = 24
+        minSdk = 26
         withHostTest {}
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -37,6 +37,8 @@ kotlin {
             implementation(libs.compose.ui.graphics)
             implementation(libs.compose.ui.text)
             implementation(libs.compose.ui.unit)
+            implementation(libs.cryptography.core)
+            implementation(libs.cryptography.provider.optimal)
             implementation(libs.kotlincrypto.hmac.sha2)
             implementation(libs.kotlincrypto.random.crypto.rand)
             implementation(libs.kotlinx.coroutines.core)
