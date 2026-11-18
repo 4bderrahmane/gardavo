@@ -58,3 +58,41 @@ tasks.register("verify") {
     // A bare "check" here is only the root project's own check, which runs ktlint alone.
     dependsOn("check", ":shared:check", ":androidApp:check", ":androidApp:assembleDebug")
 }
+
+// Short names for the commands in the README, so nobody has to know which module owns a task.
+
+tasks.register("desktop") {
+    group = "application"
+    description = "Runs the Gardavo desktop app."
+    dependsOn(":shared:run")
+}
+
+tasks.register("demo") {
+    group = "application"
+    description = "Runs the desktop two-panel demo that shows both roles side by side."
+    dependsOn(":shared:runDemo")
+}
+
+tasks.register("android") {
+    group = "application"
+    description = "Installs the Android debug app on the connected device or emulator and starts it."
+    dependsOn(":androidApp:runDebug")
+}
+
+tasks.register("lint") {
+    group = "verification"
+    description = "Runs ktlint and Android lint without running the tests."
+    dependsOn(ktlintCheck, ":androidApp:lint")
+}
+
+tasks.register("format") {
+    group = "formatting"
+    description = "Formats Gardavo Kotlin sources and build scripts with ktlint."
+    dependsOn("ktlintFormat")
+}
+
+tasks.register("tests") {
+    group = "verification"
+    description = "Runs the shared tests on the JVM and the Android host."
+    dependsOn(":shared:allTests")
+}
