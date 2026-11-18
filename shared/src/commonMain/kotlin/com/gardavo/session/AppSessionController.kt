@@ -87,17 +87,16 @@ class AppSessionController(
     /** Error from loading or saving the device identity. */
     val identityError: StateFlow<String?> = _identityError.asStateFlow()
 
-    // If storage fails, this run can still use a temporary identity.
+    // If storage fails, this run can still use a temporary identity. Its fingerprint is not
+    // published, because it would change on the next launch.
     private val identityLoad =
         controllerScope.async {
-            val identity =
-                runCatching { DeviceIdentity.loadOrCreate(identityStore) }
-                    .getOrElse {
-                        _identityError.value = "This device's identity key could not be saved."
-                        DeviceIdentity.generate()
-                    }
-            _deviceFingerprint.value = identity.publicKey.fingerprint
-            identity
+            runCatching { DeviceIdentity.loadOrCreate(identityStore) }
+                .onSuccess { _deviceFingerprint.value = it.publicKey.fingerprint }
+                .getOrElse {
+                    _identityError.value = "This device's identity key could not be saved."
+                    DeviceIdentity.generate()
+                }
         }
 
     /** Screen input goes to the active runtime. The next session uses the latest host adapters. */
