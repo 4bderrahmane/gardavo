@@ -32,13 +32,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-/** Owns navigation, pairing, and the transport and [GuardRuntime] for the active role. */
 class AppSessionController(
     private var sensors: Sensors,
     private var alarmPlayer: AlarmPlayer,
     private var keepAlive: SessionKeepAlive = NoOpSessionKeepAlive,
     private var lanAddressProvider: LanAddressProvider = LoopbackLanAddressProvider,
     private val identityStore: IdentityStore = InMemoryIdentityStore(),
+    private val settingsStore: SettingsStore = InMemorySettingsStore(),
     private val timeProvider: TimeProvider = SystemTimeProvider,
     private val requestedServerPort: Int = PairingDetails.DEFAULT_PORT,
     parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -47,7 +47,11 @@ class AppSessionController(
         CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     private val _selectedRole = MutableStateFlow<Role?>(null)
-    private val _config = MutableStateFlow(GuardConfig())
+    private val _settingsOpen = MutableStateFlow(false)
+    private val savedSettings = decodeSettings(runCatching { settingsStore.read() }.getOrNull())
+    private val _config = MutableStateFlow(savedSettings.config)
+    private val _appearance = MutableStateFlow(savedSettings.appearance)
+    private val _settingsError = MutableStateFlow<String?>(null)
     private val _runtime = MutableStateFlow<GuardRuntime?>(null)
     private val _transport = MutableStateFlow<Transport?>(null)
     private val _pairingDetails = MutableStateFlow<PairingDetails?>(null)
@@ -63,28 +67,28 @@ class AppSessionController(
     /** Null on the home screen. */
     val selectedRole: StateFlow<Role?> = _selectedRole.asStateFlow()
 
-    /** Timings applied when a guard runtime starts. */
+    val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
+
     val config: StateFlow<GuardConfig> = _config.asStateFlow()
+
+    val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
+    /** Set when the latest settings could not be saved. They still apply until the app closes. */
+    val settingsError: StateFlow<String?> = _settingsError.asStateFlow()
 
     /** Null until the guarded runtime starts or a watcher supplies a valid ticket. */
     val runtime: StateFlow<GuardRuntime?> = _runtime.asStateFlow()
 
-    /** Link used by the current role. */
     val transport: StateFlow<Transport?> = _transport.asStateFlow()
 
-    /** Ticket issued by the guard or accepted by the watcher. */
     val pairingDetails: StateFlow<PairingDetails?> = _pairingDetails.asStateFlow()
 
-    /** Latest ticket or listener setup error. */
     val setupError: StateFlow<String?> = _setupError.asStateFlow()
 
-    /** True once the listener has bound its port. */
     val serverReady: StateFlow<Boolean> = _serverReady.asStateFlow()
 
-    /** Null until the device identity is available. */
     val deviceFingerprint: StateFlow<String?> = _deviceFingerprint.asStateFlow()
 
-    /** Error from loading or saving the device identity. */
     val identityError: StateFlow<String?> = _identityError.asStateFlow()
 
     // If storage fails, this run can still use a temporary identity. Its fingerprint is not
@@ -116,28 +120,38 @@ class AppSessionController(
         this.lanAddressProvider = lanAddressProvider
     }
 
-    /** Updates an idle runtime in place so the paired peer stays verified. */
-    fun updateTimings(
-        countdownMillis: Long = _config.value.countdownMillis,
-        graceMillis: Long = _config.value.graceMillis,
-    ) {
-        require(countdownMillis > 0L) { "Countdown duration must be positive." }
-        require(graceMillis > 0L) { "Grace duration must be positive." }
-        val activeRuntime = _runtime.value
-        if (activeRuntime != null &&
-            activeRuntime.role == Role.GUARDED &&
-            !activeRuntime.updateTimings(countdownMillis, graceMillis)
-        ) {
-            return
+    /** Opens the settings page over the current screen. Ignored while a session is running. */
+    fun openSettings() {
+        if (_runtime.value?.sessionActive?.value != true) {
+            _settingsOpen.value = true
         }
-        _config.value =
-            _config.value.copy(
-                countdownMillis = countdownMillis,
-                graceMillis = graceMillis,
-            )
     }
 
-    /** Enters the guarded role, starts the WebSocket listener, and prepares a fresh pairing ticket. */
+    fun closeSettings() {
+        _settingsOpen.value = false
+    }
+
+    /**
+     * Saves [settings] and applies them to an idle runtime in place, so a paired peer stays verified. Returns
+     * false, and changes nothing, while a session is running.
+     */
+    fun updateSettings(settings: GuardConfig): Boolean {
+        require(isUsableSettings(settings)) { "Settings need positive timings, and input must stay on." }
+        val activeRuntime = _runtime.value
+        if (activeRuntime != null && !activeRuntime.updateConfig(settings)) {
+            return false
+        }
+        _config.value = settings
+        saveSettings()
+        return true
+    }
+
+    /** Switches every screen to [appearance] at once and saves the choice. Allowed at any time. */
+    fun updateAppearance(appearance: Appearance) {
+        _appearance.value = appearance
+        saveSettings()
+    }
+
     fun startGuardedSession() {
         disposeActiveSessionResources()
         _setupError.value = null
@@ -209,14 +223,12 @@ class AppSessionController(
         replaceGuardedRuntime(server)
     }
 
-    /** Enters the watcher setup screen where the owner can paste or enter a pairing ticket. */
     fun startWatcherSession() {
         disposeActiveSessionResources()
         _setupError.value = null
         _selectedRole.value = Role.WATCHER
     }
 
-    /** Connects the watcher runtime to the peer identified by [ticket]. */
     fun connectWatcherTicket(ticket: String): Result<PairingDetails> {
         val parsedResult = PairingDetails.parseTicketResult(ticket)
         val details =
@@ -256,30 +268,34 @@ class AppSessionController(
         return Result.success(details)
     }
 
-    /** Retries the watcher's WebSocket connection using the currently configured ticket. */
     fun retryWatcherConnection() {
         _setupError.value = null
         clientTransport?.retry()
     }
 
-    /** Clears the current watcher connection so the owner can edit or replace the ticket. */
     fun editWatcherTicket() {
         disposeActiveSessionResources()
         _setupError.value = null
         _selectedRole.value = Role.WATCHER
     }
 
-    /** Disposes the active runtime, transport, and audio, returning to the home screen. */
     fun leaveSession() {
         disposeActiveSessionResources()
         _setupError.value = null
         _selectedRole.value = null
     }
 
-    /** Permanently closes the controller and cancels its background scope. */
     fun close() {
         leaveSession()
         controllerScope.cancel()
+    }
+
+    private fun saveSettings() {
+        val settings = StoredSettings(config = _config.value, appearance = _appearance.value)
+        _settingsError.value =
+            runCatching { settingsStore.write(encodeSettings(settings)) }
+                .exceptionOrNull()
+                ?.let { "These settings could not be saved. They apply until the app closes." }
     }
 
     // Startup begins loading the identity. A session started immediately may still need to wait.

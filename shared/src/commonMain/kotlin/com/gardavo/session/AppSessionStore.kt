@@ -12,13 +12,13 @@ object AppSessionStore {
     private val lock = Any()
     private var retained: AppSessionController? = null
 
-    /** Returns the retained [AppSessionController] or creates one with the supplied adapters. */
     fun getOrCreate(
         sensors: Sensors,
         alarmPlayer: AlarmPlayer,
         keepAlive: SessionKeepAlive,
         lanAddressProvider: LanAddressProvider,
         identityStore: IdentityStore = InMemoryIdentityStore(),
+        settingsStore: SettingsStore = InMemorySettingsStore(),
     ): AppSessionController =
         synchronized(lock) {
             val existing = retained
@@ -37,11 +37,11 @@ object AppSessionStore {
                     keepAlive = keepAlive,
                     lanAddressProvider = lanAddressProvider,
                     identityStore = identityStore,
+                    settingsStore = settingsStore,
                 ).also { retained = it }
             }
         }
 
-    /** Disposes and clears any retained [AppSessionController]. */
     fun clear() {
         synchronized(lock) {
             retained?.close()

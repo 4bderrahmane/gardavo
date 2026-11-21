@@ -44,16 +44,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** End-to-end runtime tests using virtual time, in-memory transport, and simulated sensors. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GuardRuntimeTest {
-    /** The default clock uses the Unix epoch expected by the reducers. */
     @Test
     fun systemTimeProviderReturnsPositiveEpochMilliseconds() {
         assertTrue(SystemTimeProvider.nowMillis() > 0L)
     }
 
-    /** PIN disarm stops monitoring and silences both roles. */
     @Test
     fun armTriggerAndCorrectPinDisarmsAndStopsSessionJobs() =
         runTest {
@@ -143,7 +140,6 @@ class GuardRuntimeTest {
             assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
         }
 
-    /** Checks local grace expiry and remote disarm with independent alarm players. */
     @Test
     fun armTriggerAndGraceExpirySoundsAlarmOnBothSidesUntilRemoteDisarm() =
         runTest {
@@ -220,7 +216,6 @@ class GuardRuntimeTest {
             assertFalse(watcher.sessionActive.value)
         }
 
-    /** Advances virtual time past the heartbeat deadline after traffic stops. */
     @Test
     fun linkLossRaisesLinkLostAlarmOnWatcher() =
         runTest {
@@ -282,7 +277,6 @@ class GuardRuntimeTest {
             assertTrue(watcherAlarm.playing)
         }
 
-    /** A relay records real encrypted frames and delivers selected frames to the watcher a second time. */
     @Test
     fun replayedTamperedAndReflectedFramesAreDroppedWithoutReachingReducer() =
         runTest {
@@ -303,7 +297,6 @@ class GuardRuntimeTest {
             watcher.startWatching()
             runCurrent()
 
-            // Record a heartbeat the watcher accepted.
             advanceTimeBy(500L)
             link.guardEnd.send(Message.Heartbeat)
             runCurrent()
@@ -311,7 +304,6 @@ class GuardRuntimeTest {
             val heartbeatFrame = link.framesFromGuard.last()
             assertFalse("Heartbeat" in heartbeatFrame)
 
-            // A replay must leave the original heartbeat timestamp intact.
             advanceTimeBy(500L)
             link.injectToWatcher(heartbeatFrame)
             runCurrent()
@@ -344,7 +336,6 @@ class GuardRuntimeTest {
             assertTrue(watcherAlarm.playing)
         }
 
-    /** Snapshot failures before and after arming exercise different recovery paths. */
     @Test
     fun failedBaselineRetriesAndFailedPeriodicReadLeavesHeartbeatsRunningWhileCloseReleasesResources() =
         runTest {
@@ -407,7 +398,6 @@ class GuardRuntimeTest {
             runCurrent()
             assertEquals(GuardedState.Arming(endsAt = 1_000L, snapshotRequested = false), guarded.guardedState.value)
 
-            // Sensor recovers on the next tick and arms the device.
             shouldThrowSnapshot = false
             advanceTimeBy(100L)
             runCurrent()
@@ -437,7 +427,6 @@ class GuardRuntimeTest {
             assertFalse(keepAlive.active)
         }
 
-    /** Cancellation of a sensor read ends the operation without scheduling a retry. */
     @Test
     fun cancellationDuringSnapshotPropagatesInsteadOfDispatchingSnapshotFailed() =
         runTest {
@@ -469,7 +458,6 @@ class GuardRuntimeTest {
             assertEquals(GuardedState.Arming(endsAt = 100L, snapshotRequested = true), guarded.guardedState.value)
         }
 
-    /** Competing PIN and arm commands straddle the countdown deadline. */
     @Test
     fun secondArmRequestOrSetPinCannotChangeActivePinAndLateCancelLeavesGuardArmed() =
         runTest {
@@ -489,7 +477,6 @@ class GuardRuntimeTest {
                     tickIntervalMillis = 100L,
                 )
 
-            // Cancel while the countdown is still active.
             guarded.requestArm(pin = "1111")
             runCurrent()
             assertIs<GuardedState.Arming>(guarded.guardedState.value)
@@ -497,7 +484,6 @@ class GuardRuntimeTest {
             runCurrent()
             assertEquals(GuardedState.Idle, guarded.guardedState.value)
 
-            // Start a new arming countdown and attempt to overwrite the PIN immediately and while arming.
             guarded.requestArm(pin = "2468")
             guarded.requestArm(pin = "9999")
             assertFalse(guarded.setPin("9999"))
@@ -507,13 +493,12 @@ class GuardRuntimeTest {
             guarded.requestArm(pin = "9999")
             runCurrent()
 
-            // The clock advances even when the countdown state is unchanged.
             advanceTimeBy(300L)
             runCurrent()
             assertIs<GuardedState.Arming>(guarded.guardedState.value)
             assertEquals(300L, guarded.currentTimeMillis.value)
 
-            // Advance past countdown deadline so a late cancel cannot disarm the guard.
+            // Cancel at the exact countdown deadline.
             advanceTimeBy(700L)
             guarded.cancelArming()
             runCurrent()
@@ -523,7 +508,6 @@ class GuardRuntimeTest {
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
 
-            // Only the PIN from the accepted arm request can disarm this session.
             guarded.submitPin("9999")
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
@@ -533,7 +517,6 @@ class GuardRuntimeTest {
             assertEquals(GuardedState.Idle, guarded.guardedState.value)
         }
 
-    /** Waits through the standard countdown while the paired watcher is still idle. */
     @Test
     fun peerReadinessFollowsTheSecuredLinkAndDefaultCountdownCausesNoLinkLossAlarm() =
         runTest {
@@ -598,7 +581,6 @@ class GuardRuntimeTest {
             assertTrue(watcherAlarm.playing)
         }
 
-    /** Drops a request and resynchronizes both roles across disarm and re-arming. */
     @Test
     fun lostRemoteDisarmRemainsUnconfirmedUntilResolvedAndCannotDisarmNewlyArmedSession() =
         runTest {
@@ -670,7 +652,6 @@ class GuardRuntimeTest {
             assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
             assertEquals(GuardedState.Idle, guarded.guardedState.value)
 
-            // Start another guard session before the watcher can reconnect.
             guarded.requestArm(pin = "2222")
             runCurrent()
             advanceTimeBy(500L)
@@ -693,7 +674,6 @@ class GuardRuntimeTest {
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
 
-            // The old request must leave the new session armed.
             link.restoreLink()
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
@@ -717,7 +697,6 @@ class GuardRuntimeTest {
             assertFalse(watcher.remoteDisarmPending.value)
         }
 
-    /** Delivers a previously unsent, valid watcher request after the guard has armed again. */
     @Test
     fun disarmInFlightCannotEndALaterSessionOnTheSamePairing() =
         runTest {
@@ -796,7 +775,6 @@ class GuardRuntimeTest {
             }
         }
 
-    /** Drops only the disarm confirmation, then checks recovery and reuse of the authenticated pairing. */
     @Test
     fun lostDisarmConfirmationIsResolvedOnReconnectAndTheNextSessionCanDisarm() =
         runTest {
@@ -872,9 +850,8 @@ class GuardRuntimeTest {
             }
         }
 
-    /** Changes idle timings on an existing pairing, then verifies that an active run keeps its config. */
     @Test
-    fun timingUpdateWhileIdleKeepsCountersAndVerifiedPeerAndIsRefusedDuringSession() =
+    fun configUpdateWhileIdleKeepsCountersAndVerifiedPeerAndIsRefusedDuringSession() =
         runTest {
             val config = GuardConfig(countdownMillis = 1_000L, graceMillis = 500L, heartbeatMillis = 400L)
             val (guardedTransport, watcherTransport) = inMemoryTransportPair()
@@ -906,37 +883,45 @@ class GuardRuntimeTest {
             assertTrue(guarded.peerVerified.value)
             assertTrue(watcher.peerVerified.value)
 
-            // An idle timing change retains the authenticated peer.
-            assertTrue(guarded.updateTimings(countdownMillis = 300L, graceMillis = 700L))
-            assertEquals(config.copy(countdownMillis = 300L, graceMillis = 700L), guarded.config.value)
+            // An idle change retains the authenticated peer. Movement is switched off for this session.
+            val updated =
+                config.copy(
+                    countdownMillis = 300L,
+                    graceMillis = 700L,
+                    triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.MOTION,
+                )
+            assertTrue(guarded.updateConfig(updated))
+            assertEquals(updated, guarded.config.value)
             assertTrue(guarded.peerVerified.value)
+            assertTrue(watcher.updateConfig(config.copy(missedHeartbeatThreshold = 5)))
+            assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
 
             guarded.requestArm(pin = "4826")
             runCurrent()
             assertEquals(GuardedState.Arming(endsAt = 300L), guarded.guardedState.value)
-            assertFalse(guarded.updateTimings(countdownMillis = 5_000L, graceMillis = 5_000L))
+            assertFalse(guarded.updateConfig(config))
 
-            // The watcher accepts the Arm announcement that follows the timing change.
+            // The watcher accepts the Arm announcement that follows the change, then refuses changes too.
             advanceTimeBy(300L)
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
             assertIs<WatcherState.Watching>(watcher.watcherState.value)
+            assertFalse(watcher.updateConfig(config))
+            assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
 
             sensors.emit(SensorEvent.MotionDetected)
             runCurrent()
+            assertIs<GuardedState.Armed>(guarded.guardedState.value)
+            sensors.reportInput()
+            runCurrent()
             assertEquals(
-                GuardedState.Suspicious(reason = TriggerReason.MOTION, deadline = 1_000L),
+                GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 1_000L),
                 guarded.guardedState.value,
             )
-            assertFalse(guarded.updateTimings(countdownMillis = 5_000L, graceMillis = 5_000L))
-            assertEquals(config.copy(countdownMillis = 300L, graceMillis = 700L), guarded.config.value)
-
-            assertFailsWith<IllegalStateException> {
-                watcher.updateTimings(countdownMillis = 300L, graceMillis = 700L)
-            }
+            assertFalse(guarded.updateConfig(config))
+            assertEquals(updated, guarded.config.value)
         }
 
-    /** A restored connection clears the previous handshake timeout. */
     @Test
     fun silentPeerIsReportedAfterHandshakeTimeoutAndClearedOnceAConnectionIsSecured() =
         runTest {
@@ -965,7 +950,6 @@ class GuardRuntimeTest {
             runCurrent()
             assertTrue(guarded.peerAuthFailed.value)
 
-            // Start the peer on a new connection to clear the earlier failure.
             link.startWatcherEnd()
             val watcher =
                 GuardRuntime(
@@ -987,7 +971,6 @@ class GuardRuntimeTest {
             assertFalse(guarded.peerAuthFailed.value)
             assertFalse(watcher.peerAuthFailed.value)
 
-            // A dropped link forgets the verification, and a restored one earns it again.
             link.cut()
             runCurrent()
             assertFalse(guarded.peerVerified.value)
@@ -1002,7 +985,6 @@ class GuardRuntimeTest {
             assertFalse(watcher.peerAuthFailed.value)
         }
 
-    /** A closed transport channel leaves later session ticks running. */
     @Test
     fun sendThatFailsWithAChannelCancellationDoesNotStopTheSessionTicker() =
         runTest {
@@ -1079,7 +1061,6 @@ class GuardRuntimeTest {
     }
 }
 
-/** Two secure endpoints with a relay that can record, delay, and inject frames. */
 private class RelayedSecureLink(
     private val scope: CoroutineScope,
     handshakeTimeoutMillis: Long = 5_000L,

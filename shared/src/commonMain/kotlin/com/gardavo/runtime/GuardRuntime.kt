@@ -38,7 +38,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-/** Guard session last announced to the watcher, including its countdown. */
 internal data class WatchedSession(
     val id: Long,
     val armed: Boolean,
@@ -47,10 +46,8 @@ internal data class WatchedSession(
 /** Serializes events for one session and executes reducer effects in order. */
 @OptIn(ExperimentalAtomicApi::class)
 class GuardRuntime(
-    /** This device's role for the session. */
     val role: Role,
     config: GuardConfig,
-    /** Sensor adapter shared with the armed screen for input reporting. */
     internal val sensors: Sensors,
     transport: Transport,
     private val alarmPlayer: AlarmPlayer,
@@ -97,34 +94,26 @@ class GuardRuntime(
     /** Remains available while a remote disarm awaits confirmation. */
     internal val watchedSession: StateFlow<WatchedSession?> = observedSession.asStateFlow()
 
-    /** Timings used by the reducers. Only an idle guard can change them. */
+    /** Settings used by the reducers. They change only while the runtime is idle. */
     val config: StateFlow<GuardConfig> = _config.asStateFlow()
 
-    /** Latest state published by the guarded reducer. */
     val guardedState: StateFlow<GuardedState> = _guardedState.asStateFlow()
 
-    /** Latest state published by the watcher reducer. */
     val watcherState: StateFlow<WatcherState> = _watcherState.asStateFlow()
 
-    /** Visibility requested by the guarded reducer's screen effects. */
     val armedScreenVisible: StateFlow<Boolean> = _armedScreenVisible.asStateFlow()
 
-    /** Latest in-app notice, or null after dismissal. */
     val lastNotification: StateFlow<String?> = _lastNotification.asStateFlow()
 
-    /** True while this runtime owns an active session. */
     val sessionActive: StateFlow<Boolean> = _sessionActive.asStateFlow()
 
-    /** True once the peer authenticates on this connection. */
     val peerVerified: StateFlow<Boolean> = peer.peerVerified
 
-    /** True after a handshake refusal or timeout. */
     val peerAuthFailed: StateFlow<Boolean> = peer.peerAuthFailed
 
     /** True until the guard confirms or reports its current session. */
     val remoteDisarmPending: StateFlow<Boolean> = _remoteDisarmPending.asStateFlow()
 
-    /** Audio availability reported by the local alarm player. */
     val audioAvailable: StateFlow<Boolean> = _audioAvailable.asStateFlow()
 
     /** Latest runtime clock reading for screen deadlines, in epoch milliseconds. */
@@ -228,26 +217,25 @@ class GuardRuntime(
     }
 
     /**
-     * Changes the next session's timings in place, preserving the pairing. Returns false unless the guard is
-     * idle with no arm request pending.
+     * Replaces the settings for the next session in place, preserving the pairing. Returns false unless this
+     * runtime is idle: a guard with no session or arm request pending, or a watcher that is not watching.
      */
-    fun updateTimings(
-        countdownMillis: Long,
-        graceMillis: Long,
-    ): Boolean {
-        check(role == Role.GUARDED) { "Only a guarded runtime can change its timings." }
-        require(countdownMillis > 0L) { "Countdown duration must be positive." }
-        require(graceMillis > 0L) { "Grace duration must be positive." }
+    fun updateConfig(config: GuardConfig): Boolean {
+        require(config.countdownMillis > 0L) { "Countdown duration must be positive." }
+        require(config.graceMillis > 0L) { "Grace duration must be positive." }
+        require(config.heartbeatMillis > 0L) { "Heartbeat interval must be positive." }
+        require(config.missedHeartbeatThreshold > 0) { "Missed heartbeat threshold must be positive." }
         synchronized(idleCommandLock) {
-            if (_guardedState.value != GuardedState.Idle || armInFlight.load()) {
-                return false
-            }
-            _config.value = _config.value.copy(countdownMillis = countdownMillis, graceMillis = graceMillis)
-            return true
+            val idle =
+                when (role) {
+                    Role.GUARDED -> _guardedState.value == GuardedState.Idle && !armInFlight.load()
+                    Role.WATCHER -> _watcherState.value == WatcherState.NotWatching
+                }
+            if (idle) _config.value = config
+            return idle
         }
     }
 
-    /** Returns `true` if the owner has configured a PIN for this guarded runtime. */
     fun hasPinConfigured(): Boolean = pinVault.isConfigured
 
     /** Arms an idle guard with [pin]. A second request cannot replace the PIN already in use. */
@@ -312,7 +300,6 @@ class GuardRuntime(
         }
     }
 
-    /** Verifies [candidate] against the session's PIN and feeds the result to the guarded reducer. */
     fun submitPin(candidate: String) {
         if (role != Role.GUARDED) return
         runtimeScope.launch {
@@ -326,7 +313,6 @@ class GuardRuntime(
         }
     }
 
-    /** Starts watching the guarded peer on a watcher device. */
     fun startWatching() {
         check(role == Role.WATCHER) { "Only a watcher runtime can start watching." }
         runtimeScope.launch {
@@ -356,12 +342,10 @@ class GuardRuntime(
         }
     }
 
-    /** Clears the in-app notification. */
     fun dismissNotification() {
         _lastNotification.value = null
     }
 
-    /** Serializes a guarded event with pending runtime work. */
     internal suspend fun dispatchGuarded(event: GuardedEvent) {
         if (role != Role.GUARDED) return
         eventMutex.withLock {
@@ -369,7 +353,6 @@ class GuardRuntime(
         }
     }
 
-    /** Serializes a watcher event with pending runtime work. */
     internal suspend fun dispatchWatcher(event: WatcherEvent) {
         if (role != Role.WATCHER) return
         eventMutex.withLock {
@@ -377,7 +360,6 @@ class GuardRuntime(
         }
     }
 
-    /** Stops the runtime, silences audio, and cancels all background collectors and session jobs. */
     fun close() {
         sessionJob?.cancel()
         sessionJob = null
@@ -523,7 +505,6 @@ class GuardRuntime(
         }
     }
 
-    // Announces an alarm as either role enters it, and clears the banner when the session ends.
     private fun updateAlarmNotification(
         previousAlarm: TriggerReason?,
         currentAlarm: TriggerReason?,

@@ -1,5 +1,6 @@
 package com.gardavo.session
 
+import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
@@ -15,15 +16,15 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** Session navigation, pairing, adapter retention, and teardown. */
 class AppSessionControllerTest {
-    /** Both roles release their transports when the controllers leave the session. */
     @Test
     fun guardedAndWatcherControllersPairRunSessionAndCleanUpOnExit() {
         runBlocking {
@@ -51,7 +52,11 @@ class AppSessionControllerTest {
                     guardedController.serverReady.first { it }
                 }
 
-                guardedController.updateTimings(countdownMillis = 3_000L, graceMillis = 4_000L)
+                assertTrue(
+                    guardedController.updateSettings(
+                        guardedController.config.value.copy(countdownMillis = 3_000L, graceMillis = 4_000L),
+                    ),
+                )
                 assertEquals(3_000L, guardedController.config.value.countdownMillis)
                 assertEquals(4_000L, guardedController.config.value.graceMillis)
 
@@ -75,7 +80,6 @@ class AppSessionControllerTest {
                     watcherRuntime.peerVerified.first { it }
                 }
 
-                // Leaving the session disposes the runtime, transport, and audio.
                 watcherController.leaveSession()
                 assertNull(watcherController.selectedRole.value)
                 assertNull(watcherController.runtime.value)
@@ -93,9 +97,8 @@ class AppSessionControllerTest {
         }
     }
 
-    /** Changing timings preserves the peer connection and its next arm announcement. */
     @Test
-    fun timingChangeAfterPairingKeepsVerifiedRuntimeAndWatcherStillSeesGuardArm() {
+    fun settingsChangeAfterPairingKeepsVerifiedRuntimeAndWatcherStillSeesGuardArm() {
         runBlocking {
             val guardedController =
                 AppSessionController(
@@ -127,10 +130,14 @@ class AppSessionControllerTest {
                     watcherRuntime.peerVerified.first { it }
                 }
 
-                // A timing change should preserve the live pairing and runtime.
-                guardedController.updateTimings(countdownMillis = 300L, graceMillis = 8_000L)
+                guardedController.openSettings()
+                assertTrue(guardedController.settingsOpen.value)
+                val idleSettings = guardedController.config.value.copy(countdownMillis = 300L, graceMillis = 8_000L)
+                assertTrue(guardedController.updateSettings(idleSettings))
+                guardedController.closeSettings()
+                assertFalse(guardedController.settingsOpen.value)
                 assertSame(guardedRuntime, guardedController.runtime.value)
-                assertEquals(300L, guardedRuntime.config.value.countdownMillis)
+                assertEquals(idleSettings, guardedRuntime.config.value)
                 assertEquals(8_000L, guardedController.config.value.graceMillis)
                 assertTrue(guardedRuntime.peerVerified.value)
 
@@ -140,10 +147,11 @@ class AppSessionControllerTest {
                     watcherRuntime.watcherState.first { it is WatcherState.Watching }
                 }
 
-                // A running session keeps the timings it started with.
-                guardedController.updateTimings(countdownMillis = 5_000L, graceMillis = 4_000L)
-                assertEquals(300L, guardedController.config.value.countdownMillis)
-                assertEquals(8_000L, guardedRuntime.config.value.graceMillis)
+                assertFalse(guardedController.updateSettings(GuardConfig(countdownMillis = 5_000L)))
+                assertEquals(idleSettings, guardedController.config.value)
+                assertEquals(idleSettings, guardedRuntime.config.value)
+                guardedController.openSettings()
+                assertFalse(guardedController.settingsOpen.value)
             } finally {
                 watcherController.close()
                 guardedController.close()
@@ -151,7 +159,6 @@ class AppSessionControllerTest {
         }
     }
 
-    /** An armed screen must report input to its retained runtime even when the host supplies new adapters. */
     @Test
     fun appSessionStorePreservesActiveSessionAcrossReattachment() =
         runBlocking {
@@ -167,7 +174,7 @@ class AppSessionControllerTest {
 
             try {
                 val controller = attach(SimulatedSensors())
-                controller.updateTimings(countdownMillis = 100L, graceMillis = 5_000L)
+                assertTrue(controller.updateSettings(GuardConfig(countdownMillis = 100L)))
                 controller.startGuardedSession()
                 val runtime = assertNotNull(controller.runtime.value)
                 val pin =
@@ -200,7 +207,55 @@ class AppSessionControllerTest {
             }
         }
 
-    /** The same store restores a device ID across launches. A separate store gets a new ID. */
+    @Test
+    fun settingsAreLoadedAtStartupSavedOnEachChangeAndReportedWhenTheyCannotBeSaved() {
+        fun launch(store: SettingsStore) =
+            AppSessionController(
+                sensors = SimulatedSensors(),
+                alarmPlayer = RecordingUiAlarmPlayer(),
+                settingsStore = store,
+            )
+
+        val store = InMemorySettingsStore()
+        val changed =
+            GuardConfig(
+                countdownMillis = 3_000L,
+                graceMillis = 30_000L,
+                missedHeartbeatThreshold = 10,
+                triggers = setOf(TriggerReason.INPUT, TriggerReason.MOTION),
+            )
+        val controllers = mutableListOf<AppSessionController>()
+        try {
+            val firstLaunch = launch(store).also { controllers += it }
+            assertEquals(GuardConfig(), firstLaunch.config.value)
+            assertEquals(Appearance.SYSTEM, firstLaunch.appearance.value)
+            assertTrue(firstLaunch.updateSettings(changed))
+            firstLaunch.updateAppearance(Appearance.DARK)
+            assertEquals(changed, firstLaunch.config.value)
+            assertEquals(Appearance.DARK, firstLaunch.appearance.value)
+            assertNull(firstLaunch.settingsError.value)
+
+            // Input cannot be switched off, so the invalid change leaves the saved settings alone.
+            assertFailsWith<IllegalArgumentException> {
+                firstLaunch.updateSettings(changed.copy(triggers = setOf(TriggerReason.MOTION)))
+            }
+            assertEquals(changed, firstLaunch.config.value)
+
+            val secondLaunch = launch(store).also { controllers += it }
+            assertEquals(changed, secondLaunch.config.value)
+            assertEquals(Appearance.DARK, secondLaunch.appearance.value)
+
+            val readOnlyDevice = launch(UnwritableSettingsStore).also { controllers += it }
+            readOnlyDevice.updateAppearance(Appearance.LIGHT)
+            assertEquals(Appearance.LIGHT, readOnlyDevice.appearance.value)
+            assertNotNull(readOnlyDevice.settingsError.value)
+            assertTrue(readOnlyDevice.updateSettings(changed))
+            assertEquals(changed, readOnlyDevice.config.value)
+        } finally {
+            controllers.forEach { it.close() }
+        }
+    }
+
     @Test
     fun controllerPublishesTheStoredDeviceFingerprintAndReportsAStoreThatCannotSave() =
         runBlocking {
@@ -241,6 +296,12 @@ class AppSessionControllerTest {
         override fun write(encodedIdentity: ByteArray): Unit = throw IllegalStateException("Storage is read-only.")
 
         override fun clear() = Unit
+    }
+
+    private object UnwritableSettingsStore : SettingsStore {
+        override fun read(): String? = null
+
+        override fun write(encodedSettings: String): Unit = throw IllegalStateException("Storage is read-only.")
     }
 
     private class RecordingUiAlarmPlayer : AlarmPlayer {
