@@ -13,9 +13,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Desktop identity persistence, file permissions, and deletion. */
 class DesktopIdentityStoreTest {
-    /** A new store over the same directory, as after a restart, restores the identity. */
     @Test
     fun identityIsTheSameAfterTheStoreIsReopened() =
         withTemporaryDirectory { directory ->
@@ -27,7 +25,6 @@ class DesktopIdentityStoreTest {
             assertTrue(firstLaunch.publicKey.verify(message, secondLaunch.sign(message)))
         }
 
-    /** Two data directories, like two devices, hold different identities. */
     @Test
     fun separateDirectoriesHoldDifferentIdentities() =
         withTemporaryDirectory { first ->
@@ -39,7 +36,6 @@ class DesktopIdentityStoreTest {
             }
         }
 
-    /** Reads before creation, after replacement, and after deletion. */
     @Test
     fun storeReadsBackWhatItWroteAndForgetsItWhenCleared() =
         withTemporaryDirectory { directory ->
@@ -56,7 +52,6 @@ class DesktopIdentityStoreTest {
             store.clear()
         }
 
-    /** Only the owner can read the file and its directory, and no temporary file stays. */
     @Test
     fun identityFileAndItsDirectoryAreReadableByTheOwnerOnly() =
         withTemporaryDirectory { parent ->
@@ -74,8 +69,6 @@ class DesktopIdentityStoreTest {
             assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory)))
         }
 
-    /** The stored bytes never appear in the store's or the identity's description. */
-    @OptIn(ExperimentalStdlibApi::class)
     @Test
     fun descriptionsDoNotContainTheStoredKey() =
         withTemporaryDirectory { directory ->
@@ -91,7 +84,6 @@ class DesktopIdentityStoreTest {
             assertFalse(storedHex.windowed(16).any { it in store.toString() || it in identity.toString() })
         }
 
-    /** Platform-specific paths use injected OS and environment values. */
     @Test
     fun configDirectoryFollowsEachOperatingSystemsConvention() {
         val none: (String) -> String? = { null }

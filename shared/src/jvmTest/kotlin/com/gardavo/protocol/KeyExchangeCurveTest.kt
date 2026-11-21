@@ -7,9 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P-256 point validation by the JVM key-agreement provider. */
 class KeyExchangeCurveTest {
-    /** Compares key agreement with the curve equation for small x-coordinates. */
     @Test
     fun agreementAcceptsExactlyThePointsThatLieOnTheCurve() {
         val own = EphemeralKey.generate()
@@ -30,7 +28,6 @@ class KeyExchangeCurveTest {
         assertTrue(onCurve > 0 && offCurve > 0, "the sample must contain both kinds of x")
     }
 
-    /** Both parties derive the same secret from each other's public keys. */
     @Test
     fun bothPartiesDeriveTheSameSecret() {
         val first = EphemeralKey.generate()
@@ -40,14 +37,14 @@ class KeyExchangeCurveTest {
         val fromSecond = assertNotNull(second.agree(first.publicBytes))
 
         assertEquals(fromFirst.toList(), fromSecond.toList())
-        assertEquals(EXCHANGE_KEY_BYTES - 1, fromFirst.size)
+        assertEquals(COMPRESSED_POINT_BYTES - 1, fromFirst.size)
     }
 
     private fun compressedPoint(x: BigInteger): ByteArray {
-        val coordinate = x.toByteArray().takeLast(EXCHANGE_KEY_BYTES - 1)
-        return ByteArray(EXCHANGE_KEY_BYTES).also {
+        val coordinate = x.toByteArray().takeLast(COMPRESSED_POINT_BYTES - 1)
+        return ByteArray(COMPRESSED_POINT_BYTES).also {
             it[0] = 2
-            coordinate.toByteArray().copyInto(it, destinationOffset = EXCHANGE_KEY_BYTES - coordinate.size)
+            coordinate.toByteArray().copyInto(it, destinationOffset = COMPRESSED_POINT_BYTES - coordinate.size)
         }
     }
 

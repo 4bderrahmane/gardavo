@@ -10,14 +10,11 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** First pairing, reconnection, directional keys, and handshake refusals. */
-@OptIn(ExperimentalStdlibApi::class)
 class HandshakeTest {
     private val laptop = DeviceIdentity.generate()
     private val phone = DeviceIdentity.generate()
     private val stranger = DeviceIdentity.generate()
 
-    /** A first pairing gives both sides the same two keys, opposite roles, and a saved peer. */
     @Test
     fun firstPairingAgreesOnDirectionalKeysAndOppositeRolesAndRemembersThePeer() {
         val trust = ListenerTrust()
@@ -41,7 +38,6 @@ class HandshakeTest {
         assertFalse(trust.isPairingOpen)
     }
 
-    /** A device reading a watcher's code becomes the guarded one. */
     @Test
     fun connectorTakesTheGuardedRoleWhenTheListenerIsTheWatcher() {
         val trust = ListenerTrust()
@@ -53,7 +49,6 @@ class HandshakeTest {
         assertEquals(Role.GUARDED, outcome.listener.result().peerRole)
     }
 
-    /** Paired devices reconnect with no token, in swapped roles, and with new keys each time. */
     @Test
     fun rememberedPeersReconnectWithoutATokenAndNoTwoConnectionsShareAKey() {
         val trust = ListenerTrust()
@@ -82,7 +77,6 @@ class HandshakeTest {
         assertEquals(keys.size, keys.toSet().size)
     }
 
-    /** A listener with another identity, or one whose fresh keys were swapped in transit, is refused. */
     @Test
     fun substitutedListenerIdentityOrExchangeKeyIsRefused() {
         val trust = ListenerTrust()
@@ -114,7 +108,6 @@ class HandshakeTest {
         assertTrue(trust.isPairingOpen)
     }
 
-    /** A wrong token is refused and leaves the code usable by the device that read it. */
     @Test
     fun wrongTokenIsRefusedAndTheRealCodeStillWorks() {
         val trust = ListenerTrust()
@@ -130,7 +123,6 @@ class HandshakeTest {
         assertEquals(phone.publicKey, real.listener.result().peerIdentity)
     }
 
-    /** A used or withdrawn token pairs nobody and leaves the first pairing in place. */
     @Test
     fun usedOrWithdrawnTokenCannotPairAnotherDevice() {
         val trust = ListenerTrust()
@@ -158,7 +150,6 @@ class HandshakeTest {
         assertEquals(stranger.publicKey, trust.knownPeer)
     }
 
-    /** An unknown device is refused and the remembered peer still connects afterwards. */
     @Test
     fun unknownPeerIsRefusedWithoutDisturbingTheEstablishedPairing() {
         val trust = ListenerTrust(knownPeer = phone.publicKey)
@@ -176,7 +167,6 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.UNKNOWN_PEER, forgotten.listener.failure())
     }
 
-    /** Each side refuses a peer that claims its own role. */
     @Test
     fun twoPeersClaimingTheSameRoleAreRefusedOnBothSides() {
         val trust = ListenerTrust(knownPeer = phone.publicKey)
@@ -198,7 +188,6 @@ class HandshakeTest {
         assertEquals(phone.publicKey, trust.knownPeer)
     }
 
-    /** Changing any proof in the last two messages ends the exchange. */
     @Test
     fun tamperedSignatureConfirmationOrIdentityIsRefused() {
         val trust = ListenerTrust(knownPeer = phone.publicKey)
@@ -230,7 +219,6 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.BAD_CONFIRMATION, badAccepted.connector.failure())
     }
 
-    /** Signing someone else's transcript still leaves the signer unable to confirm the session keys. */
     @Test
     fun deviceThatSignsAnotherDevicesExchangeCannotConfirmTheKeys() {
         val trust = ListenerTrust(knownPeer = stranger.publicKey)
@@ -250,7 +238,7 @@ class HandshakeTest {
 
                         is HandshakeMessage.Finish -> {
                             val transcript =
-                                finishTranscript(
+                                HandshakeTranscript.finish(
                                     connectorKey = hello!!.ephemeralKey.hexToByteArray(),
                                     listenerKey = response!!.ephemeralKey.hexToByteArray(),
                                     listener = laptop.publicKey,
@@ -274,7 +262,6 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.BAD_CONFIRMATION, outcome.listener.failure())
     }
 
-    /** Refusals cover version, encoding, message order, and reuse. */
     @Test
     fun malformedOutOfOrderAndRepeatedMessagesAreRefused() {
         val trust = ListenerTrust(knownPeer = phone.publicKey)
@@ -309,18 +296,16 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, early.receive(HandshakeMessage.Accepted("00")).failure())
     }
 
-    /** A key-exchange key that is not a point on the curve yields no shared secret. */
     @Test
     fun exchangeKeyThatIsNotACurvePointIsRefused() {
         // No point on P-256 has an x-coordinate at or above the field prime.
-        val offCurve = ByteArray(EXCHANGE_KEY_BYTES) { 0xFF.toByte() }.also { it[0] = 2 }
+        val offCurve = ByteArray(COMPRESSED_POINT_BYTES) { 0xFF.toByte() }.also { it[0] = 2 }
 
         assertNull(EphemeralKey.generate().agree(offCurve))
-        assertNull(EphemeralKey.generate().agree(ByteArray(EXCHANGE_KEY_BYTES)))
+        assertNull(EphemeralKey.generate().agree(ByteArray(COMPRESSED_POINT_BYTES)))
         assertNull(EphemeralKey.generate().agree(ByteArray(0)))
     }
 
-    /** Every handshake message survives its JSON form under a short type name. */
     @Test
     fun handshakeMessagesRoundTripThroughJson() {
         val messages =
@@ -337,7 +322,6 @@ class HandshakeTest {
         assertTrue(encodeHandshakeMessage(messages.first()).startsWith("""{"type":"hello","""))
     }
 
-    /** A token survives its hexadecimal form and never appears in a description. */
     @Test
     fun pairingTokenRoundTripsThroughHexAndIsRedacted() {
         val token = PairingToken.generate()
@@ -366,7 +350,6 @@ class HandshakeTest {
         val listener: HandshakeStep,
     )
 
-    /** Carries messages between the two sides through their JSON form until neither has more to send. */
     private fun exchange(
         connector: ConnectorHandshake,
         listener: ListenerHandshake,

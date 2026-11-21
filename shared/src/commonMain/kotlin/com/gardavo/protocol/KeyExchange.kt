@@ -10,29 +10,18 @@ import org.kotlincrypto.macs.hmac.sha2.HmacSHA256
 
 private val ecdh: ECDH by lazy { CryptographyProvider.Default.get(ECDH) }
 private val hkdf: HKDF by lazy { CryptographyProvider.Default.get(HKDF) }
-private val sha256 by lazy { CryptographyProvider.Default.get(SHA256).hasher() }
 
-/** Length of a compressed P-256 point on the wire. */
-internal const val EXCHANGE_KEY_BYTES: Int = 33
-
-/** Byte length shared by derived keys, confirmation codes, and pairing proofs. */
 internal const val DERIVED_KEY_BYTES: Int = 32
 
-private const val EVEN_POINT_PREFIX: Byte = 2
-private const val ODD_POINT_PREFIX: Byte = 3
-private val HKDF_SALT: ByteArray = "gardavo-handshake-v1".encodeToByteArray()
-
-/** Ephemeral key pair for a single connection. */
 internal class EphemeralKey private constructor(
     private val privateKey: ECDH.PrivateKey,
-    /** Public half in its wire form. */
     val publicBytes: ByteArray,
 ) {
     /**
      * Returns the shared secret, or null if the provider rejects the peer's key during decoding or agreement.
      */
     fun agree(peerPublicBytes: ByteArray): ByteArray? {
-        if (!isWellFormedExchangeKey(peerPublicBytes)) return null
+        if (!isCompressedPoint(peerPublicBytes)) return null
         return runCatching {
             val peerKey =
                 ecdh
@@ -45,7 +34,6 @@ internal class EphemeralKey private constructor(
     override fun toString(): String = "EphemeralKey(REDACTED)"
 
     companion object {
-        /** Creates a fresh key pair from the platform's secure random source. */
         fun generate(): EphemeralKey {
             val keyPair = ecdh.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
             val publicBytes = keyPair.publicKey.encodeToByteArrayBlocking(EC.PublicKey.Format.RAW.Compressed)
@@ -54,37 +42,60 @@ internal class EphemeralKey private constructor(
     }
 }
 
-/** Checks the length and sign byte of a key-exchange public key before the platform sees it. */
-internal fun isWellFormedExchangeKey(bytes: ByteArray): Boolean =
-    bytes.size == EXCHANGE_KEY_BYTES && (bytes[0] == EVEN_POINT_PREFIX || bytes[0] == ODD_POINT_PREFIX)
+/** Directional traffic keys and the codes each side sends to prove it derived them. */
+internal class ExchangeKeys private constructor(
+    val connectorToListener: ByteArray,
+    val listenerToConnector: ByteArray,
+    val connectorConfirmation: ByteArray,
+    val listenerConfirmation: ByteArray,
+) {
+    companion object {
+        private const val CONNECTOR_KEY_LABEL = "connector-to-listener"
+        private const val LISTENER_KEY_LABEL = "listener-to-connector"
+        private const val CONFIRMATION_KEY_LABEL = "confirmation"
+        private const val CONNECTOR_LABEL = "connector"
+        private const val LISTENER_LABEL = "listener"
+        private val HKDF_SALT: ByteArray = HANDSHAKE_DOMAIN.encodeToByteArray()
 
-/** Hashes the concatenation of [parts] with SHA-256. */
-internal fun transcriptHash(vararg parts: ByteArray): ByteArray = sha256.hashBlocking(parts.fold(ByteArray(0)) { all, part -> all + part })
+        /** Clears [sharedSecret] once the keys are derived. */
+        fun derive(
+            sharedSecret: ByteArray,
+            transcript: ByteArray,
+        ): ExchangeKeys =
+            try {
+                val confirmationKey = deriveKey(sharedSecret, CONFIRMATION_KEY_LABEL, transcript)
+                try {
+                    ExchangeKeys(
+                        connectorToListener = deriveKey(sharedSecret, CONNECTOR_KEY_LABEL, transcript),
+                        listenerToConnector = deriveKey(sharedSecret, LISTENER_KEY_LABEL, transcript),
+                        connectorConfirmation = confirmationCode(confirmationKey, CONNECTOR_LABEL, transcript),
+                        listenerConfirmation = confirmationCode(confirmationKey, LISTENER_LABEL, transcript),
+                    )
+                } finally {
+                    confirmationKey.fill(0)
+                }
+            } finally {
+                sharedSecret.fill(0)
+            }
 
-/** HKDF uses [label] to separate key purposes and [transcript] to bind the key to this exchange. */
-internal fun deriveKey(
-    sharedSecret: ByteArray,
-    label: String,
-    transcript: ByteArray,
-): ByteArray =
-    hkdf
-        .secretDerivation(
-            digest = SHA256,
-            outputSize = DERIVED_KEY_BYTES.bytes,
-            salt = HKDF_SALT,
-            info = label.encodeToByteArray() + transcript,
-        ).deriveSecretToByteArrayBlocking(sharedSecret)
+        /** HKDF uses [label] to separate key purposes and [transcript] to bind the key to this exchange. */
+        private fun deriveKey(
+            sharedSecret: ByteArray,
+            label: String,
+            transcript: ByteArray,
+        ): ByteArray =
+            hkdf
+                .secretDerivation(
+                    digest = SHA256,
+                    outputSize = DERIVED_KEY_BYTES.bytes,
+                    salt = HKDF_SALT,
+                    info = label.encodeToByteArray() + transcript,
+                ).deriveSecretToByteArrayBlocking(sharedSecret)
+    }
+}
 
-/** Computes HMAC-SHA256 of [label] followed by [transcript] under [key]. */
 internal fun confirmationCode(
     key: ByteArray,
     label: String,
     transcript: ByteArray,
 ): ByteArray = HmacSHA256(key).doFinal(label.encodeToByteArray() + transcript)
-
-/** Decodes lowercase or uppercase hexadecimal of exactly [sizeBytes] bytes, or returns `null`. */
-@OptIn(ExperimentalStdlibApi::class)
-internal fun hexOrNull(
-    hex: String,
-    sizeBytes: Int,
-): ByteArray? = if (hex.length != sizeBytes * 2) null else runCatching { hex.hexToByteArray() }.getOrNull()

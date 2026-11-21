@@ -2,7 +2,6 @@ package com.gardavo.protocol
 
 import org.kotlincrypto.random.CryptoRand
 
-/** Holds a private copy of key material that can be cleared after use. */
 class SessionKey(
     bytes: ByteArray,
 ) {
@@ -15,24 +14,20 @@ class SessionKey(
         require(keyBytes.size >= MIN_SECRET_BYTES) { "Session keys require at least 128 bits." }
     }
 
-    /** True once [clear] has marked the key unusable. */
     val isCleared: Boolean
         get() = cleared
 
-    // Returns a defensive copy of the raw key bytes.
     internal fun toByteArray(): ByteArray {
         check(!cleared) { "SessionKey has been cleared." }
         return keyBytes.copyOf()
     }
 
     /** Exports the raw secret as hexadecimal. Requires a key that has not been cleared. */
-    @OptIn(ExperimentalStdlibApi::class)
     fun encodeToHex(): String {
         check(!cleared) { "SessionKey has been cleared." }
         return keyBytes.toHexString()
     }
 
-    /** Overwrites the owned bytes and prevents further exports. */
     fun clear() {
         cleared = true
         keyBytes.fill(0)
@@ -46,20 +41,15 @@ class SessionKey(
         return constantTimeEquals(keyBytes, other.keyBytes)
     }
 
-    /** Hashes the live key bytes and returns zero after the key is cleared. */
     override fun hashCode(): Int = if (cleared) 0 else keyBytes.contentHashCode()
 
-    /** Redacts the raw secret in diagnostics. */
     override fun toString(): String = "SessionKey(REDACTED)"
 
-    /** Creates keys from secure randomness or encoded bytes. */
     companion object {
-        /** Default length of a generated key in bytes. */
         const val KEY_SIZE_BYTES: Int = 32
 
         private const val MIN_SECRET_BYTES: Int = 16
 
-        /** Generates a random key of at least 16 bytes. */
         fun generate(sizeBytes: Int = KEY_SIZE_BYTES): SessionKey {
             require(sizeBytes >= MIN_SECRET_BYTES) { "Session keys require at least 128 bits." }
             val randomBytes = ByteArray(sizeBytes)
@@ -72,7 +62,6 @@ class SessionKey(
         }
 
         /** Reads a hexadecimal secret of at least 16 bytes and clears the temporary decoded buffer. */
-        @OptIn(ExperimentalStdlibApi::class)
         fun fromHex(hex: String): SessionKey {
             validateSecret(hex)
             val decoded = hex.hexToByteArray()

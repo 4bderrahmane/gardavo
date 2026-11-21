@@ -9,9 +9,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Identity generation, persistence, signature verification, and redaction. */
 class DeviceIdentityTest {
-    /** Each generated identity has its own key in the fixed wire size. */
     @Test
     fun generatedIdentitiesHaveDistinctPublicKeysOfTheWireSize() {
         val identities = List(8) { DeviceIdentity.generate() }
@@ -21,7 +19,6 @@ class DeviceIdentityTest {
         identities.forEach { assertEquals(DevicePublicKey.ENCODED_SIZE_BYTES, it.publicKey.toByteArray().size) }
     }
 
-    /** A second launch with the same store restores the first launch's identity. */
     @Test
     fun identityLoadedFromTheSameStoreKeepsItsPublicKeyAcrossLaunches() {
         val store = InMemoryIdentityStore()
@@ -34,7 +31,6 @@ class DeviceIdentityTest {
         assertTrue(firstLaunch.publicKey.verify(message, secondLaunch.sign(message)))
     }
 
-    /** Separate stores, like separate devices, never end up with one identity. */
     @Test
     fun separateStoresProduceDifferentIdentities() {
         val laptop = DeviceIdentity.loadOrCreate(InMemoryIdentityStore())
@@ -43,7 +39,6 @@ class DeviceIdentityTest {
         assertNotEquals(laptop.publicKey, phone.publicKey)
     }
 
-    /** Clearing the store or corrupting its content leads to a new saved identity. */
     @Test
     fun clearedOrUnreadableStoreYieldsANewIdentityThatIsSaved() {
         val store = InMemoryIdentityStore()
@@ -60,7 +55,6 @@ class DeviceIdentityTest {
         assertEquals(afterCorruption.publicKey, DeviceIdentity.loadOrCreate(store).publicKey)
     }
 
-    /** A signature passes only for the signer's key and the exact signed bytes. */
     @Test
     fun signatureVerifiesOnlyWithTheSignersKeyAndUnchangedData() {
         val signer = DeviceIdentity.generate()
@@ -78,7 +72,6 @@ class DeviceIdentityTest {
         assertFalse(signer.publicKey.verify(data, ByteArray(0)))
     }
 
-    /** A public key survives its byte and hexadecimal forms and still verifies. */
     @Test
     fun publicKeyRoundTripsThroughBytesAndHex() {
         val identity = DeviceIdentity.generate()
@@ -96,7 +89,6 @@ class DeviceIdentityTest {
         assertTrue(fromHex.verify(data, signature))
     }
 
-    /** Malformed public keys are refused before they can be saved as a peer. */
     @Test
     fun malformedPublicKeysAreRejected() {
         val valid = DeviceIdentity.generate().publicKey.toByteArray()
@@ -108,7 +100,6 @@ class DeviceIdentityTest {
         assertFailsWith<IllegalArgumentException> { DevicePublicKey.fromHex("not hexadecimal") }
     }
 
-    /** An invalid curve point must either fail to decode or verify no signature. */
     @Test
     fun publicKeyThatIsNotACurvePointVerifiesNothing() {
         val signer = DeviceIdentity.generate()
@@ -121,7 +112,6 @@ class DeviceIdentityTest {
             .onFailure { assertIs<IllegalArgumentException>(it) }
     }
 
-    /** A stored identity whose public half belongs to another device is discarded. */
     @Test
     fun storedIdentityWithMismatchedHalvesIsReplaced() {
         val laptopStore = InMemoryIdentityStore()
@@ -138,8 +128,6 @@ class DeviceIdentityTest {
         assertNotEquals(phone.publicKey, reloaded.publicKey)
     }
 
-    /** Diagnostics name the public fingerprint and never contain private bytes. */
-    @OptIn(ExperimentalStdlibApi::class)
     @Test
     fun toStringShowsTheFingerprintAndNoPrivateKeyBytes() {
         val store = InMemoryIdentityStore()
@@ -155,11 +143,9 @@ class DeviceIdentityTest {
         assertTrue("REDACTED" in label)
         assertTrue(identity.publicKey.fingerprint in label)
         assertEquals("DevicePublicKey(${identity.publicKey.fingerprint})", identity.publicKey.toString())
-        // Every 16-character window of the stored private key must be absent from the label.
         assertFalse(privateHex.windowed(16).any { it in label })
     }
 
-    /** The store hands out copies, so zeroing a read array leaves the saved key. */
     @Test
     fun inMemoryStoreReturnsCopiesOfTheSavedKey() {
         val store = InMemoryIdentityStore()

@@ -12,7 +12,6 @@ private const val COUNTER_BYTES = 8
 private const val BITS_PER_BYTE = 8
 private const val BYTE_MASK = 0xFF
 
-/** Encrypted wire frame for one direction of a connection. */
 @Serializable
 data class SealedFrame(
     /** Per-direction sequence number used to derive the nonce and reject replayed frames. */
@@ -36,8 +35,6 @@ class SessionCipher(
     private var lastSealed = 0L
     private var lastOpened = 0L
 
-    /** Seals [message] under the next counter of the sending direction. */
-    @OptIn(ExperimentalStdlibApi::class)
     fun seal(message: Message): SealedFrame =
         synchronized(lock) {
             val counter = ++lastSealed
@@ -53,7 +50,6 @@ class SessionCipher(
      * Returns null for an invalid, replayed, or out-of-order frame. Only a successfully opened frame advances
      * the receive counter.
      */
-    @OptIn(ExperimentalStdlibApi::class)
     fun open(frame: SealedFrame): Message? {
         return synchronized(lock) {
             if (frame.counter <= lastOpened) {
@@ -70,7 +66,6 @@ class SessionCipher(
         }
     }
 
-    /** Redacts the connection keys in diagnostics. */
     override fun toString(): String = "SessionCipher(REDACTED)"
 
     private fun nonceFor(counter: Long): ByteArray =
