@@ -160,7 +160,11 @@ class WebSocketServerTransport(
                 older
             }
         for (older in replaced) {
-            runCatching { older.close() }
+            runCatching { older.close() }.onFailure {
+                if (it is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+            }
         }
     }
 
@@ -206,7 +210,11 @@ class WebSocketServerTransport(
                 current
             }
         for (session in sessions) {
-            runCatching { session.close() }
+            runCatching { session.close() }.onFailure {
+                if (it is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+            }
         }
     }
 
