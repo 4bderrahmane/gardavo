@@ -52,6 +52,10 @@ kotlin {
             implementation(libs.ktor.websockets)
         }
 
+        androidMain.dependencies {
+            implementation(libs.androidx.core)
+        }
+
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
