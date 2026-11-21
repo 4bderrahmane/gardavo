@@ -12,8 +12,9 @@ enum class QrErrorCorrection(
 
 /**
  * A QR code symbol as a square of dark and light modules. The encoder picks the smallest version that holds
- * the text, alphanumeric mode when every character allows it and byte mode otherwise, and the mask with the
- * lowest penalty under the standard's rules.
+ * the text, alphanumeric mode when every character allows it and byte mode otherwise, and the mask that is
+ * easiest to find: one without finder decoys when there is one, and otherwise one whose decoys look least like a
+ * real finder (see [FinderDecoy]).
  */
 class QrCode private constructor(
     val version: Int,
@@ -73,11 +74,31 @@ class QrCode private constructor(
             val codewords = addErrorCorrection(data, template.totalCodewords, template.version, errorCorrection)
             val placed = template.placeCodewords(codewords)
             val masks = requestedMask?.let { listOf(it) } ?: (0 until MASK_COUNT).toList()
-            val (mask, modules) =
+            val chosen =
                 masks
-                    .map { candidate -> candidate to template.applyMask(placed, candidate, errorCorrection) }
-                    .minBy { (_, candidateModules) -> maskPenalty(candidateModules, template.size) }
-            return QrCode(template.version, errorCorrection, mask, modules)
+                    .map { mask -> MaskedSymbol(mask, template.applyMask(placed, mask, errorCorrection), template.size) }
+                    .minWith(EASIEST_TO_FIND)
+            return QrCode(template.version, errorCorrection, chosen.mask, chosen.modules)
         }
+
+        // A decoy can stop a reader finding the symbol at all, so decoys come before the standard's penalty, and
+        // the two kinds that misled ZXing in rendered images come before the rest. See FinderDecoy.
+        private val EASIEST_TO_FIND: Comparator<MaskedSymbol> =
+            compareBy(
+                { symbol -> symbol.decoys.count { it.matchesFinderSize } },
+                { symbol -> symbol.decoys.count { it.linesUpWithFinder } },
+                { symbol -> symbol.decoys.size },
+                { symbol -> symbol.penalty },
+            )
     }
+}
+
+private class MaskedSymbol(
+    val mask: Int,
+    val modules: BooleanArray,
+    size: Int,
+) {
+    val decoys: Set<FinderDecoy> by lazy { finderDecoys(modules, size) }
+
+    val penalty: Int by lazy { maskPenalty(modules, size) }
 }

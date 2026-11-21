@@ -13,8 +13,7 @@ private const val FINDER_LIGHT_SIDE = 4
 
 /**
  * Scores how hard a masked symbol is to read with the four rules of the standard: long runs of one colour,
- * 2×2 blocks of one colour, patterns that resemble a finder, and an uneven share of dark modules. The
- * encoder keeps the mask with the lowest score.
+ * 2×2 blocks of one colour, patterns that resemble a finder, and an uneven share of dark modules.
  */
 internal fun maskPenalty(
     modules: BooleanArray,

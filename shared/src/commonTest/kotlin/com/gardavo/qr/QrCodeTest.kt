@@ -34,6 +34,65 @@ class QrCodeTest {
     }
 
     @Test
+    fun aFinderShapeInTheDataAreaIsADecoyButTheRealFindersAreNot() {
+        val size = 25
+        val modules = BooleanArray(size * size)
+        for ((centreX, centreY) in listOf(3 to 3, size - 4 to 3, 3 to size - 4)) drawFinder(modules, size, centreX, centreY)
+
+        assertEquals(emptySet(), finderDecoys(modules, size))
+
+        drawFinder(modules, size, 12, 12)
+        assertEquals(setOf(FinderDecoy(12, 12, matchesFinderSize = true, linesUpWithFinder = false)), finderDecoys(modules, size))
+    }
+
+    @Test
+    fun aDecoyIsMarkedWhenItHasAFindersSizeOrLinesUpWithAFinder() {
+        val size = 41
+        val modules = BooleanArray(size * size)
+        for ((centreX, centreY) in listOf(3 to 3, size - 4 to 3, 3 to size - 4)) drawFinder(modules, size, centreX, centreY)
+        drawFinder(modules, size, 20, 20)
+        drawRings(modules, size, left = 24, top = 24, side = 9)
+        drawFinder(modules, size, 12, 3)
+
+        assertEquals(
+            setOf(
+                FinderDecoy(20, 20, matchesFinderSize = true, linesUpWithFinder = false),
+                FinderDecoy(28, 28, matchesFinderSize = false, linesUpWithFinder = false),
+                FinderDecoy(12, 3, matchesFinderSize = true, linesUpWithFinder = true),
+            ),
+            finderDecoys(modules, size),
+        )
+    }
+
+    @Test
+    fun encoderChoosesAMaskWithoutDecoysWhenOneExists() {
+        val code =
+            "GARDAVO:1:G:192.168.26.138:20929:022ABA8ABDC608F7D17F4EAA5BF348F14E352B091C9C411FC4FDD92236F916742E:" +
+                "9B5EBFE9760BBBAE84DD6C76DBDE388A"
+        val withDecoy = QrCode.encode(code, QrErrorCorrection.MEDIUM, mask = 1)
+        val chosen = QrCode.encode(code)
+
+        assertTrue(finderDecoys(withDecoy.modules(), withDecoy.size).any { it.x == 14 && it.y == 27 })
+        assertEquals(emptySet(), finderDecoys(chosen.modules(), chosen.size))
+    }
+
+    @Test
+    fun whenEveryMaskLeavesADecoyTheEncoderAvoidsDecoysOfAFindersSizeOrInLineWithOne() {
+        for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
+            for (mask in 0 until 8) {
+                val symbol = QrCode.encode(code, QrErrorCorrection.MEDIUM, mask)
+                assertTrue(finderDecoys(symbol.modules(), symbol.size).isNotEmpty(), "$code, mask $mask")
+            }
+            val earlier = QrCode.encode(code, QrErrorCorrection.MEDIUM, earlierMask)
+            assertTrue(finderDecoys(earlier.modules(), earlier.size).any { it.matchesFinderSize }, "$code, mask $earlierMask")
+
+            val chosen = QrCode.encode(code)
+            val decoys = finderDecoys(chosen.modules(), chosen.size)
+            assertTrue(decoys.none { it.matchesFinderSize || it.linesUpWithFinder }, "$code, mask ${chosen.mask}: $decoys")
+        }
+    }
+
+    @Test
     fun formatBitsMatchTheStandardForEachLevel() {
         assertEquals(0b111011111000100, formatBits(QrErrorCorrection.LOW, 0))
         assertEquals(0b110011000101111, formatBits(QrErrorCorrection.LOW, 4))
@@ -98,5 +157,29 @@ class QrCodeTest {
         assertFalse(code.isDark(7, 0))
         assertFalse(code.isDark(0, 7))
         assertTrue(code.isDark(8, code.size - 8))
+    }
+
+    private fun QrCode.modules(): BooleanArray = BooleanArray(size * size) { isDark(it % size, it / size) }
+
+    private fun drawFinder(
+        modules: BooleanArray,
+        size: Int,
+        centreX: Int,
+        centreY: Int,
+    ) = drawRings(modules, size, left = centreX - 3, top = centreY - 3, side = 7)
+
+    // A dark ring, a light ring, and a dark centre filling the rest of a square.
+    private fun drawRings(
+        modules: BooleanArray,
+        size: Int,
+        left: Int,
+        top: Int,
+        side: Int,
+    ) {
+        for (y in top until top + side) {
+            for (x in left until left + side) {
+                modules[y * size + x] = minOf(x - left, left + side - 1 - x, y - top, top + side - 1 - y) != 1
+            }
+        }
     }
 }
