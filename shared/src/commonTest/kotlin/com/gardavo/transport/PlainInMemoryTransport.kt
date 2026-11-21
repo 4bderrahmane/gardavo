@@ -21,22 +21,17 @@ fun inMemoryTransportPair(): InMemoryTransportPair {
     )
 }
 
-/** A plain in-memory [Transport] endpoint backed by buffered coroutine channels. */
 private class InMemoryTransport(
     inbox: Channel<Message>,
     private val outbox: Channel<Message>,
     private val linkOpen: MutableStateFlow<Boolean>,
 ) : Transport {
-    /** Receives messages from the opposite endpoint's buffered channel. */
     override val incoming: Flow<Message> = inbox.receiveAsFlow()
 
-    /** Tracks the simulated link state shared by both endpoints. */
     override val connected: StateFlow<Boolean> = linkOpen.asStateFlow()
 
-    /** Follows the link: this double has no key exchange to wait for. */
     override val secured: StateFlow<Boolean> = linkOpen.asStateFlow()
 
-    /** Queues the message for the peer if the link is open and drops it while disconnected. */
     override suspend fun send(message: Message) {
         if (linkOpen.value) {
             outbox.send(message)

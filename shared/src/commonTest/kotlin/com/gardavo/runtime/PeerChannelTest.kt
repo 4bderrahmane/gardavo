@@ -19,10 +19,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Peer delivery, link notifications, authentication state, and send failures. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PeerChannelTest {
-    /** Messages reach the peer in order and that verification follows the secured link. */
     @Test
     fun sentMessagesReachThePeerInOrderWhileTheLinkIsSecured() =
         runTest {
@@ -49,7 +47,6 @@ class PeerChannelTest {
             assertEquals(2, received.size)
         }
 
-    /** The callback runs once for each connection that becomes secured. */
     @Test
     fun linkUpCallbackRunsEachTimeAConnectionBecomesSecured() =
         runTest {
@@ -76,7 +73,6 @@ class PeerChannelTest {
             assertEquals(2, linkUps)
         }
 
-    /** A refused or unanswered key exchange is reported until a connection is secured. */
     @Test
     fun refusedConnectionIsReportedUntilAConnectionIsSecured() =
         runTest {
@@ -102,7 +98,6 @@ class PeerChannelTest {
             assertTrue(channel.peerVerified.value)
         }
 
-    /** A failing transport does not throw to the caller. */
     @Test
     fun failedSendIsSwallowed() =
         runTest {
@@ -118,7 +113,6 @@ class PeerChannelTest {
             }
         }
 
-    /** Cancelling the sending coroutine still cancels it. */
     @Test
     fun cancellingTheSenderPropagatesThroughSend() =
         runTest {
@@ -137,7 +131,6 @@ class PeerChannelTest {
             assertFalse(sendReturned)
         }
 
-    /** A second start is refused instead of splitting the inbound stream. */
     @Test
     fun aChannelCanOnlyBeStartedOnce() =
         runTest {
@@ -148,7 +141,6 @@ class PeerChannelTest {
             }
         }
 
-    /** A transport whose connection flags the test sets by hand. */
     private class ControlledTransport(
         private val onSend: suspend () -> Unit = {},
     ) : Transport {

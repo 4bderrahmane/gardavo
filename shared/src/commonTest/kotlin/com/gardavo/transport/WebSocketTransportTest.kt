@@ -41,9 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Pairing tickets and the WebSocket link between two loopback peers. */
 class WebSocketTransportTest {
-    /** Checks the exchanged ticket fields and the redaction of the token in diagnostics. */
     @Test
     fun pairingDetailsRoundTripThroughTicketAndRedactTokenInToString() {
         val created =
@@ -67,7 +65,6 @@ class WebSocketTransportTest {
         assertEquals(created.token, expectation.token)
     }
 
-    /** A paired client can exchange messages and reconnect after its one-time token is spent. */
     @Test
     fun webSocketServerAndClientSecureTheLinkExchangeMessagesAndReconnectWithoutTheToken() {
         runBlocking {
@@ -115,7 +112,6 @@ class WebSocketTransportTest {
         }
     }
 
-    /** Sockets without the ticket are refused and the paired session stays usable. */
     @Test
     fun unverifiedSecondConnectionLeavesEstablishedPairingIntact() {
         runBlocking {
@@ -168,7 +164,6 @@ class WebSocketTransportTest {
         }
     }
 
-    /** Each refusal is reported on both ends and that a silent socket is closed. */
     @Test
     fun wrongListenerSameRoleAndSilentSocketsAreRefused() {
         runBlocking {
@@ -208,7 +203,6 @@ class WebSocketTransportTest {
         }
     }
 
-    /** Covers address selection, ticket validation, and busy-port fallback. */
     @Test
     fun lanAddressSelectionAndTicketValidationHandleMalformedInputsAndPortFallback() {
         runBlocking {
@@ -246,7 +240,6 @@ class WebSocketTransportTest {
             assertTrue(PairingDetails.parseTicketResult("192.168.1.1:70000:$keyHex:$tokenHex").isFailure)
             assertTrue(PairingDetails.parseTicketResult(":8947:$keyHex:$tokenHex").isFailure)
 
-            // Occupy the requested port to force ephemeral-port fallback.
             val primaryServer = Listener().server
             val occupiedPort = primaryServer.start()
             val fallbackServer = Listener(requestedPort = occupiedPort).server
@@ -260,7 +253,6 @@ class WebSocketTransportTest {
                 primaryServer.close()
             }
 
-            // An unreachable endpoint should report a connection error.
             val unreachableClient = clientFor(lanPairing.copy(host = "127.0.0.1", port = 1), DeviceIdentity.generate())
             try {
                 assertFalse(unreachableClient.awaitConnected(timeoutMillis = 300L))
@@ -275,7 +267,6 @@ class WebSocketTransportTest {
         }
     }
 
-    /** Listener startup reports the actual port after a bind conflict. */
     @Test
     fun busyPortFallsBackToAFreeOneWithoutRaisingAnUncaughtException() =
         runTest {
@@ -302,7 +293,6 @@ class WebSocketTransportTest {
             }
         }
 
-    /** Pairing, arming, and remote disarm over a loopback socket. */
     @Test
     fun twoGuardRuntimesCompleteAuthenticatedSessionAndConfirmedDisarmOverWebSocket() {
         runBlocking {
@@ -334,7 +324,6 @@ class WebSocketTransportTest {
                     tickIntervalMillis = 20L,
                 )
 
-            // Try the wrong token before the intended watcher uses the ticket.
             val wrongClient = clientFor(pairing.copy(token = PairingToken.generate()), DeviceIdentity.generate())
             val wrongWatcher =
                 GuardRuntime(
@@ -358,7 +347,6 @@ class WebSocketTransportTest {
                 wrongClient.close()
             }
 
-            // Reuse the valid ticket after the refusal.
             val client = clientFor(parsedPairing, DeviceIdentity.generate(), autoReconnect = true)
             val watcher =
                 GuardRuntime(
@@ -379,21 +367,18 @@ class WebSocketTransportTest {
                 }
                 assertFalse(watcher.peerAuthFailed.value)
 
-                // Wait for the arm announcement to reach the watcher.
                 guarded.requestArm(pin = "7531")
                 withTimeout(5_000L) {
                     guarded.guardedState.first { it is GuardedState.Armed }
                     watcher.watcherState.first { it is WatcherState.Watching }
                 }
 
-                // The watcher alarms on the trigger while the guard waits for its grace period to expire.
                 sensors.emit(SensorEvent.MotionDetected)
                 withTimeout(5_000L) {
                     watcher.watcherState.first { it == WatcherState.Alarm(TriggerReason.MOTION) }
                     guarded.guardedState.first { it == GuardedState.Alarm(TriggerReason.MOTION) }
                 }
 
-                // Wait for remote disarm confirmation on both devices.
                 watcher.requestDisarm()
                 withTimeout(5_000L) {
                     guarded.guardedState.first { it == GuardedState.Idle }
@@ -409,7 +394,6 @@ class WebSocketTransportTest {
         }
     }
 
-    /** A listening device on loopback with its own identity and trust. */
     private class Listener(
         requestedPort: Int = 0,
         handshakeTimeoutMillis: Long = 5_000L,

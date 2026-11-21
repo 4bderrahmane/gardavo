@@ -23,13 +23,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The shared connection loop handles handshake deadlines and delivers authenticated messages. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SecureLinkTest {
     private val laptop = DeviceIdentity.generate()
     private val phone = DeviceIdentity.generate()
 
-    /** A peer that never speaks is given up after the time limit. */
     @Test
     fun silentPeerIsGivenUpAfterTheHandshakeTimeout() =
         runTest {
@@ -51,7 +49,6 @@ class SecureLinkTest {
             assertFalse(secured)
         }
 
-    /** A refused connector is told why, and that nothing it sends is delivered. */
     @Test
     fun refusedPeerIsToldWhyAndDeliversNothing() =
         runTest {
@@ -88,7 +85,6 @@ class SecureLinkTest {
             assertTrue(trust.isPairingOpen)
         }
 
-    /** A plain message sent in place of the key exchange is refused and answered. */
     @Test
     fun plainMessageBeforeTheKeyExchangeIsRefused() =
         runTest {
@@ -112,7 +108,6 @@ class SecureLinkTest {
             assertEquals(HandshakeFailure.MALFORMED, notice.reason)
         }
 
-    /** Two sides secure the link, deliver in order, and end quietly when it closes. */
     @Test
     fun securedLinkDeliversMessagesUntilTheConnectionCloses() =
         runTest {

@@ -7,11 +7,9 @@ import javax.sound.sampled.DataLine
 import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
 
-/** Loops the shared [SirenSynthesizer] tone on a Java Sound line. */
 class DesktopAlarmPlayer internal constructor(
     private val lineOpener: (AudioFormat, Int) -> SourceDataLine? = ::openDefaultLineOrNull,
 ) : AlarmPlayer {
-    /** Uses the system's default Java Sound output. */
     constructor() : this(::openDefaultLineOrNull)
 
     private val pcmCycle: ByteArray by lazy { SirenSynthesizer.generateCyclePcm16Le() }
@@ -26,15 +24,12 @@ class DesktopAlarmPlayer internal constructor(
     @Volatile
     private var playbackThread: Thread? = null
 
-    /** Indicates whether playback had a usable output line on the last availability check. */
     override val audioAvailable: Boolean
         get() = lastLineAvailable
 
-    /** Whether the desktop siren is currently active. */
     val isPlaying: Boolean
         get() = running.get()
 
-    /** Opens a line if available and starts a single looping playback worker. */
     @Synchronized
     override fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -67,7 +62,6 @@ class DesktopAlarmPlayer internal constructor(
             }
     }
 
-    /** Stops the worker and releases the output line if playback was active. */
     @Synchronized
     override fun stop() {
         if (!running.compareAndSet(true, false)) return

@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 
-/** Reads Android power and USB state and listens for accelerometer motion. */
 class AndroidSensors(
     context: Context,
 ) : Sensors {
@@ -56,10 +55,8 @@ class AndroidSensors(
             }
         }
 
-    /** Merges input from the shared screen with motion reported by the accelerometer. */
     override val events: Flow<SensorEvent> = merge(signals.events, motionEvents)
 
-    /** Reads the battery broadcast and enumerates the USB devices visible to Android. */
     override suspend fun snapshot(): DeviceSnapshot =
         withContext(Dispatchers.IO) {
             val batteryIntent =
@@ -88,7 +85,6 @@ class AndroidSensors(
             )
         }
 
-    /** Forwards touches on the armed screen to active collectors. */
     override fun reportInput() {
         signals.reportInput()
     }

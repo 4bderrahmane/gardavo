@@ -7,9 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Configured, staged, and active PIN lifetimes. */
 class PinVaultTest {
-    /** Only the latest configured PIN matches outside a session. */
     @Test
     fun configuredPinMatchesOnlyItselfAndAnEmptyVaultHasNothingToCompare() {
         val vault = PinVault()
@@ -28,7 +26,6 @@ class PinVaultTest {
         assertEquals(true, vault.matches("5678"))
     }
 
-    /** A staged PIN replaces an existing one only once its arm request is accepted. */
     @Test
     fun stagedPinReplacesTheConfiguredPinOnlyWhenActivated() {
         val vault = PinVault()
@@ -47,7 +44,6 @@ class PinVaultTest {
         assertEquals(true, vault.matches("2222"))
     }
 
-    /** A discarded arm request keeps the PIN that was configured before it. */
     @Test
     fun discardedStagedPinLeavesTheConfiguredPinInPlace() {
         val vault = PinVault()
@@ -60,7 +56,6 @@ class PinVaultTest {
         assertEquals(false, vault.matches("2222"))
     }
 
-    /** The first PIN offered with an arm request is configured straight away. */
     @Test
     fun stagingOnAnEmptyVaultConfiguresThatPinEvenIfTheRequestIsDiscarded() {
         val vault = PinVault()
@@ -73,7 +68,6 @@ class PinVaultTest {
         assertEquals(true, vault.matches("1111"))
     }
 
-    /** The configured PIN can be activated and is then fixed until the session ends. */
     @Test
     fun activatedConfiguredPinIsFixedUntilTheSessionEnds() {
         assertFalse(PinVault().activateConfigured())
@@ -91,7 +85,6 @@ class PinVaultTest {
         assertEquals(false, vault.matches("1111"))
     }
 
-    /** A session started without an activated PIN fixes the configured one. */
     @Test
     fun beginningASessionFixesTheConfiguredPinAgainstLateChanges() {
         val vault = PinVault()
@@ -105,7 +98,6 @@ class PinVaultTest {
         assertEquals(true, vault.matches("2222"))
     }
 
-    /** Clearing forgets every digest and the salt. */
     @Test
     fun clearForgetsEveryPinAndTheSalt() {
         val vault = PinVault()

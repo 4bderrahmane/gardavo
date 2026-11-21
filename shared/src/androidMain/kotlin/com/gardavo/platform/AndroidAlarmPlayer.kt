@@ -9,7 +9,6 @@ class AndroidAlarmPlayer : AlarmPlayer {
     private val pcmCycle: ByteArray by lazy { SirenSynthesizer.generateCyclePcm16Le() }
     private var audioTrack: AudioTrack? = null
 
-    /** Starts a loop if an alarm track is available. */
     @Synchronized
     override fun start() {
         if (audioTrack != null) return
@@ -43,7 +42,6 @@ class AndroidAlarmPlayer : AlarmPlayer {
         audioTrack = created
     }
 
-    /** Releases the track. Safe to call more than once. */
     @Synchronized
     override fun stop() {
         val current = audioTrack ?: return

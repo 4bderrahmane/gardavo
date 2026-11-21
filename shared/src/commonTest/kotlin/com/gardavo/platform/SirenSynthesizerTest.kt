@@ -4,9 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Waveform and PCM encoding tests for the shared siren. */
 class SirenSynthesizerTest {
-    /** Sample generation and byte encoding describe the same audible cycle. */
     @Test
     fun synthesizerGeneratesNonZeroTwoToneCycleAndLittleEndianPcmBytes() {
         val samples = SirenSynthesizer.generateCycleSamples(sampleRateHz = 22_050)

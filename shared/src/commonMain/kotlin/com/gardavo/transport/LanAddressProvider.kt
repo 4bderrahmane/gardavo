@@ -1,28 +1,21 @@
 package com.gardavo.transport
 
-/** Interface and address information used to choose a pairing host. */
 data class LanAddressCandidate(
-    /** System name of the network interface, such as `wlan0` or `eth0`. */
     val interfaceName: String,
     /** Numeric IP address string without a scope suffix. */
     val address: String,
-    /** Whether this address belongs to a loopback interface. */
     val isLoopback: Boolean = false,
-    /** Whether the owning network interface is currently up. */
     val isUp: Boolean = true,
     /** Includes virtual and point-to-point interfaces. */
     val isVirtual: Boolean = false,
 )
 
-/** Resolves the local device's preferred LAN IPv4 address for pairing tickets. */
 fun interface LanAddressProvider {
     /** Returns a LAN IPv4 address, falling back to [PairingDetails.DEFAULT_HOST]. */
     fun resolveLanAddress(): String
 }
 
-/** Fallback [LanAddressProvider] that always returns [PairingDetails.DEFAULT_HOST]. */
 object LoopbackLanAddressProvider : LanAddressProvider {
-    /** Returns the loopback host for a pairing confined to one machine. */
     override fun resolveLanAddress(): String = PairingDetails.DEFAULT_HOST
 }
 

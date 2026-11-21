@@ -29,7 +29,6 @@ class AndroidIdentityStore(
             cipher.doFinal(stored, NONCE_BYTES, stored.size - NONCE_BYTES)
         }.getOrNull()
 
-    /** Encrypts [encodedIdentity] and replaces the saved file with the result. */
     @Synchronized
     override fun write(encodedIdentity: ByteArray) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -44,7 +43,6 @@ class AndroidIdentityStore(
         }
     }
 
-    /** Deletes the identity file and the Keystore key that encrypted it. */
     @Synchronized
     override fun clear() {
         file.delete()

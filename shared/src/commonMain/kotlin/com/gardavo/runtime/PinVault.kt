@@ -16,7 +16,6 @@ internal class PinVault {
     private var activeDigest: ByteArray? = null
     private var stagedDigest: ByteArray? = null
 
-    /** True when a PIN is available for the next session. */
     val isConfigured: Boolean
         get() = synchronized(lock) { configuredDigest != null }
 
@@ -58,7 +57,6 @@ internal class PinVault {
             true
         }
 
-    /** Forgets the staged PIN of an arm request that was not accepted. */
     fun discardStaged() {
         synchronized(lock) {
             stagedDigest?.fill(0)
@@ -66,7 +64,6 @@ internal class PinVault {
         }
     }
 
-    /** Makes the configured PIN the active PIN. Returns `false` if no PIN is configured. */
     fun activateConfigured(): Boolean =
         synchronized(lock) {
             val configured = configuredDigest ?: return false
@@ -104,7 +101,6 @@ internal class PinVault {
             }
         }
 
-    /** Clears all digests and the salt, retiring this vault. */
     fun clear() {
         synchronized(lock) {
             configuredDigest?.fill(0)

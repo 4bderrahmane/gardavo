@@ -3,9 +3,7 @@ package com.gardavo.platform
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Generates the two-tone siren shared by both platforms. */
 object SirenSynthesizer {
-    /** Default playback sample rate. */
     const val SAMPLE_RATE_HZ: Int = 22_050
 
     private const val LOW_TONE_HZ: Double = 880.0
@@ -13,7 +11,6 @@ object SirenSynthesizer {
     private const val HALF_CYCLE_MILLIS: Int = 250
     private const val AMPLITUDE: Double = 0.75 * Short.MAX_VALUE
 
-    /** One two-tone cycle as signed 16-bit mono samples. */
     fun generateCycleSamples(sampleRateHz: Int = SAMPLE_RATE_HZ): ShortArray {
         require(sampleRateHz > 0) { "Sample rate must be positive." }
         val samplesPerHalf = (sampleRateHz * HALF_CYCLE_MILLIS) / 1_000
@@ -33,7 +30,6 @@ object SirenSynthesizer {
         return output
     }
 
-    /** One two-tone cycle as little-endian 16-bit mono PCM bytes. */
     fun generateCyclePcm16Le(sampleRateHz: Int = SAMPLE_RATE_HZ): ByteArray {
         val samples = generateCycleSamples(sampleRateHz)
         val bytes = ByteArray(samples.size * Short.SIZE_BYTES)

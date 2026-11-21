@@ -49,36 +49,27 @@ fun secureInMemoryTransportPair(
     return InMemoryTransportPair(first, second, linkOpen, generation)
 }
 
-/** Paired endpoints with a shared, controllable connection. */
 class InMemoryTransportPair internal constructor(
-    /** First endpoint in the pair. */
     val first: Transport,
-    /** Second endpoint in the pair. */
     val second: Transport,
     private val linkOpen: MutableStateFlow<Boolean>,
     private val generation: MutableStateFlow<Int>,
 ) {
-    /** Live connection state shared by both endpoints. */
     val connected: StateFlow<Boolean> = linkOpen.asStateFlow()
 
-    /** First endpoint for pair destructuring. */
     operator fun component1(): Transport = first
 
-    /** Second endpoint for pair destructuring. */
     operator fun component2(): Transport = second
 
-    /** Cuts the simulated link so `connected` becomes `false` and outbound messages are dropped. */
     fun cutLink() {
         linkOpen.value = false
     }
 
-    /** Starts a new connection generation when restoring a cut link. */
     fun restoreLink() {
         if (!linkOpen.value) generation.value += 1
         linkOpen.value = true
     }
 
-    /** Sets whether the simulated link between [first] and [second] is open. */
     fun setConnected(isConnected: Boolean) {
         if (isConnected) restoreLink() else cutLink()
     }
@@ -90,7 +81,6 @@ internal class TaggedFrame(
     val text: String,
 )
 
-/** An in-memory [Transport] endpoint that secures each connection with a [SecureConnection]. */
 internal class SecureInMemoryTransport(
     private val inbox: Channel<TaggedFrame>,
     private val outbox: Channel<TaggedFrame>,
@@ -106,19 +96,14 @@ internal class SecureInMemoryTransport(
     @Volatile
     private var active: Pair<Int, SecureConnection>? = null
 
-    /** Messages opened on the current connection. */
     override val incoming: Flow<Message> = delivered.receiveAsFlow()
 
-    /** Tracks the simulated link state shared by both endpoints. */
     override val connected: StateFlow<Boolean> = linkOpen.asStateFlow()
 
-    /** Whether the key exchange has completed since the link last came up. */
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
-    /** Why the key exchange on the current link failed, if it did. */
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
-    /** Restarts the handshake each time the link comes up within [scope]. */
     fun start(scope: CoroutineScope) {
         scope.launch {
             combine(linkOpen, generation) { open, current -> current.takeIf { open } }
@@ -160,7 +145,6 @@ internal class SecureInMemoryTransport(
         }
     }
 
-    /** Seals the message for the peer and drops it while the link is down or not yet secured. */
     override suspend fun send(message: Message) {
         val (current, connection) = active ?: return
         if (!linkOpen.value) return

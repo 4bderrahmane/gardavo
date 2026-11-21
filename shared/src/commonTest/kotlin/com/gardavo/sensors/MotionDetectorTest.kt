@@ -4,9 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Motion detection with accelerometer readings in m/s². */
 class MotionDetectorTest {
-    /** A spike or invalid sample cannot complete a pickup. Holding the new position produces one event. */
     @Test
     fun aPickupNeedsTwoConsecutiveValidSamplesAndResetsTheBaseline() {
         val detector = MotionDetector()
@@ -20,7 +18,6 @@ class MotionDetectorTest {
         assertFalse(detector.moved(3f, 0f, 9.8f))
     }
 
-    /** Gradual changes can exceed the initial threshold without triggering a pickup. */
     @Test
     fun baselineFollowsSlowDrift() {
         val detector = MotionDetector()

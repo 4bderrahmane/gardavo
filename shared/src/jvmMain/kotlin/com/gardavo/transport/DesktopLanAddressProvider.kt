@@ -4,9 +4,7 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.Collections
 
-/** Desktop [LanAddressProvider] that inspects local JVM network interfaces for a reachable LAN IPv4 address. */
 class DesktopLanAddressProvider : LanAddressProvider {
-    /** Selects an IPv4 address from the available JVM interfaces, with loopback as the fallback. */
     override fun resolveLanAddress(): String {
         val candidates =
             runCatching {

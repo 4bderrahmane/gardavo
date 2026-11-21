@@ -25,7 +25,6 @@ class DesktopSensors internal constructor(
     private val powerReader: () -> Boolean?,
     private val usbReader: () -> Set<String>,
 ) : Sensors {
-    /** Creates a [DesktopSensors] instance backed by OSHI hardware queries and AWT input listeners. */
     constructor() : this(
         powerReader = { readExternalPower(defaultSystemInfo) },
         usbReader = { readOshiUsbDevices(defaultSystemInfo) },
@@ -72,7 +71,6 @@ class DesktopSensors internal constructor(
             }
         }
 
-    /** Merges guarded-screen input reports with mouse and keyboard events from AWT. */
     override val events: Flow<SensorEvent> = merge(signals.events, awtInput)
 
     /** Reuses the last successful USB reading on failure. An unreadable first snapshot fails. */
@@ -96,7 +94,6 @@ class DesktopSensors internal constructor(
             }
         }
 
-    /** Offers an input event to active collectors when the shared armed screen is used. */
     override fun reportInput() {
         signals.reportInput()
     }
@@ -133,14 +130,12 @@ class DesktopSensors internal constructor(
     }
 }
 
-/** Charger-related flags of one power source, as a platform reports them. */
 internal data class PowerSourceFlags(
     val powerOnLine: Boolean,
     val charging: Boolean,
     val discharging: Boolean,
 )
 
-/** Returns null when the power flags leave the source unknown. */
 internal fun externalPowerFrom(sources: List<PowerSourceFlags>): Boolean? =
     when {
         sources.any { it.powerOnLine || it.charging } -> true

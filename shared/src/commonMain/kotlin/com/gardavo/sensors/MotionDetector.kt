@@ -10,7 +10,7 @@ internal class MotionDetector {
     private var baselineZ = 0f
     private var consecutiveHits = 0
 
-    /** Returns true on the second consecutive sample at least 2.2 m/s² away from the baseline. */
+    /** Returns true on the second consecutive sample at least [MOTION_DELTA_THRESHOLD_MPS2] away from the baseline. */
     fun moved(
         x: Float,
         y: Float,

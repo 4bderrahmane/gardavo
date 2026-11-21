@@ -3,13 +3,11 @@ package com.gardavo.transport
 import android.content.Context
 import android.net.ConnectivityManager
 
-/** Reads candidate LAN addresses from Android's active network via [ConnectivityManager]. */
 class AndroidLanAddressProvider(
     context: Context,
 ) : LanAddressProvider {
     private val appContext = context.applicationContext
 
-    /** Selects an IPv4 address from the active network and falls back to loopback when unavailable. */
     override fun resolveLanAddress(): String {
         val candidates =
             runCatching {

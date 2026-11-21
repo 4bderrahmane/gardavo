@@ -13,9 +13,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Desktop sensor snapshots and input reporting on the JVM. */
 class DesktopSensorsTest {
-    /** Checks a desktop snapshot and an input event without requiring a physical action. */
     @Test
     fun desktopSensorsCapturesSnapshotAndReportsInput() {
         runBlocking {
@@ -36,7 +34,6 @@ class DesktopSensorsTest {
         }
     }
 
-    /** A full battery on mains power must read as plugged in, so that unplugging is a change. */
     @Test
     fun linuxChargerStateComesFromTheMainsSupplyAndNotFromWhetherTheBatteryIsCharging() {
         val dir = createTempDirectory("power_supply").toFile()
@@ -55,7 +52,6 @@ class DesktopSensorsTest {
         }
     }
 
-    /** Machines without a mains entry fall back to the battery, and nothing readable is unknown. */
     @Test
     fun linuxChargerStateFallsBackToTheSystemBatteryAndIsUnknownWithoutUsableEntries() {
         val dir = createTempDirectory("power_supply").toFile()
@@ -74,7 +70,6 @@ class DesktopSensorsTest {
         }
     }
 
-    /** Exercises the battery flags used when Linux charger entries are unavailable. */
     @Test
     fun powerSourceFlagsReadAsPluggedOnBatteryOrUnknown() {
         val idle = PowerSourceFlags(powerOnLine = false, charging = false, discharging = false)
@@ -97,7 +92,6 @@ class DesktopSensorsTest {
         return supply
     }
 
-    /** An initial USB read failure and a transient failure after a valid reading have different outcomes. */
     @Test
     fun unreadableUsbListPreservesLastKnownReadingAfterBaselineWhileInitialFailurePropagates() {
         runBlocking {

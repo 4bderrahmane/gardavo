@@ -17,9 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** Message delivery and reconnect behavior for plain and encrypted in-memory links. */
 class InMemoryTransportTest {
-    /** Checks delivery in both directions of the paired channels. */
     @Test
     fun eachEndpointReceivesTheMessageSentByItsPeer() =
         runTest {
@@ -34,7 +32,6 @@ class InMemoryTransportTest {
             assertEquals(Message.Disarm(1L), guarded.incoming.first())
         }
 
-    /** Checks connection status and which sends reach the peer before, during and after a cut. */
     @Test
     fun cuttingAndRestoringLinkUpdatesConnectedStateAndControlsDelivery() =
         runTest {
@@ -59,7 +56,6 @@ class InMemoryTransportTest {
             assertEquals(Message.Arm(1L), watcher.incoming.first())
         }
 
-    /** A link without error reporting publishes stable flows that stay empty. */
     @Test
     fun linkWithoutErrorReportingPublishesNoConnectionError() {
         val (guarded, watcher) = inMemoryTransportPair()
@@ -71,7 +67,6 @@ class InMemoryTransportTest {
         assertSame(guarded.securityFailure, guarded.securityFailure)
     }
 
-    /** The secured pair exchanges keys, delivers both ways, and re-keys after a cut. */
     @Test
     fun securedPairExchangesKeysDeliversBothWaysAndReconnectsAfterACut() =
         withSecuredScope { scope ->

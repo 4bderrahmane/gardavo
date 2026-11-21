@@ -7,17 +7,15 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 
-/** Stores the identity unencrypted on disk and relies on filesystem permissions for privacy. */
+// Stores the identity unencrypted on disk and relies on filesystem permissions for privacy.
 class DesktopIdentityStore(
     private val directory: Path = desktopConfigDirectory(),
 ) : IdentityStore {
     private val file: Path = directory.resolve(FILE_NAME)
 
-    /** Returns the saved identity, or `null` when the file is missing or cannot be read. */
     @Synchronized
     override fun read(): ByteArray? = runCatching { Files.readAllBytes(file) }.getOrNull()
 
-    /** Writes [encodedIdentity] to a private temporary file and moves it over the saved one. */
     @Synchronized
     override fun write(encodedIdentity: ByteArray) {
         if (POSIX) {
@@ -41,7 +39,6 @@ class DesktopIdentityStore(
         }
     }
 
-    /** Deletes the identity file. */
     @Synchronized
     override fun clear() {
         Files.deleteIfExists(file)

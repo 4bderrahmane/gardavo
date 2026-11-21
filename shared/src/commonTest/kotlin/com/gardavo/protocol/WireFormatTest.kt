@@ -6,9 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** JSON round trips for [Message] variants and [SealedFrame]. */
 class WireFormatTest {
-    /** Decoding preserves every message type and the fields of a sealed frame. */
     @Test
     fun jsonRoundTripPreservesEveryMessageTypeAndSealedFrame() {
         val messages =
@@ -29,7 +27,6 @@ class WireFormatTest {
         assertEquals(frame, decodeSealedFrame(encodeSealedFrame(frame)))
     }
 
-    /** Rejects an old unscoped disarm before the runtime can act on it. */
     @Test
     fun disarmRequiresASessionIdOnTheWire() {
         assertFailsWith<SerializationException> {

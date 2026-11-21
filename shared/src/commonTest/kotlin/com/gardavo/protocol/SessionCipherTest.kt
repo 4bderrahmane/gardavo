@@ -15,9 +15,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Frame confidentiality, tamper detection, replay rejection, and directional keys. */
 class SessionCipherTest {
-    /** The peer opens what was sealed and the frame shows nothing of the message. */
     @Test
     fun sealedFrameOpensForThePeerAndHidesTheMessage() {
         val (guard, watch) = cipherPair()
@@ -32,7 +30,6 @@ class SessionCipherTest {
         assertNotEquals(frame.ciphertextAndTag, guard.seal(trigger).ciphertextAndTag)
     }
 
-    /** Changing the ciphertext, counter, or receiving key makes the frame fail to open. */
     @Test
     fun tamperedFrameOrWrongKeyIsRefused() {
         val (guard, watch) = cipherPair()
@@ -50,7 +47,6 @@ class SessionCipherTest {
         assertEquals(Message.Disarm(7L), watch.open(frame))
     }
 
-    /** Each frame opens once and never after a later one. */
     @Test
     fun replayedAndOutOfOrderFramesAreRefused() {
         val (guard, watch) = cipherPair()
@@ -65,7 +61,6 @@ class SessionCipherTest {
         assertEquals(listOf(1L, 2L, 3L), listOf(first, second, third).map { it.counter })
     }
 
-    /** A frame sent back to its sender does not open there. */
     @Test
     fun frameReflectedToItsSenderIsRefused() {
         val (guard, watch) = cipherPair()
@@ -78,7 +73,6 @@ class SessionCipherTest {
         assertEquals(Message.Disarm(1L), guard.open(fromWatch))
     }
 
-    /** Many coroutines opening one frame accept it exactly once. */
     @Test
     fun simultaneousOpensAcceptAFrameOnlyOnce() =
         runTest {
@@ -90,7 +84,6 @@ class SessionCipherTest {
             assertEquals(1, opened.count { it != null })
         }
 
-    /** The cipher clears the keys it was given and prints none of them. */
     @Test
     fun cipherClearsItsKeysAndRedactsItsDescription() {
         val sendKey = SessionKey.generate()
@@ -106,7 +99,6 @@ class SessionCipherTest {
         assertFailsWith<IllegalArgumentException> { SessionKey(ByteArray(8)) }
     }
 
-    /** Only post-handshake traffic reaches the peer as an application message. */
     @Test
     fun connectionCarriesSealedMessagesOnlyAfterTheKeyExchange() {
         val laptop = DeviceIdentity.generate()
@@ -141,7 +133,6 @@ class SessionCipherTest {
         assertEquals(Message.Disarm(5L), assertIs<Inbound.Delivered>(listener.receive(back)).message)
     }
 
-    /** A plain message or junk sent before the key exchange ends the connection. */
     @Test
     fun connectionRefusesAnythingButTheKeyExchangeAtFirst() {
         val laptop = DeviceIdentity.generate()

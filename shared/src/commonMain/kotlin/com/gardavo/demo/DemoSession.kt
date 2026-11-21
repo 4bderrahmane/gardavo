@@ -9,7 +9,6 @@ import com.gardavo.transport.Transport
 import com.gardavo.transport.secureInMemoryTransportPair
 import kotlinx.coroutines.CoroutineScope
 
-/** Owns both runtimes and their audio requests for the lifetime of one demo window. */
 internal class DemoSession(
     output: AlarmPlayer,
     private val scope: CoroutineScope,

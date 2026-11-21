@@ -9,10 +9,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Simulated readings and discrete input and motion events. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SimulatedSensorsTest {
-    /** Checks the initial snapshot, changes to attached hardware and delivery of a discrete input. */
     @Test
     fun snapshotReflectsConfiguredPowerAndDevicesAndReportInputEmitsInputDetected() =
         runTest {

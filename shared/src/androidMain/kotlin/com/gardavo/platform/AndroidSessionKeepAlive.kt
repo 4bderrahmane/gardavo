@@ -18,7 +18,6 @@ class AndroidSessionKeepAlive(
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
-    /** Starts the service and acquires the session locks. */
     @Synchronized
     override fun acquire() {
         if (wakeLock == null) {
@@ -52,7 +51,6 @@ class AndroidSessionKeepAlive(
         }
     }
 
-    /** Stops the service and restores the device's usual sleep policy. */
     @Synchronized
     override fun release() {
         wakeLock?.let { lock ->
@@ -82,12 +80,9 @@ class AndroidSessionKeepAlive(
     }
 }
 
-/** Started service for an active guard or watch session. */
 class GuardSessionService : Service() {
-    /** Sessions start and stop the service by intent, so it needs no binder. */
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Asks Android to restart the service if it kills the process. */
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,

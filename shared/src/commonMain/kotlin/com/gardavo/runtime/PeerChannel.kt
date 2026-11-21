@@ -21,10 +21,8 @@ internal class PeerChannel(
     private val _peerAuthFailed = MutableStateFlow(false)
     private var started = false
 
-    /** Whether the peer has proven its identity on the current connection. */
     val peerVerified: StateFlow<Boolean> = transport.secured
 
-    /** Whether the latest connection was refused or the peer never completed the key exchange. */
     val peerAuthFailed: StateFlow<Boolean> = _peerAuthFailed.asStateFlow()
 
     /**
@@ -53,7 +51,6 @@ internal class PeerChannel(
         }
     }
 
-    /** Drops failed sends so the caller can finish the transition. */
     suspend fun send(message: Message) {
         try {
             transport.send(message)

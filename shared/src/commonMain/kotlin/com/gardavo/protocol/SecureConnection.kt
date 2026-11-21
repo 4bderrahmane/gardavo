@@ -2,7 +2,6 @@ package com.gardavo.protocol
 
 import com.gardavo.engine.Role
 
-/** Outcome of processing one incoming frame. */
 internal sealed interface Inbound {
     /** Send any [reply]. A non-null [secured] marks the end of the handshake. */
     class Exchange(
@@ -10,18 +9,15 @@ internal sealed interface Inbound {
         val secured: HandshakeResult?,
     ) : Inbound
 
-    /** A sealed frame opened to [message]. */
     class Delivered(
         val message: Message,
     ) : Inbound
 
-    /** Send any refusal [reply] before closing the connection. */
     class Failed(
         val reason: HandshakeFailure,
         val reply: String?,
     ) : Inbound
 
-    /** A frame arrived after the exchange that did not open. It is ignored. */
     data object Dropped : Inbound
 }
 
@@ -39,7 +35,6 @@ internal class SecureConnection private constructor(
     @Volatile
     private var failed = false
 
-    /** Identity and role the peer proved, once the exchange has completed. */
     @Volatile
     var result: HandshakeResult? = null
         private set
@@ -47,7 +42,6 @@ internal class SecureConnection private constructor(
     /** Returns the connector's opening frame or null for a listener. */
     fun open(): String? = connector?.start()?.let(::encodeHandshakeMessage)
 
-    /** Handles one frame from the peer. */
     fun receive(frame: String): Inbound {
         if (failed) return Inbound.Dropped
         val active = cipher
@@ -95,7 +89,6 @@ internal class SecureConnection private constructor(
             trust: ListenerTrust,
         ): SecureConnection = SecureConnection(ListenerHandshake(identity, role, trust), null)
 
-        /** Connection on the device that opened it, towards the listener in [expectation]. */
         fun connector(
             identity: DeviceIdentity,
             expectation: PeerExpectation,

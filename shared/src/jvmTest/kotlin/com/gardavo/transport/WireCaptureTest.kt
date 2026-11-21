@@ -20,7 +20,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Network visibility of handshake messages and encrypted frames. */
 class WireCaptureTest {
     /**
      * A visible handshake response confirms that the relay recorded traffic before checking the encrypted
@@ -78,7 +77,6 @@ class WireCaptureTest {
         }
     }
 
-    /** Records the listener's bytes while forwarding traffic in both directions. */
     private class RecordingRelay(
         private val targetPort: Int,
     ) {
