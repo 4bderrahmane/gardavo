@@ -9,11 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.gardavo.engine.Role
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.ComposeSystemThemeSource
 import com.gardavo.platform.NoOpAlarmPlayer
 import com.gardavo.platform.NoOpSessionKeepAlive
 import com.gardavo.platform.NoOpSystemBars
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemBars
+import com.gardavo.platform.SystemThemeSource
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.sensors.Sensors
@@ -34,6 +36,7 @@ fun App(
     identityStore: IdentityStore = remember { InMemoryIdentityStore() },
     settingsStore: SettingsStore = remember { InMemorySettingsStore() },
     systemBars: SystemBars = NoOpSystemBars,
+    systemTheme: SystemThemeSource = ComposeSystemThemeSource,
     onOpenDemo: (() -> Unit)? = null,
 ) {
     val controller =
@@ -47,13 +50,14 @@ fun App(
                 settingsStore = settingsStore,
             )
         }
-    App(controller = controller, systemBars = systemBars, onOpenDemo = onOpenDemo)
+    App(controller = controller, systemBars = systemBars, systemTheme = systemTheme, onOpenDemo = onOpenDemo)
 }
 
 @Composable
 fun App(
     controller: AppSessionController,
     systemBars: SystemBars = NoOpSystemBars,
+    systemTheme: SystemThemeSource = ComposeSystemThemeSource,
     onOpenDemo: (() -> Unit)? = null,
 ) {
     val selectedRole by controller.selectedRole.collectAsState()
@@ -69,7 +73,7 @@ fun App(
     val deviceFingerprint by controller.deviceFingerprint.collectAsState()
     val identityError by controller.identityError.collectAsState()
 
-    val darkTheme = appearance.isDark()
+    val darkTheme = appearance.isDark(systemTheme)
     LaunchedEffect(darkTheme, systemBars) { systemBars.matchTheme(darkTheme) }
 
     GardavoTheme(modifier = Modifier.fillMaxSize(), darkTheme = darkTheme) {

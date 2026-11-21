@@ -10,6 +10,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.gardavo.demo.DemoScreen
 import com.gardavo.platform.DesktopAlarmPlayer
+import com.gardavo.platform.DesktopSystemThemeSource
 import com.gardavo.protocol.DesktopIdentityStore
 import com.gardavo.sensors.DesktopSensors
 import com.gardavo.session.AppSessionStore
@@ -24,10 +25,12 @@ fun main(args: Array<String>) {
         var inDemo by remember { mutableStateOf(startedInDemo) }
         val alarmPlayer = remember { DesktopAlarmPlayer() }
         val settingsStore = remember { DesktopSettingsStore() }
+        val systemTheme = remember { DesktopSystemThemeSource() }
         Window(
             onCloseRequest = {
                 AppSessionStore.clear()
                 alarmPlayer.stop()
+                systemTheme.close()
                 exitApplication()
             },
             title = if (inDemo) "Gardavo — Desktop demo" else "Gardavo",
@@ -38,6 +41,7 @@ fun main(args: Array<String>) {
                     alarmPlayer = alarmPlayer,
                     // Read each time the demo opens, so it uses the theme last chosen in the settings.
                     appearance = remember { decodeSettings(settingsStore.read()).appearance },
+                    systemTheme = systemTheme,
                     onExitDemo =
                         if (startedInDemo) {
                             null
@@ -55,6 +59,7 @@ fun main(args: Array<String>) {
                     lanAddressProvider = remember { DesktopLanAddressProvider() },
                     identityStore = remember { DesktopIdentityStore() },
                     settingsStore = settingsStore,
+                    systemTheme = systemTheme,
                     onOpenDemo = { inDemo = true },
                 )
             }

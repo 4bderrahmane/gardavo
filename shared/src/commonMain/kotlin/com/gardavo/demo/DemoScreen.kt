@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardedState
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.ComposeSystemThemeSource
+import com.gardavo.platform.SystemThemeSource
 import com.gardavo.sensors.SensorEvent
 import com.gardavo.session.Appearance
 import com.gardavo.ui.GardavoTheme
@@ -39,12 +41,13 @@ fun DemoScreen(
     alarmPlayer: AlarmPlayer,
     onExitDemo: (() -> Unit)? = null,
     appearance: Appearance = Appearance.SYSTEM,
+    systemTheme: SystemThemeSource = ComposeSystemThemeSource,
 ) {
     val scope = rememberCoroutineScope()
     val session = remember(alarmPlayer, scope) { DemoSession(alarmPlayer, scope) }
     DisposableEffect(session) { onDispose { session.close() } }
 
-    GardavoTheme(darkTheme = appearance.isDark()) {
+    GardavoTheme(darkTheme = appearance.isDark(systemTheme)) {
         val border = GardavoTheme.colors.border
         Column(modifier = Modifier.fillMaxSize()) {
             DemoControls(session = session, onExitDemo = onExitDemo)

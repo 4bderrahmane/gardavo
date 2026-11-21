@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -28,6 +30,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gardavo.platform.ComposeSystemThemeSource
+import com.gardavo.platform.SystemThemeSource
 import com.gardavo.resources.Res
 import com.gardavo.resources.lora_bold
 import com.gardavo.resources.lora_medium
@@ -144,13 +148,19 @@ internal val CodeTextStyle =
         lineHeight = 19.sp,
     )
 
-@Composable
-fun Appearance.isDark(): Boolean =
+fun Appearance.isDark(systemPrefersDark: Boolean): Boolean =
     when (this) {
-        Appearance.SYSTEM -> isSystemInDarkTheme()
+        Appearance.SYSTEM -> systemPrefersDark
         Appearance.LIGHT -> false
         Appearance.DARK -> true
     }
+
+/** Resolves the owner's choice, following [systemTheme] when it can tell and Compose's own reading otherwise. */
+@Composable
+fun Appearance.isDark(systemTheme: SystemThemeSource = ComposeSystemThemeSource): Boolean {
+    val reported by systemTheme.prefersDark.collectAsState()
+    return isDark(systemPrefersDark = reported ?: isSystemInDarkTheme())
+}
 
 @Composable
 fun GardavoTheme(
