@@ -1,12 +1,11 @@
 package com.gardavo.transport
 
 import io.ktor.websocket.Frame
-import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.readText
+import kotlinx.coroutines.channels.ReceiveChannel
 
-/** Returns the next text frame, or null once the socket has closed. */
-internal suspend fun WebSocketSession.nextText(): String? {
-    for (frame in incoming) {
+internal suspend fun ReceiveChannel<Frame>.nextText(): String? {
+    for (frame in this) {
         if (frame is Frame.Text) return frame.readText()
     }
     return null

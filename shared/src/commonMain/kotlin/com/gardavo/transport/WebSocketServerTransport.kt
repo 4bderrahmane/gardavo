@@ -55,23 +55,18 @@ class WebSocketServerTransport(
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     private var boundPort: Int = requestedPort
 
-    /** Messages delivered by authenticated sockets. */
     override val incoming: Flow<Message> = inbox.receiveAsFlow()
 
-    /** True while any accepted socket is open. */
     override val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    /** True while a secured peer socket is open. */
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
-    /** Latest refusal reported while there was no secured peer. */
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
     /** Actual port after [start], including any fallback from a busy port. */
     val listeningPort: Int
         get() = boundPort
 
-    /** Starts listening and returns the bound port. */
     suspend fun start(): Int {
         if (server != null) return boundPort
         val created =
@@ -132,7 +127,7 @@ class WebSocketServerTransport(
                 try {
                     val failure =
                         connection.serve(
-                            nextFrame = { socket.nextText() },
+                            nextFrame = { socket.incoming.nextText() },
                             sendFrame = { socket.send(Frame.Text(it)) },
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
                             onSecured = { promote(socket, connection) },
@@ -215,7 +210,6 @@ class WebSocketServerTransport(
         }
     }
 
-    /** Stops the WebSocket server and closes any connected session. */
     fun close() {
         _connected.value = false
         _secured.value = false

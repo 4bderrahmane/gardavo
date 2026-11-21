@@ -69,22 +69,16 @@ class WebSocketClientTransport(
     @Volatile
     private var expectation: PeerExpectation = expectation
 
-    /** Messages opened on this connection. */
     override val incoming: Flow<Message> = inbox.receiveAsFlow()
 
-    /** True while the client socket is open. */
     override val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    /** True after this socket completes the handshake. */
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
-    /** Latest refusal, cleared on a secured connection or [retry]. */
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
-    /** Connection error for display, cleared when the client starts a fresh attempt. */
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
-    /** Starts the client connection loop if not already running. */
     fun connect() {
         if (connectionJob?.isActive == true) return
         _lastError.value = null
@@ -121,7 +115,7 @@ class WebSocketClientTransport(
                 try {
                     failure =
                         connection.serve(
-                            nextFrame = { socket.nextText() },
+                            nextFrame = { socket.incoming.nextText() },
                             sendFrame = { socket.send(Frame.Text(it)) },
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
                             onSecured = { result ->
@@ -165,7 +159,6 @@ class WebSocketClientTransport(
         return failure
     }
 
-    /** Cancels any current connection attempt and starts a fresh connection to the peer. */
     fun retry() {
         connectionJob?.cancel()
         connectionJob = null
@@ -184,7 +177,6 @@ class WebSocketClientTransport(
         } ?: false
     }
 
-    /** Seals the message for the secured connection and drops it while none is open. */
     override suspend fun send(message: Message) {
         val (session, connection) =
             sessionMutex.withLock {
@@ -215,7 +207,6 @@ class WebSocketClientTransport(
         }
     }
 
-    /** Closes the WebSocket client and stops reconnecting. */
     fun close() {
         connectionJob?.cancel()
         connectionJob = null
