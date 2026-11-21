@@ -12,6 +12,7 @@ kotlinx-serialization = "1.13.0"
 ktlint = "1.8.0"
 ktor = "3.6.1"
 oshi = "7.8.0"
+zxing = "3.5.4"
 
 [libraries]
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
@@ -45,6 +46,7 @@ ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
 ktor-websockets = { module = "io.ktor:ktor-websockets", version.ref = "ktor" }
 oshi-core = { module = "com.github.oshi:oshi-core", version.ref = "oshi" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

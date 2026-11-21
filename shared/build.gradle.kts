@@ -72,6 +72,7 @@ kotlin {
 
         jvmTest.dependencies {
             implementation(libs.compose.ui.test)
+            implementation(libs.zxing.core)
         }
     }
 }
