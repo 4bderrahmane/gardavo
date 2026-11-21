@@ -8,21 +8,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.WatcherState
-import com.gardavo.transport.PairingDetails
 
 @Composable
 fun WatchingScreen(
     state: WatcherState,
     currentTimeMillis: Long,
     config: GuardConfig,
-    pairingDetails: PairingDetails? = null,
+    /** Where the guarded device listens, when this watcher connected to it. Null when the guard connects here. */
+    guardAddress: String? = null,
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
     remoteDisarmPending: Boolean = false,
     connectionError: String? = null,
     onStartWatching: () -> Unit = {},
     onRequestDisarm: () -> Unit = {},
-    onEditTicket: (() -> Unit)? = null,
+    onChangeCode: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     canDisarmPeer: Boolean = true,
     peerArmed: Boolean = true,
@@ -31,12 +31,13 @@ fun WatchingScreen(
         when {
             peerConnected && peerVerified -> "Connected and verified" to Tone.SUCCESS
             peerConnected -> "Exchanging keys…" to Tone.NEUTRAL
+            guardAddress == null -> "Disconnected. Waiting for the guard to reconnect…" to Tone.DANGER
             else -> "Disconnected. Reconnecting…" to Tone.DANGER
         }
 
     ScreenColumn {
-        ScreenHeader(title = "Watcher", subtitle = pairingDetails?.let { "Guard at ${it.host}:${it.port}" }) {
-            if (onEditTicket != null) SecondaryButton("Change ticket", onClick = onEditTicket)
+        ScreenHeader(title = "Watcher", subtitle = guardAddress?.let { "Guard at $it" }) {
+            if (onChangeCode != null) SecondaryButton("Change code", onClick = onChangeCode)
             if (onBack != null) SecondaryButton("Leave", onClick = onBack)
         }
 

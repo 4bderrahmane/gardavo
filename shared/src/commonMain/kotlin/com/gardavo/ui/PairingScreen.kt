@@ -1,11 +1,15 @@
 package com.gardavo.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -14,87 +18,73 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gardavo.engine.Role
+import com.gardavo.platform.CodeScanner
+import com.gardavo.platform.UnavailableCodeScanner
 
+/**
+ * Reads the pairing code another device shows, with the camera where there is one and as text everywhere.
+ * Before a code is read the role is open; afterwards [joiningAs] is the role the code gave this device, and
+ * the screen shows the connection's progress until the link is up.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PairingScreen(
-    initialTicket: String = "",
+    codeScanner: CodeScanner = UnavailableCodeScanner,
+    joiningAs: Role? = null,
+    initialCode: String = "",
+    startScanning: Boolean = false,
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
     peerAuthFailed: Boolean = false,
-    ticketError: String? = null,
+    codeError: String? = null,
     connectionError: String? = null,
     connectingTo: String? = null,
-    onConnectTicket: (String) -> Unit = {},
+    onConnectCode: (String) -> Boolean = { false },
     onRetryConnection: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
-    var ticketInput by rememberSaveable(initialTicket) { mutableStateOf(initialTicket) }
+    var codeInput by rememberSaveable(initialCode) { mutableStateOf(initialCode) }
 
-    // A ticket restored from an earlier attempt stays masked until the owner asks to see it.
-    var showTicket by rememberSaveable(initialTicket) { mutableStateOf(initialTicket.isEmpty()) }
+    // A code restored from an earlier attempt stays masked until the owner asks to see it.
+    var showCode by rememberSaveable(initialCode) { mutableStateOf(initialCode.isEmpty()) }
+    var scanning by rememberSaveable { mutableStateOf(startScanning && codeScanner.available) }
+    var scannerProblem by rememberSaveable { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
     val unreachable = connectionError != null && !peerConnected
+    val peer = joiningAs?.opposite
+
+    val subtitle =
+        when (joiningAs) {
+            null -> "Read the code the other device shows. This device takes the other role."
+            Role.WATCHER -> "This device will watch the guarded device."
+            Role.GUARDED -> "This device will be guarded. The watcher keeps watch over it."
+        }
 
     ScreenColumn {
-        ScreenHeader(title = "Pair with the guard", subtitle = "Enter the ticket shown on the guarded device.") {
+        ScreenHeader(title = "Pair with a code", subtitle = subtitle) {
             if (onBack != null) SecondaryButton("Back", onClick = onBack)
         }
 
-        Section {
-            OutlinedTextField(
-                value = ticketInput,
-                onValueChange = { ticketInput = it },
-                label = { Text(TICKET_LABEL) },
-                placeholder = { Text("host:port:key:token", style = CodeTextStyle) },
-                singleLine = true,
-                textStyle = CodeTextStyle,
-                isError = ticketError != null || unreachable || peerAuthFailed,
-                visualTransformation = if (showTicket) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onConnectTicket(ticketInput) }),
-                trailingIcon = { QuietButton(if (showTicket) "Hide" else "Show", onClick = { showTicket = !showTicket }) },
-                colors = gardavoFieldColors(),
-                modifier = Modifier.fillMaxWidth().onEnterKey { onConnectTicket(ticketInput) },
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(
-                    text = "Paste",
-                    onClick = {
-                        val pasted = runCatching { clipboardManager.getText()?.text?.trim() }.getOrNull()
-                        if (!pasted.isNullOrEmpty()) ticketInput = pasted
-                    },
-                )
-                if (ticketInput.isNotBlank()) SecondaryButton(text = "Clear", onClick = { ticketInput = "" })
-                if (onRetryConnection != null && (connectionError != null || peerAuthFailed || peerConnected)) {
-                    SecondaryButton(text = "Retry", onClick = onRetryConnection)
-                }
-            }
-            PrimaryButton(text = "Connect", onClick = { onConnectTicket(ticketInput) })
-
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
-                ticketError != null -> {
-                    ErrorText("Ticket error: $ticketError")
+                codeError != null -> {
+                    ErrorText("Code error: $codeError")
                 }
 
-                peerAuthFailed -> {
-                    ErrorText(
-                        "Authentication failed: the guarded device refused this ticket, or it is not the device " +
-                            "the ticket names. Check that this is its current ticket, then retry.",
-                    )
+                peer != null && peerAuthFailed -> {
+                    ErrorText(authenticationFailedText(peer))
                 }
 
-                unreachable -> {
+                peer != null && unreachable -> {
                     ErrorText("Connection error: $connectionError")
-                    Hint(
-                        "Check that the guard shows “Listening”, that both devices share a network, and that " +
-                            "the address and port match. The watcher keeps retrying.",
-                    )
+                    Hint(unreachableHint(peer))
                 }
 
                 peerConnected && peerVerified -> {
@@ -111,9 +101,72 @@ fun PairingScreen(
             }
         }
 
+        if (codeScanner.available) {
+            Section(title = "Scan the code") {
+                if (scanning) {
+                    codeScanner.Viewfinder(
+                        onCode = { text -> if (onConnectCode(text)) scanning = false },
+                        onUnavailable = { reason ->
+                            scanning = false
+                            scannerProblem = reason
+                        },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(MaterialTheme.shapes.medium)
+                                .border(1.dp, GardavoTheme.colors.border, MaterialTheme.shapes.medium),
+                    )
+                    Hint("Point the camera at the QR code on the other device.")
+                    SecondaryButton(text = "Stop scanning", onClick = { scanning = false })
+                } else {
+                    PrimaryButton(
+                        text = if (joiningAs == null) "Scan pairing code" else "Scan another code",
+                        onClick = {
+                            scannerProblem = null
+                            scanning = true
+                        },
+                    )
+                }
+                scannerProblem?.let { ErrorText(it) }
+            }
+        }
+
+        Section(title = if (codeScanner.available) "Or enter it as text" else "Enter the code") {
+            OutlinedTextField(
+                value = codeInput,
+                onValueChange = { codeInput = it },
+                label = { Text(CODE_LABEL) },
+                placeholder = { Text("GARDAVO:1:…", style = CodeTextStyle) },
+                singleLine = true,
+                textStyle = CodeTextStyle,
+                isError = codeError != null || unreachable || peerAuthFailed,
+                visualTransformation = if (showCode) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onConnectCode(codeInput) }),
+                trailingIcon = { QuietButton(if (showCode) "Hide" else "Show", onClick = { showCode = !showCode }) },
+                colors = gardavoFieldColors(),
+                modifier = Modifier.fillMaxWidth().onEnterKey { onConnectCode(codeInput) },
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(
+                    text = "Paste",
+                    onClick = {
+                        val pasted = runCatching { clipboardManager.getText()?.text?.trim() }.getOrNull()
+                        if (!pasted.isNullOrEmpty()) codeInput = pasted
+                    },
+                )
+                if (codeInput.isNotBlank()) SecondaryButton(text = "Clear", onClick = { codeInput = "" })
+                if (onRetryConnection != null && joiningAs != null && (unreachable || peerAuthFailed || peerConnected)) {
+                    SecondaryButton(text = "Retry", onClick = onRetryConnection)
+                }
+            }
+            PrimaryButton(text = "Connect", onClick = { onConnectCode(codeInput) })
+        }
+
         Hint("The link opens only after both devices prove who they are, and it is encrypted from then on.")
     }
 }
 
-/** Label of the ticket field, also used by UI tests to find it. */
-internal const val TICKET_LABEL = "Pairing ticket"
+/** Label of the code field, also used by UI tests to find it. */
+internal const val CODE_LABEL = "Pairing code"

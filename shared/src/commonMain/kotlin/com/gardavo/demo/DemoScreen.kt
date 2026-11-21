@@ -58,7 +58,7 @@ fun DemoScreen(
                 }
                 Divider(color = border, modifier = Modifier.width(1.dp).fillMaxHeight())
                 DemoPane(title = "Watcher device", modifier = Modifier.weight(1f)) {
-                    WatcherRoleContent(session.watcher, session.link.second, requireTicketPairing = false)
+                    WatcherRoleContent(session.watcher, session.link.second)
                 }
             }
         }

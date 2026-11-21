@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.gardavo.engine.Role
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.CodeScanner
 import com.gardavo.platform.ComposeSystemThemeSource
 import com.gardavo.platform.NoOpAlarmPlayer
 import com.gardavo.platform.NoOpSessionKeepAlive
@@ -16,6 +17,7 @@ import com.gardavo.platform.NoOpSystemBars
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemBars
 import com.gardavo.platform.SystemThemeSource
+import com.gardavo.platform.UnavailableCodeScanner
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.sensors.Sensors
@@ -37,6 +39,7 @@ fun App(
     settingsStore: SettingsStore = remember { InMemorySettingsStore() },
     systemBars: SystemBars = NoOpSystemBars,
     systemTheme: SystemThemeSource = ComposeSystemThemeSource,
+    codeScanner: CodeScanner = UnavailableCodeScanner,
     onOpenDemo: (() -> Unit)? = null,
 ) {
     val controller =
@@ -50,7 +53,13 @@ fun App(
                 settingsStore = settingsStore,
             )
         }
-    App(controller = controller, systemBars = systemBars, systemTheme = systemTheme, onOpenDemo = onOpenDemo)
+    App(
+        controller = controller,
+        systemBars = systemBars,
+        systemTheme = systemTheme,
+        codeScanner = codeScanner,
+        onOpenDemo = onOpenDemo,
+    )
 }
 
 @Composable
@@ -58,9 +67,13 @@ fun App(
     controller: AppSessionController,
     systemBars: SystemBars = NoOpSystemBars,
     systemTheme: SystemThemeSource = ComposeSystemThemeSource,
+    codeScanner: CodeScanner = UnavailableCodeScanner,
     onOpenDemo: (() -> Unit)? = null,
 ) {
     val selectedRole by controller.selectedRole.collectAsState()
+    val codeEntryOpen by controller.codeEntryOpen.collectAsState()
+    val linkSide by controller.linkSide.collectAsState()
+    val pairingCodeOpen by controller.pairingCodeOpen.collectAsState()
     val settingsOpen by controller.settingsOpen.collectAsState()
     val settings by controller.config.collectAsState()
     val settingsError by controller.settingsError.collectAsState()
@@ -72,6 +85,24 @@ fun App(
     val serverReady by controller.serverReady.collectAsState()
     val deviceFingerprint by controller.deviceFingerprint.collectAsState()
     val identityError by controller.identityError.collectAsState()
+
+    val connectCode = { code: String -> controller.connectWithCode(code).isSuccess }
+    val link =
+        linkSide?.let { side ->
+            LinkSetup(
+                side = side,
+                pairingDetails = pairingDetails,
+                pairingCodeOpen = pairingCodeOpen,
+                serverReady = serverReady,
+                setupError = setupError,
+                codeScanner = codeScanner,
+                onConnectCode = connectCode,
+                onRetryConnection = controller::retryConnection,
+                onChangeCode = controller::changeCode,
+                onNewCode = controller::regeneratePairingCode,
+                onRestartListener = controller::restartListener,
+            )
+        }
 
     val darkTheme = appearance.isDark(systemTheme)
     LaunchedEffect(darkTheme, systemBars) { systemBars.matchTheme(darkTheme) }
@@ -89,14 +120,26 @@ fun App(
         } else {
             when (selectedRole) {
                 null -> {
-                    HomeScreen(
-                        onGuard = controller::startGuardedSession,
-                        onWatch = controller::startWatcherSession,
-                        onOpenSettings = controller::openSettings,
-                        onOpenDemo = onOpenDemo,
-                        deviceFingerprint = deviceFingerprint,
-                        identityError = identityError,
-                    )
+                    if (codeEntryOpen) {
+                        PairingScreen(
+                            codeScanner = codeScanner,
+                            startScanning = true,
+                            codeError = setupError,
+                            onConnectCode = connectCode,
+                            onBack = controller::leaveSession,
+                        )
+                    } else {
+                        HomeScreen(
+                            onGuard = controller::startGuardedSession,
+                            onWatch = controller::startWatcherSession,
+                            onPairWithCode = controller::openCodeEntry,
+                            canScan = codeScanner.available,
+                            onOpenSettings = controller::openSettings,
+                            onOpenDemo = onOpenDemo,
+                            deviceFingerprint = deviceFingerprint,
+                            identityError = identityError,
+                        )
+                    }
                 }
 
                 Role.GUARDED -> {
@@ -107,29 +150,25 @@ fun App(
                             runtime = activeRuntime,
                             sensors = controller.currentSensors,
                             transport = activeTransport,
-                            pairingDetails = pairingDetails,
-                            serverReady = serverReady,
-                            setupError = setupError,
+                            link = link,
                             onOpenSettings = controller::openSettings,
-                            onRegenerateTicket = controller::regenerateGuardedTicket,
-                            onRetryListener = controller::startGuardedSession,
                             onBack = controller::leaveSession,
                         )
                     }
                 }
 
                 Role.WATCHER -> {
-                    WatcherRoleContent(
-                        runtime = runtime,
-                        transport = transport,
-                        pairingDetails = pairingDetails,
-                        requireTicketPairing = true,
-                        ticketError = setupError,
-                        onConnectTicket = { ticket -> controller.connectWatcherTicket(ticket) },
-                        onRetryConnection = controller::retryWatcherConnection,
-                        onEditTicket = controller::editWatcherTicket,
-                        onBack = controller::leaveSession,
-                    )
+                    val activeRuntime = runtime
+                    val activeTransport = transport
+                    if (activeRuntime != null && activeTransport != null) {
+                        WatcherRoleContent(
+                            runtime = activeRuntime,
+                            transport = activeTransport,
+                            link = link,
+                            onOpenSettings = controller::openSettings,
+                            onBack = controller::leaveSession,
+                        )
+                    }
                 }
             }
         }

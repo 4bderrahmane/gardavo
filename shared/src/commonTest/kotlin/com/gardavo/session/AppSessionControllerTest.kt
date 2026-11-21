@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 
 class AppSessionControllerTest {
     @Test
-    fun guardedAndWatcherControllersPairRunSessionAndCleanUpOnExit() {
+    fun guardShowsACodeAndTheDeviceThatReadsItBecomesTheWatcher() {
         runBlocking {
             val guardedAlarm = RecordingUiAlarmPlayer()
             val watcherAlarm = RecordingUiAlarmPlayer()
@@ -60,24 +60,39 @@ class AppSessionControllerTest {
                 assertEquals(3_000L, guardedController.config.value.countdownMillis)
                 assertEquals(4_000L, guardedController.config.value.graceMillis)
 
-                val firstTicket = assertNotNull(guardedController.pairingDetails.value).toPairingTicket()
-                guardedController.regenerateGuardedTicket()
-                val secondTicket = assertNotNull(guardedController.pairingDetails.value).toPairingTicket()
-                assertNotEquals(firstTicket, secondTicket)
+                assertEquals(LinkSide.LISTENER, guardedController.linkSide.value)
+                assertTrue(guardedController.pairingCodeOpen.value)
+                val firstCode = assertNotNull(guardedController.pairingDetails.value)
+                assertEquals(Role.GUARDED, firstCode.listenerRole)
+                guardedController.regeneratePairingCode()
+                val secondCode = assertNotNull(guardedController.pairingDetails.value).toPairingCode()
+                assertNotEquals(firstCode.toPairingCode(), secondCode)
 
-                watcherController.startWatcherSession()
-                assertEquals(Role.WATCHER, watcherController.selectedRole.value)
-                assertTrue(watcherController.connectWatcherTicket("invalid-ticket").isFailure)
+                watcherController.openCodeEntry()
+                assertTrue(watcherController.codeEntryOpen.value)
+                assertNull(watcherController.selectedRole.value)
+                assertTrue(watcherController.connectWithCode("invalid-code").isFailure)
                 assertNotNull(watcherController.setupError.value)
+                assertNull(watcherController.selectedRole.value)
+                assertNull(watcherController.runtime.value)
+                assertTrue(watcherController.connectWithCode(firstCode.toPairingCode()).isSuccess)
+                val refusedRuntime = assertNotNull(watcherController.runtime.value)
+                withTimeout(5_000L) {
+                    refusedRuntime.peerAuthFailed.first { it }
+                }
 
-                assertTrue(watcherController.connectWatcherTicket(secondTicket).isSuccess)
+                assertTrue(watcherController.connectWithCode(secondCode).isSuccess)
                 assertNull(watcherController.setupError.value)
+                assertEquals(Role.WATCHER, watcherController.selectedRole.value)
+                assertEquals(LinkSide.CONNECTOR, watcherController.linkSide.value)
+                assertFalse(watcherController.codeEntryOpen.value)
 
                 val guardedRuntime = assertNotNull(guardedController.runtime.value)
                 val watcherRuntime = assertNotNull(watcherController.runtime.value)
                 withTimeout(5_000L) {
                     guardedRuntime.peerVerified.first { it }
                     watcherRuntime.peerVerified.first { it }
+                    guardedController.pairingCodeOpen.first { !it }
                 }
 
                 watcherController.leaveSession()
@@ -89,10 +104,85 @@ class AppSessionControllerTest {
                 assertNull(guardedController.selectedRole.value)
                 assertNull(guardedController.runtime.value)
                 assertNull(guardedController.transport.value)
+                assertNull(guardedController.linkSide.value)
                 assertTrue(guardedAlarm.stopCount > 0)
             } finally {
                 watcherController.close()
                 guardedController.close()
+            }
+        }
+    }
+
+    @Test
+    fun watcherShowsACodeAndTheDeviceThatReadsItBecomesTheGuard() {
+        runBlocking {
+            val watcherController =
+                AppSessionController(
+                    sensors = SimulatedSensors(),
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                    requestedServerPort = 0,
+                )
+            val guardedController =
+                AppSessionController(
+                    sensors = SimulatedSensors().apply { setPower(true) },
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                )
+
+            try {
+                watcherController.startWatcherSession()
+                assertEquals(Role.WATCHER, watcherController.selectedRole.value)
+                assertEquals(LinkSide.LISTENER, watcherController.linkSide.value)
+                withTimeout(5_000L) {
+                    watcherController.serverReady.first { it }
+                }
+                val pairing = assertNotNull(watcherController.pairingDetails.value)
+                assertEquals(Role.WATCHER, pairing.listenerRole)
+
+                assertTrue(guardedController.updateSettings(guardedController.config.value.copy(countdownMillis = 100L)))
+                guardedController.openCodeEntry()
+                assertTrue(guardedController.connectWithCode(pairing.toPairingCode()).isSuccess)
+                assertEquals(Role.GUARDED, guardedController.selectedRole.value)
+                assertEquals(LinkSide.CONNECTOR, guardedController.linkSide.value)
+
+                val watcherRuntime = assertNotNull(watcherController.runtime.value)
+                val guardedRuntime = assertNotNull(guardedController.runtime.value)
+                assertEquals(Role.WATCHER, watcherRuntime.role)
+                assertEquals(Role.GUARDED, guardedRuntime.role)
+                withTimeout(5_000L) {
+                    watcherRuntime.peerVerified.first { it }
+                    guardedRuntime.peerVerified.first { it }
+                    watcherController.pairingCodeOpen.first { !it }
+                }
+
+                guardedRuntime.requestArm(pin = "4826")
+                withTimeout(5_000L) {
+                    guardedRuntime.guardedState.first { it is GuardedState.Armed }
+                    watcherRuntime.watcherState.first { it is WatcherState.Watching }
+                }
+
+                // A new code would forget the guard mid-session, so the watcher refuses it.
+                watcherController.regeneratePairingCode()
+                assertEquals(pairing, watcherController.pairingDetails.value)
+                assertFalse(watcherController.pairingCodeOpen.value)
+
+                watcherRuntime.requestDisarm()
+                withTimeout(5_000L) {
+                    guardedRuntime.guardedState.first { it == GuardedState.Idle }
+                    watcherRuntime.watcherState.first { it == WatcherState.NotWatching }
+                }
+                watcherController.regeneratePairingCode()
+                assertNotEquals(pairing, watcherController.pairingDetails.value)
+                assertTrue(watcherController.pairingCodeOpen.value)
+
+                guardedController.changeCode()
+                assertTrue(guardedController.codeEntryOpen.value)
+                assertNull(guardedController.selectedRole.value)
+                assertNull(guardedController.runtime.value)
+            } finally {
+                guardedController.close()
+                watcherController.close()
             }
         }
     }
@@ -119,9 +209,8 @@ class AppSessionControllerTest {
                 withTimeout(5_000L) {
                     guardedController.serverReady.first { it }
                 }
-                val ticket = assertNotNull(guardedController.pairingDetails.value).toPairingTicket()
-                watcherController.startWatcherSession()
-                assertTrue(watcherController.connectWatcherTicket(ticket).isSuccess)
+                val code = assertNotNull(guardedController.pairingDetails.value).toPairingCode()
+                assertTrue(watcherController.connectWithCode(code).isSuccess)
 
                 val guardedRuntime = assertNotNull(guardedController.runtime.value)
                 val watcherRuntime = assertNotNull(watcherController.runtime.value)

@@ -38,6 +38,7 @@ class WireCaptureTest {
                     port = relay.port,
                     listenerKey = identity.publicKey,
                     token = trust.openPairing(),
+                    listenerRole = Role.GUARDED,
                 )
             val client =
                 WebSocketClientTransport(

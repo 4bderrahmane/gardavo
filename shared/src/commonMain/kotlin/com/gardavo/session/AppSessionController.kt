@@ -3,6 +3,7 @@ package com.gardavo.session
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
+import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.NoOpSessionKeepAlive
 import com.gardavo.platform.SessionKeepAlive
@@ -47,6 +48,8 @@ class AppSessionController(
         CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 
     private val _selectedRole = MutableStateFlow<Role?>(null)
+    private val _codeEntryOpen = MutableStateFlow(false)
+    private val _linkSide = MutableStateFlow<LinkSide?>(null)
     private val _settingsOpen = MutableStateFlow(false)
     private val savedSettings = decodeSettings(runCatching { settingsStore.read() }.getOrNull())
     private val _config = MutableStateFlow(savedSettings.config)
@@ -55,6 +58,7 @@ class AppSessionController(
     private val _runtime = MutableStateFlow<GuardRuntime?>(null)
     private val _transport = MutableStateFlow<Transport?>(null)
     private val _pairingDetails = MutableStateFlow<PairingDetails?>(null)
+    private val _pairingCodeOpen = MutableStateFlow(false)
     private val _setupError = MutableStateFlow<String?>(null)
     private val _serverReady = MutableStateFlow(false)
     private val _deviceFingerprint = MutableStateFlow<String?>(null)
@@ -63,9 +67,16 @@ class AppSessionController(
     private var serverTransport: WebSocketServerTransport? = null
     private var clientTransport: WebSocketClientTransport? = null
     private var listenerTrust: ListenerTrust? = null
+    private var pairingWatch: Job? = null
 
-    /** Null on the home screen. */
+    /** Null on the home screen and while reading a code, before the code decides the role. */
     val selectedRole: StateFlow<Role?> = _selectedRole.asStateFlow()
+
+    /** True while the screen that reads a pairing code is open and no role is chosen yet. */
+    val codeEntryOpen: StateFlow<Boolean> = _codeEntryOpen.asStateFlow()
+
+    /** Whether this device shows the pairing code or read it. Null when no session is set up. */
+    val linkSide: StateFlow<LinkSide?> = _linkSide.asStateFlow()
 
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
 
@@ -76,12 +87,16 @@ class AppSessionController(
     /** Set when the latest settings could not be saved. They still apply until the app closes. */
     val settingsError: StateFlow<String?> = _settingsError.asStateFlow()
 
-    /** Null until the guarded runtime starts or a watcher supplies a valid ticket. */
+    /** Null until a role is chosen, either by showing a code or by reading one. */
     val runtime: StateFlow<GuardRuntime?> = _runtime.asStateFlow()
 
     val transport: StateFlow<Transport?> = _transport.asStateFlow()
 
+    /** The code this device shows as listener, or the code it read as connector. */
     val pairingDetails: StateFlow<PairingDetails?> = _pairingDetails.asStateFlow()
+
+    /** Listener only: true while the code on screen can still admit a device. It closes once one pairs. */
+    val pairingCodeOpen: StateFlow<Boolean> = _pairingCodeOpen.asStateFlow()
 
     val setupError: StateFlow<String?> = _setupError.asStateFlow()
 
@@ -152,7 +167,126 @@ class AppSessionController(
         saveSettings()
     }
 
-    fun startGuardedSession() {
+    /** Shows a pairing code and waits for the watcher to read it. */
+    fun startGuardedSession() = startListening(Role.GUARDED)
+
+    /** Shows a pairing code and waits for the device to be guarded to read it. */
+    fun startWatcherSession() = startListening(Role.WATCHER)
+
+    /** Starts the listener again for the current role, for example after it failed to start. */
+    fun restartListener() {
+        _selectedRole.value?.let(::startListening)
+    }
+
+    /**
+     * Replaces the code on screen while the runtime is idle. The device paired with the old code is forgotten
+     * and disconnected.
+     */
+    fun regeneratePairingCode() {
+        val server = serverTransport ?: return
+        val trust = listenerTrust ?: return
+        val role = _selectedRole.value ?: return
+        val runtime = _runtime.value
+        val busy =
+            when (role) {
+                Role.GUARDED -> runtime?.guardedState?.value != GuardedState.Idle
+                Role.WATCHER -> runtime?.watcherState?.value != WatcherState.NotWatching
+            }
+        if (runtime != null && busy) {
+            return
+        }
+        _setupError.value = null
+        val port = server.listeningPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT
+        trust.forgetPeer()
+        _pairingCodeOpen.value = true
+        _pairingDetails.value =
+            PairingDetails.createForLan(
+                lanAddressProvider = lanAddressProvider,
+                port = port,
+                listenerKey = deviceIdentity().publicKey,
+                token = trust.openPairing(),
+                listenerRole = role,
+            )
+        controllerScope.launch {
+            runCatching { server.disconnectPeer() }
+        }
+        replaceRuntime(role, server)
+    }
+
+    /** Opens the screen that reads a pairing code. The code, not the owner, decides this device's role. */
+    fun openCodeEntry() {
+        disposeActiveSessionResources()
+        _setupError.value = null
+        _selectedRole.value = null
+        _codeEntryOpen.value = true
+    }
+
+    /**
+     * Connects to the device that shows [code] and takes the role opposite to the one the code names. A code
+     * that does not parse leaves everything as it was and sets [setupError].
+     */
+    fun connectWithCode(code: String): Result<PairingDetails> {
+        val details =
+            PairingDetails.parseCodeResult(code).getOrElse { error ->
+                _setupError.value = error.message ?: "This is not a Gardavo pairing code."
+                return Result.failure(error)
+            }
+        disposeActiveSessionResources()
+        _setupError.value = null
+        val role = details.connectorRole
+        val client =
+            WebSocketClientTransport(
+                host = details.host,
+                port = details.port,
+                identity = deviceIdentity(),
+                expectation = details.toExpectation(),
+                role = role,
+                autoReconnect = true,
+                scope = controllerScope,
+            )
+        clientTransport = client
+        _pairingDetails.value = details
+        _transport.value = client
+        _linkSide.value = LinkSide.CONNECTOR
+        replaceRuntime(role, client)
+        _selectedRole.value = role
+        _codeEntryOpen.value = false
+        client.connect()
+        return Result.success(details)
+    }
+
+    fun retryConnection() {
+        _setupError.value = null
+        clientTransport?.retry()
+    }
+
+    /** Drops the connection made from a code and goes back to reading one. */
+    fun changeCode() = openCodeEntry()
+
+    fun leaveSession() {
+        disposeActiveSessionResources()
+        _setupError.value = null
+        _selectedRole.value = null
+        _codeEntryOpen.value = false
+    }
+
+    fun close() {
+        leaveSession()
+        controllerScope.cancel()
+    }
+
+    private fun saveSettings() {
+        val settings = StoredSettings(config = _config.value, appearance = _appearance.value)
+        _settingsError.value =
+            runCatching { settingsStore.write(encodeSettings(settings)) }
+                .exceptionOrNull()
+                ?.let { "These settings could not be saved. They apply until the app closes." }
+    }
+
+    // Startup begins loading the identity. A session started immediately may still need to wait.
+    private fun deviceIdentity(): DeviceIdentity = runBlocking { identityLoad.await() }
+
+    private fun startListening(role: Role) {
         disposeActiveSessionResources()
         _setupError.value = null
         _serverReady.value = false
@@ -161,7 +295,7 @@ class AppSessionController(
         val server =
             WebSocketServerTransport(
                 identity = identity,
-                role = Role.GUARDED,
+                role = role,
                 trust = trust,
                 bindHost = "0.0.0.0",
                 requestedPort = requestedServerPort,
@@ -173,13 +307,21 @@ class AppSessionController(
                 port = initialPort,
                 listenerKey = identity.publicKey,
                 token = trust.openPairing(),
+                listenerRole = role,
             )
         serverTransport = server
         listenerTrust = trust
+        _pairingCodeOpen.value = true
+        pairingWatch =
+            controllerScope.launch {
+                trust.pairingOpen.collect { open -> if (listenerTrust === trust) _pairingCodeOpen.value = open }
+            }
         _transport.value = server
         _pairingDetails.value = initialPairing
-        replaceGuardedRuntime(server)
-        _selectedRole.value = Role.GUARDED
+        _linkSide.value = LinkSide.LISTENER
+        replaceRuntime(role, server)
+        _selectedRole.value = role
+        _codeEntryOpen.value = false
 
         controllerScope.launch {
             runCatching { server.start() }
@@ -199,116 +341,17 @@ class AppSessionController(
         }
     }
 
-    /** Replaces the idle guard's ticket, forgets its paired watcher, and disconnects existing sockets. */
-    fun regenerateGuardedTicket() {
-        val server = serverTransport ?: return
-        val trust = listenerTrust ?: return
-        val activeRuntime = _runtime.value
-        if (activeRuntime != null && activeRuntime.guardedState.value != GuardedState.Idle) {
-            return
-        }
-        _setupError.value = null
-        val port = server.listeningPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT
-        trust.forgetPeer()
-        _pairingDetails.value =
-            PairingDetails.createForLan(
-                lanAddressProvider = lanAddressProvider,
-                port = port,
-                listenerKey = deviceIdentity().publicKey,
-                token = trust.openPairing(),
-            )
-        controllerScope.launch {
-            runCatching { server.disconnectPeer() }
-        }
-        replaceGuardedRuntime(server)
-    }
-
-    fun startWatcherSession() {
-        disposeActiveSessionResources()
-        _setupError.value = null
-        _selectedRole.value = Role.WATCHER
-    }
-
-    fun connectWatcherTicket(ticket: String): Result<PairingDetails> {
-        val parsedResult = PairingDetails.parseTicketResult(ticket)
-        val details =
-            parsedResult.getOrElse { error ->
-                _setupError.value = error.message ?: "Invalid pairing ticket."
-                return Result.failure(error)
-            }
-        disposeActiveSessionResources()
-        _setupError.value = null
-        val client =
-            WebSocketClientTransport(
-                host = details.host,
-                port = details.port,
-                identity = deviceIdentity(),
-                expectation = details.toExpectation(),
-                role = Role.WATCHER,
-                autoReconnect = true,
-                scope = controllerScope,
-            )
-        val watcherRuntime =
-            GuardRuntime(
-                role = Role.WATCHER,
-                config = _config.value,
-                sensors = sensors,
-                transport = client,
-                alarmPlayer = alarmPlayer,
-                timeProvider = timeProvider,
-                keepAlive = keepAlive,
-                scope = controllerScope,
-            )
-        clientTransport = client
-        _pairingDetails.value = details
-        _transport.value = client
-        _runtime.value = watcherRuntime
-        _selectedRole.value = Role.WATCHER
-        client.connect()
-        return Result.success(details)
-    }
-
-    fun retryWatcherConnection() {
-        _setupError.value = null
-        clientTransport?.retry()
-    }
-
-    fun editWatcherTicket() {
-        disposeActiveSessionResources()
-        _setupError.value = null
-        _selectedRole.value = Role.WATCHER
-    }
-
-    fun leaveSession() {
-        disposeActiveSessionResources()
-        _setupError.value = null
-        _selectedRole.value = null
-    }
-
-    fun close() {
-        leaveSession()
-        controllerScope.cancel()
-    }
-
-    private fun saveSettings() {
-        val settings = StoredSettings(config = _config.value, appearance = _appearance.value)
-        _settingsError.value =
-            runCatching { settingsStore.write(encodeSettings(settings)) }
-                .exceptionOrNull()
-                ?.let { "These settings could not be saved. They apply until the app closes." }
-    }
-
-    // Startup begins loading the identity. A session started immediately may still need to wait.
-    private fun deviceIdentity(): DeviceIdentity = runBlocking { identityLoad.await() }
-
-    private fun replaceGuardedRuntime(server: WebSocketServerTransport) {
+    private fun replaceRuntime(
+        role: Role,
+        transport: Transport,
+    ) {
         _runtime.value?.close()
         _runtime.value =
             GuardRuntime(
-                role = Role.GUARDED,
+                role = role,
                 config = _config.value,
                 sensors = sensors,
-                transport = server,
+                transport = transport,
                 alarmPlayer = alarmPlayer,
                 timeProvider = timeProvider,
                 keepAlive = keepAlive,
@@ -325,6 +368,10 @@ class AppSessionController(
         serverTransport?.close()
         serverTransport = null
         listenerTrust = null
+        pairingWatch?.cancel()
+        pairingWatch = null
+        _pairingCodeOpen.value = false
+        _linkSide.value = null
         _transport.value = null
         _pairingDetails.value = null
         _serverReady.value = false

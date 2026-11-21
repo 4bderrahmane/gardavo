@@ -1,27 +1,49 @@
 package com.gardavo.transport
 
+import com.gardavo.engine.Role
 import com.gardavo.protocol.DevicePublicKey
 import com.gardavo.protocol.PairingToken
 import com.gardavo.protocol.PeerExpectation
 
+/**
+ * What a pairing code carries: where the device that shows it listens, its identity key, the one-time token,
+ * and its role for this session. The device that reads the code connects and takes the other role.
+ */
 data class PairingDetails(
     val host: String,
     val port: Int = DEFAULT_PORT,
     val listenerKey: DevicePublicKey,
     val token: PairingToken,
+    val listenerRole: Role,
 ) {
     init {
-        require(host.isNotBlank()) { "Host must not be blank." }
-        require(port in 1..MAX_PORT) { "Port must be between 1 and $MAX_PORT." }
+        require(host.isNotBlank()) { "The pairing code has no address." }
+        require(port in 1..MAX_PORT) { "The pairing code's port must be between 1 and $MAX_PORT." }
     }
+
+    /** The role the device that reads the code takes. */
+    val connectorRole: Role
+        get() = listenerRole.opposite
 
     fun toExpectation(): PeerExpectation = PeerExpectation.FirstPairing(listenerKey, token)
 
-    fun toPairingTicket(): String = "${host.trim()}:$port:${listenerKey.encodeToHex()}:${token.encodeToHex()}"
+    /**
+     * The text form, also drawn as the QR code. It is upper case so that every character fits the QR
+     * alphanumeric mode, which keeps the symbol small.
+     */
+    fun toPairingCode(): String =
+        listOf(CODE_PREFIX, CODE_VERSION, listenerRole.codeLetter(), host.trim(), port, listenerKey.encodeToHex(), token.encodeToHex())
+            .joinToString(":")
+            .uppercase()
 
-    fun toMaskedTicket(): String = "${host.trim()}:$port:${listenerKey.fingerprint}…:$MASK"
+    fun toMaskedCode(): String =
+        listOf(CODE_PREFIX, CODE_VERSION, listenerRole.codeLetter(), host.trim(), port, "${listenerKey.fingerprint}…", MASK)
+            .joinToString(":")
+            .uppercase()
 
-    override fun toString(): String = "PairingDetails(host=$host, port=$port, listenerKey=${listenerKey.fingerprint}, token=REDACTED)"
+    override fun toString(): String =
+        "PairingDetails(host=$host, port=$port, listenerKey=${listenerKey.fingerprint}, token=REDACTED, " +
+            "listenerRole=$listenerRole)"
 
     companion object {
         const val DEFAULT_HOST: String = "127.0.0.1"
@@ -30,41 +52,60 @@ data class PairingDetails(
 
         const val WEBSOCKET_PATH: String = "/gardavo"
 
+        private const val CODE_PREFIX: String = "GARDAVO"
+        private const val CODE_VERSION: String = "1"
+        private const val CODE_FIELDS_AROUND_HOST: Int = 6
         private const val MAX_PORT: Int = 65_535
-        private const val TICKET_PARTS: Int = 4
         private const val MASK: String = "••••••••••••••••"
-        private const val TICKET_FORM: String = "Pairing ticket must have the form host:port:key:token."
 
         fun createForLan(
             lanAddressProvider: LanAddressProvider,
             port: Int = DEFAULT_PORT,
             listenerKey: DevicePublicKey,
             token: PairingToken,
+            listenerRole: Role,
         ): PairingDetails =
             PairingDetails(
                 host = lanAddressProvider.resolveLanAddress().trim(),
                 port = port,
                 listenerKey = listenerKey,
                 token = token,
+                listenerRole = listenerRole,
             )
 
-        fun parseTicket(ticket: String): PairingDetails {
-            val trimmed = ticket.trim()
-            require(trimmed.isNotEmpty()) { "Pairing ticket must not be blank." }
-            val parts = trimmed.split(':')
-            require(parts.size >= TICKET_PARTS) { TICKET_FORM }
-            val (portText, keyText, tokenText) = parts.takeLast(TICKET_PARTS - 1)
-            val host = parts.dropLast(TICKET_PARTS - 1).joinToString(":")
-            val port = requireNotNull(portText.toIntOrNull()) { "Pairing ticket port must be an integer." }
+        /**
+         * Reads `GARDAVO:1:role:host:port:key:token` in any letter case. The role is `G` for a guarded device
+         * and `W` for a watcher. The host may itself contain colons.
+         */
+        fun parseCode(code: String): PairingDetails {
+            val parts = code.trim().split(':')
+            require(parts.size > CODE_FIELDS_AROUND_HOST && parts[0].equals(CODE_PREFIX, ignoreCase = true)) {
+                "This is not a Gardavo pairing code."
+            }
+            require(parts[1] == CODE_VERSION) { "This pairing code comes from a different version of Gardavo." }
+            val listenerRole =
+                requireNotNull(Role.entries.firstOrNull { it.codeLetter().equals(parts[2], ignoreCase = true) }) {
+                    "The pairing code names an unknown role."
+                }
+            // Host names and IPv6 hexadecimal ignore case; the code carries them in upper case.
+            val host = parts.subList(3, parts.size - 3).joinToString(":").lowercase()
+            val (portText, keyText, tokenText) = parts.takeLast(3)
+            val port = requireNotNull(portText.toIntOrNull()) { "The pairing code's port is not a number." }
             val listenerKey =
                 runCatching { DevicePublicKey.fromHex(keyText.lowercase()) }
-                    .getOrElse { throw IllegalArgumentException("Pairing ticket key is not a device public key.") }
+                    .getOrElse { throw IllegalArgumentException("The pairing code's key is not a device key.") }
             val token =
                 runCatching { PairingToken.fromHex(tokenText.lowercase()) }
-                    .getOrElse { throw IllegalArgumentException("Pairing ticket token is not valid.") }
-            return PairingDetails(host = host, port = port, listenerKey = listenerKey, token = token)
+                    .getOrElse { throw IllegalArgumentException("The pairing code's token is not valid.") }
+            return PairingDetails(host = host, port = port, listenerKey = listenerKey, token = token, listenerRole = listenerRole)
         }
 
-        fun parseTicketResult(ticket: String): Result<PairingDetails> = runCatching { parseTicket(ticket) }
+        fun parseCodeResult(code: String): Result<PairingDetails> = runCatching { parseCode(code) }
+
+        private fun Role.codeLetter(): String =
+            when (this) {
+                Role.GUARDED -> "G"
+                Role.WATCHER -> "W"
+            }
     }
 }

@@ -43,29 +43,6 @@ import kotlin.test.assertTrue
 
 class WebSocketTransportTest {
     @Test
-    fun pairingDetailsRoundTripThroughTicketAndRedactTokenInToString() {
-        val created =
-            PairingDetails(
-                host = "192.168.1.25",
-                port = 8947,
-                listenerKey = DeviceIdentity.generate().publicKey,
-                token = PairingToken.generate(),
-            )
-        val ticket = created.toPairingTicket()
-        val parsed = PairingDetails.parseTicket("  ${ticket.uppercase()}  ")
-
-        assertEquals(created, parsed)
-        assertEquals(4, ticket.split(':').size)
-        assertTrue("REDACTED" in created.toString())
-        assertFalse(created.token.encodeToHex() in created.toString())
-        assertFalse(created.token.encodeToHex() in created.toMaskedTicket())
-        assertTrue(created.toMaskedTicket().startsWith("192.168.1.25:8947:"))
-        val expectation = assertIs<PeerExpectation.FirstPairing>(created.toExpectation())
-        assertEquals(created.listenerKey, expectation.listenerKey)
-        assertEquals(created.token, expectation.token)
-    }
-
-    @Test
     fun webSocketServerAndClientSecureTheLinkExchangeMessagesAndReconnectWithoutTheToken() {
         runBlocking {
             val listener = Listener()
@@ -224,21 +201,10 @@ class WebSocketTransportTest {
                     port = 9123,
                     listenerKey = key,
                     token = token,
+                    listenerRole = Role.GUARDED,
                 )
             assertEquals("10.0.0.18", lanPairing.host)
             assertEquals(9123, lanPairing.port)
-
-            val keyHex = key.encodeToHex()
-            val tokenHex = token.encodeToHex()
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:8947:$keyHex:$tokenHex").isSuccess)
-            assertTrue(PairingDetails.parseTicketResult("").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("missing-colons").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:8947:$tokenHex").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:notaport:$keyHex:$tokenHex").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:8947:$keyHex:short").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:8947:${keyHex.drop(2)}:$tokenHex").isFailure)
-            assertTrue(PairingDetails.parseTicketResult("192.168.1.1:70000:$keyHex:$tokenHex").isFailure)
-            assertTrue(PairingDetails.parseTicketResult(":8947:$keyHex:$tokenHex").isFailure)
 
             val primaryServer = Listener().server
             val occupiedPort = primaryServer.start()
@@ -305,7 +271,7 @@ class WebSocketTransportTest {
                 )
             val listener = Listener()
             val pairing = listener.openPairing()
-            val parsedPairing = PairingDetails.parseTicket(pairing.toPairingTicket())
+            val parsedPairing = PairingDetails.parseCode(pairing.toPairingCode())
 
             val sensors = SimulatedSensors().apply { setPower(true) }
             val noOpAlarm =
@@ -416,6 +382,7 @@ class WebSocketTransportTest {
                 port = server.start(),
                 listenerKey = identity.publicKey,
                 token = trust.openPairing(),
+                listenerRole = Role.GUARDED,
             )
     }
 

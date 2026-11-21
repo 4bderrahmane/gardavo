@@ -18,7 +18,7 @@ import com.gardavo.engine.Role
 import com.gardavo.engine.WatcherState
 import com.gardavo.runtime.GuardRuntime
 import com.gardavo.sensors.Sensors
-import com.gardavo.transport.PairingDetails
+import com.gardavo.session.LinkSide
 import com.gardavo.transport.Transport
 
 @Composable
@@ -26,12 +26,8 @@ fun GuardedRoleContent(
     runtime: GuardRuntime,
     sensors: Sensors,
     transport: Transport,
-    pairingDetails: PairingDetails? = null,
-    serverReady: Boolean = true,
-    setupError: String? = null,
+    link: LinkSetup? = null,
     onOpenSettings: (() -> Unit)? = null,
-    onRegenerateTicket: (() -> Unit)? = null,
-    onRetryListener: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val state by runtime.guardedState.collectAsState()
@@ -42,6 +38,7 @@ fun GuardedRoleContent(
     val peerAuthFailed by runtime.peerAuthFailed.collectAsState()
     val audioAvailable by runtime.audioAvailable.collectAsState()
     val notification by runtime.lastNotification.collectAsState()
+    val connectionError by transport.lastError.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (notification != null) {
@@ -54,16 +51,13 @@ fun GuardedRoleContent(
             GuardedState.Idle -> {
                 GuardedSetupScreen(
                     config = config,
-                    pairingDetails = pairingDetails,
-                    serverReady = serverReady,
+                    link = link,
                     peerConnected = peerConnected,
                     peerVerified = peerVerified,
                     peerAuthFailed = peerAuthFailed,
-                    setupError = setupError,
+                    connectionError = connectionError,
                     onArmWithPin = runtime::requestArm,
                     onOpenSettings = onOpenSettings,
-                    onRegenerateTicket = onRegenerateTicket,
-                    onRetryListener = onRetryListener,
                     onBack = onBack,
                 )
             }
@@ -111,31 +105,12 @@ fun GuardedRoleContent(
 
 @Composable
 fun WatcherRoleContent(
-    runtime: GuardRuntime?,
-    transport: Transport?,
-    pairingDetails: PairingDetails? = null,
-    requireTicketPairing: Boolean = true,
-    ticketError: String? = null,
-    onConnectTicket: (String) -> Unit = {},
-    onRetryConnection: (() -> Unit)? = null,
-    onEditTicket: (() -> Unit)? = null,
+    runtime: GuardRuntime,
+    transport: Transport,
+    link: LinkSetup? = null,
+    onOpenSettings: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
-    if (runtime == null || transport == null) {
-        PairingScreen(
-            initialTicket = pairingDetails?.toPairingTicket().orEmpty(),
-            peerConnected = false,
-            peerVerified = false,
-            peerAuthFailed = false,
-            ticketError = ticketError,
-            connectionError = null,
-            onConnectTicket = onConnectTicket,
-            onRetryConnection = onRetryConnection,
-            onBack = onBack,
-        )
-        return
-    }
-
     val state by runtime.watcherState.collectAsState()
     val config by runtime.config.collectAsState()
     val currentTimeMillis by runtime.currentTimeMillis.collectAsState()
@@ -159,42 +134,56 @@ fun WatcherRoleContent(
             WatcherState.NotWatching,
             is WatcherState.Watching,
             -> {
-                val showTicketSetup =
-                    requireTicketPairing &&
-                        current == WatcherState.NotWatching &&
-                        !peerVerified &&
-                        !remoteDisarmPending &&
-                        (ticketError != null || connectionError != null || peerAuthFailed || !peerConnected)
-                if (showTicketSetup) {
-                    PairingScreen(
-                        initialTicket = pairingDetails?.toPairingTicket().orEmpty(),
-                        peerConnected = peerConnected,
-                        peerVerified = peerVerified,
-                        peerAuthFailed = peerAuthFailed,
-                        ticketError = ticketError,
-                        connectionError = connectionError,
-                        connectingTo = pairingDetails?.let { "${it.host}:${it.port}" },
-                        onConnectTicket = onConnectTicket,
-                        onRetryConnection = onRetryConnection,
-                        onBack = onBack,
-                    )
-                } else {
-                    WatchingScreen(
-                        state = current,
-                        currentTimeMillis = currentTimeMillis,
-                        config = config,
-                        pairingDetails = pairingDetails,
-                        peerConnected = peerConnected,
-                        peerVerified = peerVerified,
-                        remoteDisarmPending = remoteDisarmPending,
-                        connectionError = connectionError,
-                        onStartWatching = runtime::startWatching,
-                        peerArmed = session?.armed == true,
-                        canDisarmPeer = session != null,
-                        onRequestDisarm = { runtime.requestDisarm(session?.id) },
-                        onEditTicket = onEditTicket,
-                        onBack = onBack,
-                    )
+                val notPaired = current == WatcherState.NotWatching && !peerVerified && !remoteDisarmPending
+                val connectionDown = connectionError != null || peerAuthFailed || !peerConnected
+                when {
+                    link != null && link.side == LinkSide.LISTENER && notPaired -> {
+                        WatcherCodeScreen(
+                            link = link,
+                            peerConnected = peerConnected,
+                            peerVerified = peerVerified,
+                            peerAuthFailed = peerAuthFailed,
+                            onOpenSettings = onOpenSettings,
+                            onBack = onBack,
+                        )
+                    }
+
+                    link != null && link.side == LinkSide.CONNECTOR && notPaired && (link.setupError != null || connectionDown) -> {
+                        PairingScreen(
+                            codeScanner = link.codeScanner,
+                            joiningAs = Role.WATCHER,
+                            initialCode = link.pairingDetails?.toPairingCode().orEmpty(),
+                            peerConnected = peerConnected,
+                            peerVerified = peerVerified,
+                            peerAuthFailed = peerAuthFailed,
+                            codeError = link.setupError,
+                            connectionError = connectionError,
+                            connectingTo = link.pairingDetails?.let { "${it.host}:${it.port}" },
+                            onConnectCode = link.onConnectCode,
+                            onRetryConnection = link.onRetryConnection,
+                            onBack = onBack,
+                        )
+                    }
+
+                    else -> {
+                        val connector = link?.side == LinkSide.CONNECTOR
+                        WatchingScreen(
+                            state = current,
+                            currentTimeMillis = currentTimeMillis,
+                            config = config,
+                            guardAddress = link?.pairingDetails?.takeIf { connector }?.let { "${it.host}:${it.port}" },
+                            peerConnected = peerConnected,
+                            peerVerified = peerVerified,
+                            remoteDisarmPending = remoteDisarmPending,
+                            connectionError = connectionError,
+                            onStartWatching = runtime::startWatching,
+                            peerArmed = session?.armed == true,
+                            canDisarmPeer = session != null,
+                            onRequestDisarm = { runtime.requestDisarm(session?.id) },
+                            onChangeCode = link?.onChangeCode?.takeIf { connector },
+                            onBack = onBack,
+                        )
+                    }
                 }
             }
 

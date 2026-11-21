@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 fun HomeScreen(
     onGuard: () -> Unit,
     onWatch: () -> Unit,
+    onPairWithCode: () -> Unit,
+    canScan: Boolean = false,
     onOpenSettings: (() -> Unit)? = null,
     onOpenDemo: (() -> Unit)? = null,
     deviceFingerprint: String? = null,
@@ -36,14 +38,23 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             RoleOption(
                 title = "Guard this device",
-                description = "Leave it here. After a countdown it watches power, USB, input, and motion.",
+                description =
+                    "Leave it here. It shows a code for the watcher to scan, then watches power, USB, input, " +
+                        "and motion.",
                 onClick = onGuard,
             )
             RoleOption(
                 title = "Watch the other device",
-                description = "Keep it with you. It raises the alarm if the guard is disturbed or goes silent.",
+                description =
+                    "Keep it with you. It shows a code for the device to guard to scan, then raises the alarm " +
+                        "if the guard is disturbed or goes silent.",
                 onClick = onWatch,
             )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(text = if (canScan) "Scan a pairing code" else "Enter a pairing code", onClick = onPairWithCode)
+            Hint("When the other device already shows a code. This device takes the other role.")
         }
 
         if (onOpenDemo != null) {

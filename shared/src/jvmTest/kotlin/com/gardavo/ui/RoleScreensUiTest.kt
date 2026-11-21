@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
@@ -93,40 +95,75 @@ class RoleScreensUiTest {
         }
 
     @Test
-    fun malformedTicketWrongTokenAndUnreachableAddressKeepTheWatcherInSetupWithRetry() =
+    fun malformedCodeWrongTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() =
         runTwoDeviceUiTest { guard, watch, guardController, _ ->
             guard.click("Guard this device")
             guard.await("Listening on")
             val pairing = assertNotNull(guardController.pairingDetails.value)
-            watch.click("Watch the other device")
-            watch.await("Pair with the guard")
+            watch.click("Enter a pairing code")
+            watch.await("Pair with a code")
 
-            watch.type(TICKET_LABEL, "not-a-ticket")
+            watch.type(CODE_LABEL, "not-a-code")
             watch.click("Connect")
-            watch.await("Ticket error:")
-            assertTrue(watch.shows("Pair with the guard"))
+            watch.await("Code error:")
+            assertTrue(watch.shows("Pair with a code"))
 
             val wrongToken = pairing.copy(token = PairingToken.generate())
-            watch.type(TICKET_LABEL, wrongToken.toPairingTicket())
+            watch.type(CODE_LABEL, wrongToken.toPairingCode())
             watch.click("Connect")
             watch.await("Authentication failed")
             guard.await("Rejected a device")
-            assertTrue(watch.shows("Pair with the guard"))
+            assertTrue(watch.shows("Pair with a code"))
+            assertTrue(watch.shows("This device will watch the guarded device."))
             assertTrue(watch.shows("Retry"))
 
             val closedPort = ServerSocket(0).use { it.localPort }
-            watch.type(TICKET_LABEL, pairing.copy(port = closedPort).toPairingTicket())
+            watch.type(CODE_LABEL, pairing.copy(port = closedPort).toPairingCode())
             watch.click("Connect")
             watch.await("Connection error:")
-            assertTrue(watch.shows("Pair with the guard"))
+            assertTrue(watch.shows("Pair with a code"))
             watch.click("Retry")
             watch.await("Connection error:")
 
-            watch.type(TICKET_LABEL, pairing.toPairingTicket())
+            watch.type(CODE_LABEL, pairing.toPairingCode())
             watch.click("Connect")
             watch.await("Waiting for the guard to arm")
             watch.await("Connected and verified")
             guard.await("Watcher verified")
+        }
+
+    @Test
+    fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() =
+        runTwoDeviceUiTest { guard, watch, _, watchController ->
+            watch.click("Watch the other device")
+            watch.await("Listening on")
+            assertTrue(watch.showsQrCode())
+            val code = assertNotNull(watchController.pairingDetails.value).toPairingCode()
+            assertFalse(watch.shows(code))
+            watch.click("Show code")
+            watch.await(code)
+
+            guard.click("Enter a pairing code")
+            guard.type(CODE_LABEL, code)
+            guard.click("Connect")
+            guard.await("Set up the guard")
+            guard.await("Watcher verified")
+            watch.await("Waiting for the guard to arm")
+            watch.await("Connected and verified")
+            assertFalse(watch.showsQrCode())
+
+            guard.chooseCountdown("3s")
+            guard.type("Session PIN", "4826")
+            guard.click("Arm in 3s")
+            guard.await("This device is armed")
+            watch.await("Guard is armed")
+            watch.click("Disarm guard")
+            guard.await("Set up the guard")
+            watch.await("Waiting for the guard to arm")
+
+            guard.click("Change code")
+            guard.await("Pair with a code")
+            watch.await("Paired. Waiting for the guarded device to reconnect")
         }
 
     @Test
@@ -201,16 +238,18 @@ class RoleScreensUiTest {
     ) {
         guard.click("Guard this device")
         guard.await("Listening on")
-        guard.click("Show ticket")
-        val ticket = assertNotNull(guardController.pairingDetails.value).toPairingTicket()
-        guard.await(ticket)
+        assertTrue(guard.showsQrCode())
+        guard.click("Show code")
+        val code = assertNotNull(guardController.pairingDetails.value).toPairingCode()
+        guard.await(code)
 
-        watch.click("Watch the other device")
-        watch.type(TICKET_LABEL, ticket)
+        watch.click("Enter a pairing code")
+        watch.type(CODE_LABEL, code)
         watch.click("Connect")
         watch.await("Waiting for the guard to arm")
         watch.await("Connected and verified")
         guard.await("Watcher verified")
+        guard.awaitGone(hasContentDescription(PAIRING_QR_DESCRIPTION))
     }
 
     private fun runTwoDeviceUiTest(
@@ -233,6 +272,7 @@ class RoleScreensUiTest {
                 sensors = SimulatedSensors(),
                 alarmPlayer = SilentAlarmPlayer,
                 lanAddressProvider = { PairingDetails.DEFAULT_HOST },
+                requestedServerPort = 0,
             )
         try {
             setContent {
@@ -270,6 +310,16 @@ class RoleScreensUiTest {
         ) {
             test.waitUntilAtLeastOneExists(inPane(hasText(text, substring = true)), timeoutMillis)
         }
+
+        fun awaitGone(matcher: SemanticsMatcher) {
+            test.waitUntilDoesNotExist(inPane(matcher), DEFAULT_WAIT_MILLIS)
+        }
+
+        fun showsQrCode(): Boolean =
+            test
+                .onAllNodes(inPane(hasContentDescription(PAIRING_QR_DESCRIPTION)))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
 
         fun click(text: String) {
             await(text)
