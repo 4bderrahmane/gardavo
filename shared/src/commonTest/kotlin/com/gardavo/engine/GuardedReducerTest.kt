@@ -3,9 +3,7 @@ package com.gardavo.engine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Scenarios for the guarded-device state machine. */
 class GuardedReducerTest {
-    /** The countdown deadline is the supplied time plus the configured delay. */
     @Test
     fun armRequestStartsCountdownAtConfiguredDeadline() {
         val result = reduceGuarded(GuardedState.Idle, GuardedEvent.ArmRequested, 1_000L, GuardConfig(countdownMillis = 450L))
@@ -13,7 +11,6 @@ class GuardedReducerTest {
         assertEquals(listOf(Effect.PublishGuardedState), result.effects)
     }
 
-    /** Countdown expiry requests the baseline. Arming waits for the reading. */
     @Test
     fun countdownExpiryRequestsSnapshotAndSnapshotArmsGuard() {
         val config = GuardConfig()
@@ -45,7 +42,6 @@ class GuardedReducerTest {
         )
     }
 
-    /** A failed baseline read allows a later tick to ask for a fresh reading. */
     @Test
     fun failedBaselineCanBeRequestedAgainWhileArming() {
         val config = GuardConfig()
@@ -56,7 +52,6 @@ class GuardedReducerTest {
         assertEquals(requested, reduceGuarded(failed.state, GuardedEvent.Tick, 102L, config))
     }
 
-    /** An early tick leaves the scheduled heartbeat alone. */
     @Test
     fun armedTickSendsHeartbeatWhenDue() {
         val config = GuardConfig(heartbeatMillis = 2_000L)
@@ -80,7 +75,6 @@ class GuardedReducerTest {
         assertEquals(listOf(Effect.SendHeartbeat), afterNextDue.effects)
     }
 
-    /** Each local trigger sets a PIN deadline and reports its cause to the watcher. */
     @Test
     fun snapshotDifferenceOrInputOrMotionStartsGraceAndReportsTrigger() {
         val config = GuardConfig(graceMillis = 5_000L)
@@ -134,7 +128,36 @@ class GuardedReducerTest {
         )
     }
 
-    /** An unknown power reading cannot hide a USB removal. */
+    @Test
+    fun disabledTriggersAreIgnoredWhileArmedAndEnabledOnesStillStartGrace() {
+        val config =
+            GuardConfig(
+                graceMillis = 5_000L,
+                triggers = setOf(TriggerReason.DEVICE_CHANGED, TriggerReason.INPUT),
+            )
+        val baseline = DeviceSnapshot(onExternalPower = true, attachedDevices = setOf("usb-mouse"))
+        val armed = GuardedState.Armed(snapshot = baseline, lastHeartbeatAt = 1_000L)
+        val ignored = Transition<GuardedState>(armed)
+
+        val unplugged = GuardedEvent.SnapshotTaken(baseline.copy(onExternalPower = false))
+        assertEquals(ignored, reduceGuarded(armed, unplugged, 2_000L, config))
+        val moved = GuardedEvent.TriggerDetected(TriggerReason.MOTION)
+        assertEquals(ignored, reduceGuarded(armed, moved, 2_000L, config))
+
+        // An enabled change read together with a disabled one still triggers, under its own reason.
+        val unpluggedAndRemoved =
+            GuardedEvent.SnapshotTaken(DeviceSnapshot(onExternalPower = false, attachedDevices = emptySet()))
+        val removed = reduceGuarded(armed, unpluggedAndRemoved, 2_100L, config)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.DEVICE_CHANGED, deadline = 7_100L), removed.state)
+        assertEquals(listOf(Effect.PublishGuardedState), removed.effects)
+
+        val touched = reduceGuarded(armed, GuardedEvent.TriggerDetected(TriggerReason.INPUT), 2_200L, config)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 7_200L), touched.state)
+
+        val inputOnly = config.copy(triggers = setOf(TriggerReason.INPUT))
+        assertEquals(ignored, reduceGuarded(armed, unpluggedAndRemoved, 2_300L, inputOnly))
+    }
+
     @Test
     fun unknownPowerReadingsDoNotReportAChargerChange() {
         val config = GuardConfig()
@@ -154,7 +177,6 @@ class GuardedReducerTest {
         assertEquals(listOf(Effect.PublishGuardedState), removed.effects)
     }
 
-    /** A wrong PIN leaves the original siren deadline in force. */
     @Test
     fun wrongPinPreservesDeadlineAndDeadlineExpiryStartsSiren() {
         val config = GuardConfig()
@@ -177,7 +199,6 @@ class GuardedReducerTest {
         assertEquals(listOf(Effect.StartSiren), afterDeadline.effects)
     }
 
-    /** Disarming orders local cleanup and peer notification consistently across guarded states. */
     @Test
     fun correctPinOrRemoteDisarmReturnsToIdleAndSilencesSiren() {
         val config = GuardConfig()
@@ -212,7 +233,6 @@ class GuardedReducerTest {
         }
     }
 
-    /** Irrelevant events preserve both state and effects. */
     @Test
     fun ignoredEventsLeaveGuardedStateUnchanged() {
         val config = GuardConfig(countdownMillis = 10_000L, graceMillis = 5_000L, heartbeatMillis = 2_000L)

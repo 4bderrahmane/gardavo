@@ -86,10 +86,12 @@ fun reduceGuarded(
                 is GuardedEvent.SnapshotTaken -> {
                     val baselinePower = state.snapshot.onExternalPower
                     val currentPower = event.snapshot.onExternalPower
+                    val powerChanged = baselinePower != null && currentPower != null && currentPower != baselinePower
+                    val devicesChanged = event.snapshot.attachedDevices != state.snapshot.attachedDevices
                     val reason =
-                        if (baselinePower != null && currentPower != null && currentPower != baselinePower) {
+                        if (powerChanged && TriggerReason.POWER_CHANGED in config.triggers) {
                             TriggerReason.POWER_CHANGED
-                        } else if (event.snapshot.attachedDevices != state.snapshot.attachedDevices) {
+                        } else if (devicesChanged && TriggerReason.DEVICE_CHANGED in config.triggers) {
                             TriggerReason.DEVICE_CHANGED
                         } else {
                             null
@@ -104,7 +106,7 @@ fun reduceGuarded(
                 }
 
                 is GuardedEvent.TriggerDetected -> {
-                    startGraceWindow(event.reason, now, config)
+                    if (event.reason in config.triggers) startGraceWindow(event.reason, now, config) else Transition(state)
                 }
 
                 is GuardedEvent.PinEntered -> {

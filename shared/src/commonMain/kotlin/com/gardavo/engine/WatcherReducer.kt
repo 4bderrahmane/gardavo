@@ -32,7 +32,7 @@ fun reduceWatcher(
                 }
 
                 WatcherEvent.Tick -> {
-                    if (now - state.lastHeartbeatAt >= config.heartbeatMillis * config.missedHeartbeatThreshold) {
+                    if (now - state.lastHeartbeatAt >= config.linkLossMillis) {
                         Transition(
                             state = WatcherState.Alarm(reason = TriggerReason.LINK_LOST),
                             effects = listOf(Effect.StartSiren),

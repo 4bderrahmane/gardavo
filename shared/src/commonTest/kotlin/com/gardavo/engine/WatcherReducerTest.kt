@@ -3,9 +3,7 @@ package com.gardavo.engine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Scenarios for the watcher's state machine. */
 class WatcherReducerTest {
-    /** A watcher waiting for its first arm announcement has no heartbeat deadline. */
     @Test
     fun idleWatcherIgnoresClockTicks() {
         val result = reduceWatcher(WatcherState.NotWatching, WatcherEvent.Tick, 30_000L, GuardConfig())
@@ -13,7 +11,6 @@ class WatcherReducerTest {
         assertEquals(emptyList(), result.effects)
     }
 
-    /** Manual watching and a peer's arm announcement both seed the heartbeat clock. */
     @Test
     fun startingWatchSeedsHeartbeatTime() {
         val config = GuardConfig()
@@ -27,7 +24,6 @@ class WatcherReducerTest {
         assertEquals(emptyList(), byArmReceived.effects)
     }
 
-    /** An arm announcement and a heartbeat each renew the deadline. */
     @Test
     fun receivingHeartbeatRefreshesDeadline() {
         val config = GuardConfig()
@@ -42,7 +38,6 @@ class WatcherReducerTest {
         assertEquals(emptyList(), refreshedByArm.effects)
     }
 
-    /** The watcher alarms exactly at the missed-heartbeat threshold. */
     @Test
     fun threeMissedHeartbeatsStartLinkLostAlarmAtThreshold() {
         val config = GuardConfig(heartbeatMillis = 2_000L, missedHeartbeatThreshold = 3)
@@ -61,7 +56,18 @@ class WatcherReducerTest {
         assertEquals(listOf(Effect.StartSiren), afterThreshold.effects)
     }
 
-    /** Every reported trigger preserves its reason and starts the siren. */
+    @Test
+    fun configuredLinkLossTimeMovesTheLinkLostDeadline() {
+        val config = GuardConfig(heartbeatMillis = 2_000L, missedHeartbeatThreshold = 10)
+        val watching = WatcherState.Watching(lastHeartbeatAt = 1_000L)
+        assertEquals(20_000L, config.linkLossMillis)
+
+        assertEquals(Transition<WatcherState>(watching), reduceWatcher(watching, WatcherEvent.Tick, 20_999L, config))
+        val atDeadline = reduceWatcher(watching, WatcherEvent.Tick, 21_000L, config)
+        assertEquals(WatcherState.Alarm(reason = TriggerReason.LINK_LOST), atDeadline.state)
+        assertEquals(listOf(Effect.StartSiren), atDeadline.effects)
+    }
+
     @Test
     fun triggerMessageImmediatelyStartsAlarm() {
         val config = GuardConfig()
@@ -74,7 +80,6 @@ class WatcherReducerTest {
         }
     }
 
-    /** Only a local disarm request needs an outgoing message. */
     @Test
     fun disarmButtonSendsDisarmAndStopsSiren() {
         val config = GuardConfig()
@@ -98,7 +103,6 @@ class WatcherReducerTest {
         }
     }
 
-    /** Stale or irrelevant events produce no state change or effects. */
     @Test
     fun ignoredEventsLeaveWatcherStateUnchanged() {
         val config = GuardConfig(heartbeatMillis = 2_000L, missedHeartbeatThreshold = 3)
