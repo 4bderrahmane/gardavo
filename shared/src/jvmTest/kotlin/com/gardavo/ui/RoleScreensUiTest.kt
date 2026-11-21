@@ -13,29 +13,29 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import com.gardavo.engine.GuardConfig
+import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.protocol.PairingToken
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
+import com.gardavo.session.Appearance
 import com.gardavo.transport.PairingDetails
 import java.net.ServerSocket
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/**
- * Drives two independent [AppSessionController] instances through the shared screens over a localhost
- * WebSocket.
- */
 @OptIn(ExperimentalTestApi::class)
 class RoleScreensUiTest {
-    /** Each device's home screen names its own identity, and the two differ. */
     @Test
     fun homeScreensShowADifferentDeviceIdOnEachDevice() =
         runTwoDeviceUiTest { guard, watch, guardController, watchController ->
@@ -49,54 +49,49 @@ class RoleScreensUiTest {
             assertFalse(guard.shows(watchId))
         }
 
-    /** Pairs two screen-driven roles and ends separate sessions with local and remote disarm. */
     @Test
     fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() =
         runTwoDeviceUiTest { guard, watch, guardController, _ ->
             pair(guard, watch, guardController)
 
-            watch.click("Start Heartbeat Timer Manually")
+            watch.click("Start heartbeat timer")
             watch.await("Monitoring heartbeats manually")
-            watch.click("Stop Monitoring")
-            watch.await("Waiting for Guarded Device to Arm")
-            assertFalse(watch.shows("Remote Disarm Unconfirmed"))
+            watch.click("Stop monitoring")
+            watch.await("Waiting for the guard to arm")
+            assertFalse(watch.shows("Disarm not confirmed"))
 
-            // The preset should reach the existing paired runtime.
-            guard.click("3s")
-            guard.await("Peer authenticated")
+            guard.chooseCountdown("3s")
+            guard.await("Watcher verified")
             guard.type("Session PIN", "4826")
-            guard.click("Start 3s Arming Countdown")
-            guard.await("Arming Guard")
-            guard.await("DEVICE ARMED")
-            watch.await("WATCHING — PEER ARMED")
-            watch.await("Last verified heartbeat")
+            guard.click("Arm in 3s")
+            guard.await("Arming")
+            guard.await("This device is armed")
+            watch.await("Guard is armed")
+            watch.await("Last heartbeat")
 
-            // Touching the armed device opens the grace window and alerts the watcher at once.
-            guard.click("Unlock / Enter PIN")
-            guard.await("Trigger Detected")
-            watch.await("SIREN ALARM ACTIVE")
+            guard.click("Enter PIN")
+            guard.await("Trigger detected")
+            watch.await(ALARM_TITLE)
             watch.await("Interaction detected on the armed device")
 
             guard.type("Disarm PIN", "0000")
-            guard.click("Disarm Guard")
+            guard.click("Disarm")
             guard.await("Incorrect PIN")
             guard.type("Disarm PIN", "4826")
-            guard.click("Disarm Guard")
-            guard.await("Guarded Setup")
-            watch.await("Waiting for Guarded Device to Arm")
+            guard.click("Disarm")
+            guard.await("Set up the guard")
+            watch.await("Waiting for the guard to arm")
 
-            // Reuse the pairing for a second session that ends by remote disarm.
             guard.type("Session PIN", "4826")
-            guard.click("Start 3s Arming Countdown")
-            guard.await("DEVICE ARMED")
-            watch.await("WATCHING — PEER ARMED")
-            watch.click("Remote Disarm Guarded Device")
-            guard.await("Guarded Setup")
-            watch.await("Waiting for Guarded Device to Arm")
-            assertTrue(watch.shows("Connected & Authenticated"))
+            guard.click("Arm in 3s")
+            guard.await("This device is armed")
+            watch.await("Guard is armed")
+            watch.click("Disarm guard")
+            guard.await("Set up the guard")
+            watch.await("Waiting for the guard to arm")
+            assertTrue(watch.shows("Connected and verified"))
         }
 
-    /** Each setup error exposes a way to retry or edit the pairing ticket. */
     @Test
     fun malformedTicketWrongTokenAndUnreachableAddressKeepTheWatcherInSetupWithRetry() =
         runTwoDeviceUiTest { guard, watch, guardController, _ ->
@@ -104,56 +99,99 @@ class RoleScreensUiTest {
             guard.await("Listening on")
             val pairing = assertNotNull(guardController.pairingDetails.value)
             watch.click("Watch the other device")
-            watch.await("Enter Pairing Ticket")
+            watch.await("Pair with the guard")
 
-            watch.type(TICKET_FIELD, "not-a-ticket")
-            watch.click("Connect & Verify Peer")
+            watch.type(TICKET_LABEL, "not-a-ticket")
+            watch.click("Connect")
             watch.await("Ticket error:")
-            assertTrue(watch.shows("Enter Pairing Ticket"))
+            assertTrue(watch.shows("Pair with the guard"))
 
             val wrongToken = pairing.copy(token = PairingToken.generate())
-            watch.type(TICKET_FIELD, wrongToken.toPairingTicket())
-            watch.click("Connect & Verify Peer")
+            watch.type(TICKET_LABEL, wrongToken.toPairingTicket())
+            watch.click("Connect")
             watch.await("Authentication failed")
-            guard.await("Peer rejected")
-            assertTrue(watch.shows("Enter Pairing Ticket"))
-            assertTrue(watch.shows("Retry Connection"))
+            guard.await("Rejected a device")
+            assertTrue(watch.shows("Pair with the guard"))
+            assertTrue(watch.shows("Retry"))
 
             val closedPort = ServerSocket(0).use { it.localPort }
-            watch.type(TICKET_FIELD, pairing.copy(port = closedPort).toPairingTicket())
-            watch.click("Connect & Verify Peer")
+            watch.type(TICKET_LABEL, pairing.copy(port = closedPort).toPairingTicket())
+            watch.click("Connect")
             watch.await("Connection error:")
-            assertTrue(watch.shows("Enter Pairing Ticket"))
-            watch.click("Retry Connection")
+            assertTrue(watch.shows("Pair with the guard"))
+            watch.click("Retry")
             watch.await("Connection error:")
 
-            watch.type(TICKET_FIELD, pairing.toPairingTicket())
-            watch.click("Connect & Verify Peer")
-            watch.await("Waiting for Guarded Device to Arm")
-            watch.await("Connected & Authenticated")
-            guard.await("Peer authenticated")
+            watch.type(TICKET_LABEL, pairing.toPairingTicket())
+            watch.click("Connect")
+            watch.await("Waiting for the guard to arm")
+            watch.await("Connected and verified")
+            guard.await("Watcher verified")
         }
 
-    /** Losing the guard raises a watcher alarm and leaves remote disarm unconfirmed. */
     @Test
     fun watcherShowsDisconnectedLinkThenLinkLostAlarmWhenTheGuardedDeviceVanishes() =
         runTwoDeviceUiTest { guard, watch, guardController, _ ->
             pair(guard, watch, guardController)
-            guard.click("3s")
+            guard.chooseCountdown("3s")
             guard.type("Session PIN", "4826")
-            guard.click("Start 3s Arming Countdown")
-            watch.await("WATCHING — PEER ARMED")
+            guard.click("Arm in 3s")
+            watch.await("Guard is armed")
 
-            // The guarded device disappears without disarming.
             guardController.close()
-            watch.await("Disconnected — attempting to reconnect")
+            watch.await("Disconnected. Reconnecting")
             watch.await("Connection lost (missed heartbeats)", timeoutMillis = 20_000L)
-            assertTrue(watch.shows("SIREN ALARM ACTIVE"))
+            assertTrue(watch.shows(ALARM_TITLE))
 
-            // Silencing the watcher is shown as unconfirmed because the guard never answered.
-            watch.click("Silence Locally & Request Disarm")
-            watch.await("Remote Disarm Unconfirmed")
-            assertTrue(watch.shows("Resend Remote Disarm Request"))
+            watch.click("Silence and request disarm")
+            watch.await("Disarm not confirmed")
+            assertTrue(watch.shows("Resend disarm request"))
+        }
+
+    @Test
+    fun settingsPageChangesThemeTimingsTriggersAndLinkLossAndCanRestoreDefaults() =
+        runTwoDeviceUiTest { guard, watch, guardController, watchController ->
+            guard.click("Settings")
+            guard.clickIn(THEME_LABEL, "Dark")
+            assertEquals(Appearance.DARK, guardController.appearance.value)
+            assertTrue(guard.shows(THEME_LABEL, "Dark", selected = true))
+            assertEquals(Appearance.SYSTEM, watchController.appearance.value)
+            guard.clickIn(COUNTDOWN_LABEL, "3s")
+            guard.clickIn(GRACE_LABEL, "15s")
+            assertTrue(guard.shows(COUNTDOWN_LABEL, "3s", selected = true))
+            guard.click("Movement")
+            guard.click("Done")
+            assertEquals(
+                GuardConfig(countdownMillis = 3_000L, graceMillis = 15_000L, triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.MOTION),
+                guardController.config.value,
+            )
+
+            watch.click("Settings")
+            watch.clickIn(LINK_LOSS_LABEL, "20s")
+            watch.click("Done")
+            assertEquals(20_000L, watchController.config.value.linkLossMillis)
+
+            guard.click("Guard this device")
+            guard.await("within 15s of a trigger")
+            guard.type("Session PIN", "4826")
+            guard.click("Arm in 3s")
+            guard.await("This device is armed")
+            assertTrue(guard.shows("Watching power, USB devices and input."))
+            assertFalse(guard.shows("Settings"))
+
+            guard.click("Enter PIN")
+            guard.type("Disarm PIN", "4826")
+            guard.click("Disarm")
+            guard.await("Set up the guard")
+
+            guard.click("Settings")
+            guard.click("Restore defaults")
+            assertTrue(guard.shows(COUNTDOWN_LABEL, "10s", selected = true))
+            assertTrue(guard.shows(THEME_LABEL, "System", selected = true))
+            guard.click("Done")
+            guard.await("Arm in 10s")
+            assertEquals(GuardConfig(), guardController.config.value)
+            assertEquals(Appearance.SYSTEM, guardController.appearance.value)
         }
 
     private fun pair(
@@ -163,16 +201,16 @@ class RoleScreensUiTest {
     ) {
         guard.click("Guard this device")
         guard.await("Listening on")
-        guard.click("Reveal Full Ticket")
+        guard.click("Show ticket")
         val ticket = assertNotNull(guardController.pairingDetails.value).toPairingTicket()
         guard.await(ticket)
 
         watch.click("Watch the other device")
-        watch.type(TICKET_FIELD, ticket)
-        watch.click("Connect & Verify Peer")
-        watch.await("Waiting for Guarded Device to Arm")
-        watch.await("Connected & Authenticated")
-        guard.await("Peer authenticated")
+        watch.type(TICKET_LABEL, ticket)
+        watch.click("Connect")
+        watch.await("Waiting for the guard to arm")
+        watch.await("Connected and verified")
+        guard.await("Watcher verified")
     }
 
     private fun runTwoDeviceUiTest(
@@ -214,7 +252,6 @@ class RoleScreensUiTest {
         }
     }
 
-    /** Scopes text-based actions to one device's half of the test window. */
     private class Pane(
         private val test: ComposeUiTest,
         private val tag: String,
@@ -238,6 +275,34 @@ class RoleScreensUiTest {
             await(text)
             reveal(hasText(text))
             test.onNode(inPane(hasText(text))).performClick()
+        }
+
+        fun clickIn(
+            rowLabel: String,
+            text: String,
+        ) {
+            val matcher = hasText(text) and hasAnyAncestor(hasTestTag(rowLabel))
+            test.waitUntilAtLeastOneExists(inPane(matcher), DEFAULT_WAIT_MILLIS)
+            reveal(matcher)
+            test.onNode(inPane(matcher)).performClick()
+        }
+
+        fun shows(
+            rowLabel: String,
+            text: String,
+            selected: Boolean,
+        ): Boolean {
+            val choice = hasText(text) and hasAnyAncestor(hasTestTag(rowLabel))
+            return test
+                .onAllNodes(inPane(if (selected) choice and isSelected() else choice))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        fun chooseCountdown(text: String) {
+            click("Settings")
+            clickIn(COUNTDOWN_LABEL, text)
+            click("Done")
         }
 
         fun type(
@@ -266,9 +331,12 @@ class RoleScreensUiTest {
     private companion object {
         const val GUARD_PANE = "guard-pane"
         const val WATCH_PANE = "watch-pane"
-        const val TICKET_FIELD = "Ticket (host:port:key:token)"
         const val WINDOW_WIDTH = 1_200
         const val WINDOW_HEIGHT = 1_000
         const val DEFAULT_WAIT_MILLIS = 10_000L
+        const val THEME_LABEL = "Theme"
+        const val COUNTDOWN_LABEL = "Countdown before arming"
+        const val GRACE_LABEL = "Time to enter the PIN after a trigger"
+        const val LINK_LOSS_LABEL = "Raise the alarm when the guard has been silent for"
     }
 }

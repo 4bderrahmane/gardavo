@@ -3,106 +3,97 @@ package com.gardavo.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Button
-import androidx.compose.material.Card
+import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.DeviceSnapshot
-import com.gardavo.engine.GuardedState
+import com.gardavo.engine.GuardConfig
+import com.gardavo.engine.TriggerReason
 
-/**
- * Any interaction in [GuardedState.Armed] reports an input trigger through [onInteraction] and opens the PIN
- * grace window.
- */
 @Composable
 fun ArmedScreen(
     snapshot: DeviceSnapshot = DeviceSnapshot(onExternalPower = null, attachedDevices = emptySet()),
+    triggers: Set<TriggerReason> = GuardConfig.GUARD_TRIGGERS,
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
     onInteraction: () -> Unit = {},
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onInteraction,
-                ).padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Card(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-            elevation = 8.dp,
-        ) {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "DEVICE ARMED",
-                    style = MaterialTheme.typography.h4,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colors.secondary,
-                )
-                Text(
-                    text =
-                        "Gardavo is actively monitoring power, attached peripherals, input, and motion. " +
-                            "Any interaction opens the PIN grace window.",
-                    style = MaterialTheme.typography.body1,
-                    textAlign = TextAlign.Center,
-                )
-                val powerSummary =
-                    when (snapshot.onExternalPower) {
-                        true -> "External power connected"
-                        false -> "Running on battery"
-                        null -> "Power sensor N/A"
-                    }
-                Text(
-                    text = "Baseline: $powerSummary • ${snapshot.attachedDevices.size} USB peripheral(s)",
-                    style = MaterialTheme.typography.caption,
-                )
-                Text(
-                    text =
-                        when {
-                            peerConnected && peerVerified -> "Watcher link: Connected & sending encrypted heartbeats"
-                            peerConnected -> "Watcher link: Connected (awaiting verification)"
-                            else -> "Watcher link: Offline (local guard active)"
-                        },
-                    style = MaterialTheme.typography.caption,
-                    color =
-                        if (peerConnected && peerVerified) {
-                            MaterialTheme.colors.secondary
-                        } else {
-                            MaterialTheme.colors.primary
-                        },
-                )
-                Button(
-                    onClick = onInteraction,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Unlock / Enter PIN")
-                }
-            }
+    val power =
+        when {
+            TriggerReason.POWER_CHANGED !in triggers -> NOT_WATCHED
+            snapshot.onExternalPower == true -> "On external power"
+            snapshot.onExternalPower == false -> "On battery"
+            else -> "Not reported"
         }
+    val usb =
+        if (TriggerReason.DEVICE_CHANGED in triggers) "${snapshot.attachedDevices.size} attached" else NOT_WATCHED
+    val (watcher, watcherTone) =
+        when {
+            peerConnected && peerVerified -> "Connected" to Tone.SUCCESS
+            peerConnected -> "Verifying…" to Tone.NEUTRAL
+            else -> "Not connected" to Tone.WARNING
+        }
+
+    ScreenColumn(
+        modifier = Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onInteraction),
+        centered = true,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text = "This device is armed", style = MaterialTheme.typography.h4)
+            Hint("Watching ${describeTriggers(triggers)}. Any change opens a short window to enter the PIN.")
+        }
+
+        Column {
+            BaselineRow("Power") { Text(power, style = MaterialTheme.typography.body2) }
+            Divider(color = GardavoTheme.colors.border)
+            BaselineRow("USB devices") {
+                Text(usb, style = MaterialTheme.typography.body2)
+            }
+            Divider(color = GardavoTheme.colors.border)
+            BaselineRow("Watcher") { StatusLine(watcher, watcherTone) }
+        }
+
+        PrimaryButton(text = "Enter PIN", onClick = onInteraction)
     }
 }
+
+@Composable
+private fun BaselineRow(
+    label: String,
+    value: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.body2, color = GardavoTheme.colors.textSecondary)
+        value()
+    }
+}
+
+internal fun describeTriggers(triggers: Set<TriggerReason>): String {
+    val names =
+        TriggerReason.entries.mapNotNull { reason ->
+            when (reason) {
+                TriggerReason.POWER_CHANGED -> "power"
+                TriggerReason.DEVICE_CHANGED -> "USB devices"
+                TriggerReason.INPUT -> "input"
+                TriggerReason.MOTION -> "movement"
+                TriggerReason.LINK_LOST -> null
+            }?.takeIf { reason in triggers }
+        }
+    return if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+}
+
+private const val NOT_WATCHED = "Not watched"

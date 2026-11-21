@@ -6,16 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.material.Divider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
@@ -25,7 +21,6 @@ import com.gardavo.sensors.Sensors
 import com.gardavo.transport.PairingDetails
 import com.gardavo.transport.Transport
 
-/** Selects a guarded screen from the runtime's [GuardedState]. */
 @Composable
 fun GuardedRoleContent(
     runtime: GuardRuntime,
@@ -34,7 +29,7 @@ fun GuardedRoleContent(
     pairingDetails: PairingDetails? = null,
     serverReady: Boolean = true,
     setupError: String? = null,
-    onUpdateTimings: ((countdownMillis: Long, graceMillis: Long) -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     onRegenerateTicket: (() -> Unit)? = null,
     onRetryListener: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
@@ -66,7 +61,7 @@ fun GuardedRoleContent(
                     peerAuthFailed = peerAuthFailed,
                     setupError = setupError,
                     onArmWithPin = runtime::requestArm,
-                    onUpdateTimings = onUpdateTimings,
+                    onOpenSettings = onOpenSettings,
                     onRegenerateTicket = onRegenerateTicket,
                     onRetryListener = onRetryListener,
                     onBack = onBack,
@@ -85,6 +80,7 @@ fun GuardedRoleContent(
             is GuardedState.Armed -> {
                 ArmedScreen(
                     snapshot = current.snapshot,
+                    triggers = config.triggers,
                     peerConnected = peerConnected,
                     peerVerified = peerVerified,
                     onInteraction = sensors::reportInput,
@@ -113,10 +109,6 @@ fun GuardedRoleContent(
     }
 }
 
-/**
- * Shows [PairingScreen] until authentication, then selects [WatchingScreen] or [AlarmScreen] from the watcher
- * state.
- */
 @Composable
 fun WatcherRoleContent(
     runtime: GuardRuntime?,
@@ -225,25 +217,15 @@ private fun NotificationBanner(
     text: String,
     onDismiss: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        elevation = 4.dp,
-    ) {
+    Column {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.body2,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colors.error,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onDismiss) {
-                Text("Dismiss")
-            }
+            ErrorText(text = text, modifier = Modifier.weight(1f))
+            SecondaryButton(text = "Dismiss", onClick = onDismiss)
         }
+        Divider(color = GardavoTheme.colors.border)
     }
 }

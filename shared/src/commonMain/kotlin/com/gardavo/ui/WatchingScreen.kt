@@ -2,28 +2,14 @@ package com.gardavo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Button
-import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.WatcherState
 import com.gardavo.transport.PairingDetails
 
-/** Shows peer reachability, heartbeat age, and whether the guard has confirmed a disarm request. */
 @Composable
 fun WatchingScreen(
     state: WatcherState,
@@ -41,197 +27,100 @@ fun WatchingScreen(
     canDisarmPeer: Boolean = true,
     peerArmed: Boolean = true,
 ) {
-    val linkLossTimeoutMillis = config.heartbeatMillis * config.missedHeartbeatThreshold
+    val (linkStatus, linkTone) =
+        when {
+            peerConnected && peerVerified -> "Connected and verified" to Tone.SUCCESS
+            peerConnected -> "Exchanging keys…" to Tone.NEUTRAL
+            else -> "Disconnected. Reconnecting…" to Tone.DANGER
+        }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Watcher Monitor",
-                    style = MaterialTheme.typography.h5,
-                    fontWeight = FontWeight.Bold,
-                    // Let the title wrap before the watcher controls lose width.
-                    modifier = Modifier.weight(1f),
+    ScreenColumn {
+        ScreenHeader(title = "Watcher", subtitle = pairingDetails?.let { "Guard at ${it.host}:${it.port}" }) {
+            if (onEditTicket != null) SecondaryButton("Change ticket", onClick = onEditTicket)
+            if (onBack != null) SecondaryButton("Leave", onClick = onBack)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusLine(linkStatus, linkTone)
+            if (!peerConnected && connectionError != null) ErrorText(connectionError)
+        }
+
+        if (remoteDisarmPending) {
+            Section(title = "Disarm not confirmed") {
+                Hint(
+                    "The watcher is silent, but the guard has not confirmed that it disarmed. Restore the link " +
+                        "or enter the PIN on the guarded device.",
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onEditTicket != null) {
-                        OutlinedButton(onClick = onEditTicket) {
-                            Text("Change Ticket")
-                        }
-                    }
-                    if (onBack != null) {
-                        OutlinedButton(onClick = onBack) {
-                            Text("Leave")
-                        }
-                    }
-                }
+                PrimaryButton(text = "Resend disarm request", onClick = onRequestDisarm, tone = Tone.WARNING)
             }
+        }
 
-            // Connection and authentication.
-            Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        when (state) {
+            WatcherState.NotWatching -> {
+                Section(
+                    title = if (remoteDisarmPending) "Waiting for disarm confirmation" else "Waiting for the guard to arm",
                 ) {
-                    Text(
-                        text = "Link & Peer Verification",
-                        style = MaterialTheme.typography.subtitle1,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (pairingDetails != null) {
-                        Text(
-                            text = "Peer endpoint: ${pairingDetails.host}:${pairingDetails.port}",
-                            style = MaterialTheme.typography.caption,
-                        )
-                    }
-                    val linkStatus =
-                        when {
-                            peerConnected && peerVerified -> "Connected & Authenticated (encrypted)"
-                            peerConnected -> "Link connected — exchanging keys…"
-                            pairingDetails == null -> "Demo link disconnected. Use Restore link to reconnect."
-                            else -> "Disconnected — attempting to reconnect…"
-                        }
-                    val linkColor =
-                        when {
-                            peerConnected && peerVerified -> MaterialTheme.colors.secondary
-                            peerConnected -> MaterialTheme.colors.primary
-                            else -> MaterialTheme.colors.error
-                        }
-                    Text(
-                        text = linkStatus,
-                        color = linkColor,
-                        style = MaterialTheme.typography.body2,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (!peerConnected && connectionError != null) {
-                        Text(
-                            text = connectionError,
-                            color = MaterialTheme.colors.error,
-                            style = MaterialTheme.typography.caption,
-                        )
-                    }
+                    Hint("Heartbeat monitoring starts on its own when the guard finishes its countdown.")
+                    SecondaryButton(text = "Start heartbeat timer", onClick = onStartWatching)
                 }
             }
 
-            // Pending disarm confirmation.
-            if (remoteDisarmPending) {
-                Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "Remote Disarm Unconfirmed",
-                            style = MaterialTheme.typography.h6,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colors.error,
-                        )
-                        Text(
-                            text =
-                                "The local watcher siren was silenced, but the guarded device has not yet " +
-                                    "confirmed that it disarmed. If the link was interrupted, restore connectivity " +
-                                    "or enter the PIN directly on the guarded device.",
-                            style = MaterialTheme.typography.body2,
-                        )
-                        Button(
-                            onClick = onRequestDisarm,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Resend Remote Disarm Request")
-                        }
-                    }
-                }
+            is WatcherState.Watching -> {
+                WatchingSection(
+                    state = state,
+                    currentTimeMillis = currentTimeMillis,
+                    config = config,
+                    peerArmed = peerArmed,
+                    canDisarmPeer = canDisarmPeer,
+                    onRequestDisarm = onRequestDisarm,
+                )
             }
 
-            // Monitoring status.
-            Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    when (state) {
-                        WatcherState.NotWatching -> {
-                            Text(
-                                text =
-                                    if (remoteDisarmPending) {
-                                        "Awaiting Disarm Confirmation"
-                                    } else {
-                                        "Waiting for Guarded Device to Arm"
-                                    },
-                                style = MaterialTheme.typography.h6,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colors.primary,
-                            )
-                            Text(
-                                text =
-                                    "Heartbeat deadline monitoring begins automatically as soon as the " +
-                                        "guarded device finishes its countdown and sends its Arm " +
-                                        "announcement.",
-                                style = MaterialTheme.typography.body2,
-                            )
-                            OutlinedButton(
-                                onClick = onStartWatching,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Start Heartbeat Timer Manually")
-                            }
-                        }
-
-                        is WatcherState.Watching -> {
-                            val sinceLastHeartbeatMillis =
-                                (currentTimeMillis - state.lastHeartbeatAt).coerceAtLeast(0L)
-                            Text(
-                                text = if (peerArmed) "WATCHING — PEER ARMED" else "Monitoring heartbeats manually",
-                                style = MaterialTheme.typography.h5,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colors.secondary,
-                            )
-                            Text(
-                                text =
-                                    "Last verified heartbeat: ${formatRemainingSeconds(sinceLastHeartbeatMillis)} ago",
-                                style = MaterialTheme.typography.subtitle1,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text =
-                                    "Heartbeat interval: ${config.heartbeatMillis / 1000}s • " +
-                                        "Link-loss alarm threshold: ${linkLossTimeoutMillis / 1000}s " +
-                                        "(${config.missedHeartbeatThreshold} missed heartbeats)",
-                                style = MaterialTheme.typography.caption,
-                            )
-                            Button(
-                                onClick = onRequestDisarm,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(if (canDisarmPeer) "Remote Disarm Guarded Device" else "Stop Monitoring")
-                            }
-                        }
-
-                        is WatcherState.Alarm -> {
-                            Text(
-                                text = "Alarm active: ${state.reason.description()}",
-                                style = MaterialTheme.typography.h6,
-                                color = MaterialTheme.colors.error,
-                            )
-                        }
-                    }
-                }
+            is WatcherState.Alarm -> {
+                ErrorText("The alarm is on: ${state.reason.description()}")
             }
         }
     }
 }
+
+@Composable
+private fun WatchingSection(
+    state: WatcherState.Watching,
+    currentTimeMillis: Long,
+    config: GuardConfig,
+    peerArmed: Boolean,
+    canDisarmPeer: Boolean,
+    onRequestDisarm: () -> Unit,
+) {
+    val linkLossMillis = config.heartbeatMillis * config.missedHeartbeatThreshold
+    val sinceHeartbeatMillis = (currentTimeMillis - state.lastHeartbeatAt).coerceAtLeast(0L)
+    val tone =
+        when {
+            sinceHeartbeatMillis <= config.heartbeatMillis * FRESH_FACTOR -> Tone.SUCCESS
+            sinceHeartbeatMillis <= config.heartbeatMillis * LATE_FACTOR -> Tone.WARNING
+            else -> Tone.DANGER
+        }
+
+    Section(title = if (peerArmed) "Guard is armed" else "Monitoring heartbeats manually") {
+        Text(
+            text = "Last heartbeat ${formatRemainingSeconds(sinceHeartbeatMillis)} ago",
+            style = MaterialTheme.typography.subtitle1,
+        )
+        ThinProgress(
+            progress = 1f - sinceHeartbeatMillis.toFloat() / linkLossMillis.coerceAtLeast(1L).toFloat(),
+            color = tone.color(),
+        )
+        Hint(
+            "A heartbeat every ${config.heartbeatMillis / 1000}s. The alarm sounds after " +
+                "${linkLossMillis / 1000}s without one.",
+        )
+        if (canDisarmPeer) {
+            PrimaryButton(text = "Disarm guard", onClick = onRequestDisarm)
+        } else {
+            SecondaryButton(text = "Stop monitoring", onClick = onRequestDisarm)
+        }
+    }
+}
+
+private const val FRESH_FACTOR = 1.4
+private const val LATE_FACTOR = 2.2

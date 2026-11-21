@@ -1,141 +1,93 @@
 package com.gardavo.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Button
-import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
-/** Role selection and this device's public fingerprint. */
 @Composable
 fun HomeScreen(
     onGuard: () -> Unit,
     onWatch: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
     onOpenDemo: (() -> Unit)? = null,
     deviceFingerprint: String? = null,
     identityError: String? = null,
 ) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Gardavo",
-            style = MaterialTheme.typography.h4,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colors.primary,
-        )
-        Text(
-            text = "Two-device anti-theft guard with encrypted heartbeats and tamper detection",
-            style = MaterialTheme.typography.body1,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Card(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-            elevation = 4.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Guarded Device",
-                    style = MaterialTheme.typography.h6,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text =
-                        "Leave this device under protection. After a countdown, it snapshots power and USB " +
-                            "peripherals, watches for input or motion, and opens a short PIN grace window before " +
-                            "sounding the siren.",
-                    style = MaterialTheme.typography.body2,
-                )
-                Button(
-                    onClick = onGuard,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Guard this device")
-                }
+    ScreenColumn(centered = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "Gardavo", style = MaterialTheme.typography.h3, modifier = Modifier.weight(1f))
+                if (onOpenSettings != null) SecondaryButton("Settings", onClick = onOpenSettings, icon = GearIcon)
             }
+            Hint("A two-device anti-theft guard. One device stays put; the other keeps watch over an encrypted link.")
         }
 
-        Card(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-            elevation = 4.dp,
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "Watcher Device",
-                    style = MaterialTheme.typography.h6,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text =
-                        "Carry this device with you. It receives encrypted heartbeats and trigger alerts over " +
-                            "the LAN link, sounds an immediate alarm on tamper or link loss, and can request " +
-                            "remote disarm.",
-                    style = MaterialTheme.typography.body2,
-                )
-                Button(
-                    onClick = onWatch,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Watch the other device")
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoleOption(
+                title = "Guard this device",
+                description = "Leave it here. After a countdown it watches power, USB, input, and motion.",
+                onClick = onGuard,
+            )
+            RoleOption(
+                title = "Watch the other device",
+                description = "Keep it with you. It raises the alarm if the guard is disturbed or goes silent.",
+                onClick = onWatch,
+            )
         }
 
         if (onOpenDemo != null) {
-            Row(
-                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                OutlinedButton(
-                    onClick = onOpenDemo,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Open Two-Panel Interactive Demo")
-                }
-            }
+            SecondaryButton(text = "Try both roles on this computer", onClick = onOpenDemo)
         }
 
         if (deviceFingerprint != null) {
             Text(
                 text = "Device ID: ${deviceFingerprint.chunked(DEVICE_ID_GROUP).joinToString(" ")}",
-                style = MaterialTheme.typography.caption,
+                style = CodeTextStyle,
+                color = GardavoTheme.colors.textMuted,
             )
         } else if (identityError != null) {
-            Text(
-                text = identityError,
-                style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.error,
-            )
+            ErrorText(identityError)
         }
+    }
+}
+
+@Composable
+private fun RoleOption(
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(1.dp, GardavoTheme.colors.border, shape)
+                .clickable(onClick = onClick)
+                .padding(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.h6)
+            Hint(description)
+        }
+        Text(text = "→", style = MaterialTheme.typography.h6, color = GardavoTheme.colors.textMuted)
     }
 }
 
