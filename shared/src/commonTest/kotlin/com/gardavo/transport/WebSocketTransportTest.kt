@@ -84,7 +84,7 @@ class WebSocketTransportTest {
                 }
                 assertTrue(listener.server.connected.value && client.connected.value)
                 assertEquals(phone.publicKey, listener.trust.knownPeer)
-                assertFalse(listener.trust.isPairingOpen)
+                assertFalse(listener.trust.pairingOpen.value)
                 assertNull(client.securityFailure.value)
                 assertNull(listener.server.securityFailure.value)
 
@@ -194,7 +194,7 @@ class WebSocketTransportTest {
                 }
                 assertFalse(listener.server.secured.value)
                 assertNull(listener.trust.knownPeer)
-                assertTrue(listener.trust.isPairingOpen)
+                assertTrue(listener.trust.pairingOpen.value)
             } finally {
                 sameRole.close()
                 wrongListener.close()

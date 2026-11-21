@@ -35,7 +35,7 @@ class HandshakeTest {
         assertEquals(phone.publicKey, onLaptop.peerIdentity)
         assertTrue(onPhone.newlyPaired && onLaptop.newlyPaired)
         assertEquals(phone.publicKey, trust.knownPeer)
-        assertFalse(trust.isPairingOpen)
+        assertFalse(trust.pairingOpen.value)
     }
 
     @Test
@@ -105,7 +105,7 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.BAD_SIGNATURE, swappedHelloKey.connector.failure())
 
         assertNull(trust.knownPeer)
-        assertTrue(trust.isPairingOpen)
+        assertTrue(trust.pairingOpen.value)
     }
 
     @Test
@@ -117,7 +117,7 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.BAD_TOKEN, guess.listener.failure())
         assertEquals(HandshakeFailure.BAD_TOKEN, guess.connector.failure())
         assertNull(trust.knownPeer)
-        assertTrue(trust.isPairingOpen)
+        assertTrue(trust.pairingOpen.value)
 
         val real = exchange(pairingConnector(phone, token), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(phone.publicKey, real.listener.result().peerIdentity)
@@ -142,7 +142,7 @@ class HandshakeTest {
         val stale = exchange(pairingConnector(stranger, withdrawn), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(HandshakeFailure.BAD_TOKEN, stale.listener.failure())
         assertEquals(phone.publicKey, trust.knownPeer)
-        assertTrue(trust.isPairingOpen)
+        assertTrue(trust.pairingOpen.value)
 
         // A new code deliberately pairs a replacement device.
         val newPhone = exchange(pairingConnector(stranger, replaced), ListenerHandshake(laptop, Role.GUARDED, trust))

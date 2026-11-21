@@ -1,5 +1,8 @@
 package com.gardavo.protocol
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.kotlincrypto.random.CryptoRand
 
 private const val PAIRING_PROOF_LABEL = "gardavo-pairing-v1"
@@ -39,17 +42,27 @@ class ListenerTrust(
     private val lock = Any()
     private var remembered: DevicePublicKey? = knownPeer
     private var openToken: PairingToken? = null
+    private val _pairingOpen = MutableStateFlow(false)
 
     val knownPeer: DevicePublicKey?
         get() = synchronized(lock) { remembered }
 
-    val isPairingOpen: Boolean
-        get() = synchronized(lock) { openToken != null }
+    /** True while a token can still admit a device, so the code that carries it is worth showing. */
+    val pairingOpen: StateFlow<Boolean> = _pairingOpen.asStateFlow()
 
-    fun openPairing(): PairingToken = synchronized(lock) { PairingToken.generate().also { openToken = it } }
+    fun openPairing(): PairingToken =
+        synchronized(lock) {
+            PairingToken.generate().also {
+                openToken = it
+                _pairingOpen.value = true
+            }
+        }
 
     fun closePairing() {
-        synchronized(lock) { openToken = null }
+        synchronized(lock) {
+            openToken = null
+            _pairingOpen.value = false
+        }
     }
 
     fun forgetPeer() {
@@ -72,6 +85,7 @@ class ListenerTrust(
                 return@synchronized HandshakeFailure.BAD_TOKEN
             }
             openToken = null
+            _pairingOpen.value = false
             remembered = peer
             onPaired()
             null

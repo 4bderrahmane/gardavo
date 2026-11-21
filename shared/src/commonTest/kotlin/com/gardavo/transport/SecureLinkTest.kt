@@ -82,7 +82,7 @@ class SecureLinkTest {
             assertEquals(HandshakeFailure.BAD_TOKEN, failure)
             assertTrue(delivered.isEmpty())
             assertNull(trust.knownPeer)
-            assertTrue(trust.isPairingOpen)
+            assertTrue(trust.pairingOpen.value)
         }
 
     @Test
