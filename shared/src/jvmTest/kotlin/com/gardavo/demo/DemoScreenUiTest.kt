@@ -15,21 +15,21 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilNodeCount
 import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.ui.ALARM_TITLE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Drives the demo controls and both role screens through one window. */
 @OptIn(ExperimentalTestApi::class)
 class DemoScreenUiTest {
-    /** Each simulated trigger opens the PIN grace window in a fresh session. */
     @Test
     fun eachSimulatedSensorOpensGraceAndAlertsTheWatcher() =
         runDesktopComposeUiTest(1100, 720) {
             val audio = RecordingPlayer()
             setContent { DemoScreen(audio) }
-            await("Connected & Authenticated (encrypted)")
+            await("Connected and verified")
             onNodeWithText("Send input").assertIsNotEnabled()
 
             for ((control, reason) in listOf(
@@ -40,17 +40,17 @@ class DemoScreenUiTest {
             )) {
                 arm()
                 click(control)
-                await("Reason: ${reason.description()}")
-                await("Trigger: ${reason.description()}")
+                await("Trigger detected")
+                waitUntilNodeCount(hasText(reason.description()), 2, timeoutMillis = 15_000L)
                 if (reason == TriggerReason.POWER_CHANGED) {
                     type("Disarm PIN", pin)
-                    click("Disarm Guard")
+                    click("Disarm")
                     await("Plug in charger")
                 } else {
-                    click("Silence & Disarm Guarded Device")
+                    click("Silence and disarm guard")
                 }
-                await("Guarded Setup")
-                await("Waiting for Guarded Device to Arm")
+                await("Set up the guard")
+                await("Waiting for the guard to arm")
             }
             runOnIdle {
                 assertEquals(4, audio.starts)
@@ -58,7 +58,6 @@ class DemoScreenUiTest {
             }
         }
 
-    /** The guard stays armed while the watcher loses contact and can disarm it after recovery. */
     @Test
     fun cutLinkAlarmsOnlyTheWatcherAndRestoreAllowsConfirmedDisarm() =
         runDesktopComposeUiTest(1100, 720) {
@@ -66,18 +65,17 @@ class DemoScreenUiTest {
             setContent { DemoScreen(audio) }
             arm()
             click("Cut link")
-            await("Trigger: ${TriggerReason.LINK_LOST.description()}")
-            await("DEVICE ARMED")
-            click("Silence Locally & Request Disarm")
-            await("Remote Disarm Unconfirmed")
+            await(TriggerReason.LINK_LOST.description())
+            await("This device is armed")
+            click("Silence and request disarm")
+            await("Disarm not confirmed")
             click("Restore link")
-            await("WATCHING — PEER ARMED")
-            click("Remote Disarm Guarded Device")
-            await("Guarded Setup")
-            await("Waiting for Guarded Device to Arm")
+            await("Guard is armed")
+            click("Disarm guard")
+            await("Set up the guard")
+            await("Waiting for the guard to arm")
         }
 
-    /** One role or a closing window releases only the appropriate playback requests. */
     @Test
     fun overlappingAlarmsShareOneToneUntilTheLastRoleStopsOrTheWindowCloses() =
         runDesktopComposeUiTest(1100, 720) {
@@ -86,13 +84,13 @@ class DemoScreenUiTest {
             setContent { if (open.value) DemoScreen(audio) }
             arm()
             click("Move device")
-            await("Disarm with PIN") // The guarded grace period has expired.
-            onAllNodesWithText("SIREN ALARM ACTIVE").assertCountEquals(2)
+            await("Disarm and silence")
+            onAllNodesWithText(ALARM_TITLE).assertCountEquals(2)
 
             click("Cut link")
-            click("Silence Locally & Request Disarm")
-            await("Remote Disarm Unconfirmed")
-            onAllNodesWithText("SIREN ALARM ACTIVE").assertCountEquals(1)
+            click("Silence and request disarm")
+            await("Disarm not confirmed")
+            onAllNodesWithText(ALARM_TITLE).assertCountEquals(1)
             runOnIdle {
                 assertEquals(1, audio.starts)
                 assertEquals(0, audio.stops)
@@ -104,9 +102,9 @@ class DemoScreenUiTest {
 
     private fun ComposeUiTest.arm() {
         type("Session PIN", pin)
-        click("Start 3s Arming Countdown")
-        await("DEVICE ARMED")
-        await("WATCHING — PEER ARMED")
+        click("Arm in 3s")
+        await("This device is armed")
+        await("Guard is armed")
     }
 
     private fun ComposeUiTest.await(text: String) {

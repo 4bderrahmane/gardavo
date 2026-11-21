@@ -1,6 +1,9 @@
 package com.gardavo
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -10,32 +13,51 @@ import com.gardavo.platform.DesktopAlarmPlayer
 import com.gardavo.protocol.DesktopIdentityStore
 import com.gardavo.sensors.DesktopSensors
 import com.gardavo.session.AppSessionStore
+import com.gardavo.session.DesktopSettingsStore
+import com.gardavo.session.decodeSettings
 import com.gardavo.transport.DesktopLanAddressProvider
 import com.gardavo.ui.App
 
-/** Opens the home screen, or the two-panel demo when launched with --demo. */
-fun main(args: Array<String>) =
+fun main(args: Array<String>) {
     application {
-        val demo = "--demo" in args
+        val startedInDemo = "--demo" in args
+        var inDemo by remember { mutableStateOf(startedInDemo) }
         val alarmPlayer = remember { DesktopAlarmPlayer() }
+        val settingsStore = remember { DesktopSettingsStore() }
         Window(
             onCloseRequest = {
                 AppSessionStore.clear()
                 alarmPlayer.stop()
                 exitApplication()
             },
-            title = if (demo) "Gardavo — Desktop demo" else "Gardavo",
-            state = if (demo) rememberWindowState(width = 1100.dp, height = 720.dp) else rememberWindowState(),
+            title = if (inDemo) "Gardavo — Desktop demo" else "Gardavo",
+            state = rememberWindowState(width = 1120.dp, height = 760.dp),
         ) {
-            if (demo) {
-                DemoScreen(alarmPlayer)
+            if (inDemo) {
+                DemoScreen(
+                    alarmPlayer = alarmPlayer,
+                    // Read each time the demo opens, so it uses the theme last chosen in the settings.
+                    appearance = remember { decodeSettings(settingsStore.read()).appearance },
+                    onExitDemo =
+                        if (startedInDemo) {
+                            null
+                        } else {
+                            {
+                                alarmPlayer.stop()
+                                inDemo = false
+                            }
+                        },
+                )
             } else {
                 App(
                     sensors = remember { DesktopSensors() },
                     alarmPlayer = alarmPlayer,
                     lanAddressProvider = remember { DesktopLanAddressProvider() },
                     identityStore = remember { DesktopIdentityStore() },
+                    settingsStore = settingsStore,
+                    onOpenDemo = { inDemo = true },
                 )
             }
         }
     }
+}
