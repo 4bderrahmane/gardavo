@@ -19,6 +19,9 @@ kotlin {
         compileSdk = 37
         minSdk = 26
         withHostTest {}
+        androidResources {
+            enable = true
+        }
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -28,6 +31,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(libs.compose.components.resources)
             implementation(libs.compose.foundation)
             implementation(libs.compose.foundation.layout)
             implementation(libs.compose.material)
@@ -70,6 +74,10 @@ kotlin {
             implementation(libs.compose.ui.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.gardavo.resources"
 }
 
 compose.desktop {
