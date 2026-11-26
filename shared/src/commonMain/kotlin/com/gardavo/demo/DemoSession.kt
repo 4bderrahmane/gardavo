@@ -18,6 +18,7 @@ internal class DemoSession(
         SimulatedSensors().apply {
             setPower(true)
             setDevices(setOf(USB_DRIVE))
+            setHeadphones(setOf(HEADPHONES))
         }
     private val config = GuardConfig(countdownMillis = 3_000L, graceMillis = 8_000L, heartbeatMillis = 1_000L)
     private val siren = DemoSiren(output)
@@ -45,6 +46,7 @@ internal class DemoSession(
 
     companion object {
         const val USB_DRIVE = "Demo USB drive"
+        const val HEADPHONES = "Demo headphones"
     }
 }
 

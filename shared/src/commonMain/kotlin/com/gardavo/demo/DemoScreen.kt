@@ -95,6 +95,7 @@ private fun DemoControls(
     val armed = state is GuardedState.Armed
     val pluggedIn = reading.onExternalPower == true
     val usbAttached = DemoSession.USB_DRIVE in reading.attachedDevices
+    val headphonesPlugged = !reading.pluggedHeadphones.isNullOrEmpty()
     val scope = rememberCoroutineScope()
 
     Column(
@@ -122,6 +123,10 @@ private fun DemoControls(
             SecondaryButton(
                 text = if (usbAttached) "Remove USB drive" else "Attach USB drive",
                 onClick = { session.sensors.setDevices(if (usbAttached) emptySet() else setOf(DemoSession.USB_DRIVE)) },
+            )
+            SecondaryButton(
+                text = if (headphonesPlugged) "Unplug headphones" else "Plug in headphones",
+                onClick = { session.sensors.setHeadphones(if (headphonesPlugged) emptySet() else setOf(DemoSession.HEADPHONES)) },
             )
             SecondaryButton(text = "Send input", onClick = session.sensors::reportInput, enabled = armed)
             SecondaryButton(

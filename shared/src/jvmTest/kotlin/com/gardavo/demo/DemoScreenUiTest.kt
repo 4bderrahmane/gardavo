@@ -35,10 +35,12 @@ class DemoScreenUiTest {
             for ((control, reason) in listOf(
                 "Unplug charger" to TriggerReason.POWER_CHANGED,
                 "Remove USB drive" to TriggerReason.DEVICE_CHANGED,
+                "Unplug headphones" to TriggerReason.HEADPHONES_CHANGED,
                 "Send input" to TriggerReason.INPUT,
                 "Move device" to TriggerReason.MOTION,
             )) {
                 arm()
+                if (reason == TriggerReason.HEADPHONES_CHANGED) await("Plugged in")
                 click(control)
                 await("Trigger detected")
                 waitUntilNodeCount(hasText(reason.description()), 2, timeoutMillis = 15_000L)
@@ -53,8 +55,8 @@ class DemoScreenUiTest {
                 await("Waiting for the guard to arm")
             }
             runOnIdle {
-                assertEquals(4, audio.starts)
-                assertEquals(4, audio.stops)
+                assertEquals(5, audio.starts)
+                assertEquals(5, audio.stops)
             }
         }
 
