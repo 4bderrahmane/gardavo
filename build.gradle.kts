@@ -1,5 +1,6 @@
 plugins {
     base
+    alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.compose.compiler) apply false
@@ -24,6 +25,8 @@ dependencies {
 
 val ktlintTargets =
     listOf(
+        "relay/src/**/*.kt",
+        "relay/*.gradle.kts",
         "shared/src/**/*.kt",
         "androidApp/src/**/*.kt",
         "*.gradle.kts",
@@ -56,7 +59,7 @@ tasks.register("verify") {
     group = "verification"
     description = "Runs every check in every project and builds the Android debug APK, as CI does."
     // A bare "check" here is only the root project's own check, which runs ktlint alone.
-    dependsOn("check", ":shared:check", ":androidApp:check", ":androidApp:assembleDebug")
+    dependsOn("check", ":shared:check", ":relay:check", ":androidApp:check", ":androidApp:assembleDebug")
 }
 
 // Short names for the commands in the README, so nobody has to know which module owns a task.
@@ -65,6 +68,12 @@ tasks.register("desktop") {
     group = "application"
     description = "Runs the Gardavo desktop app."
     dependsOn(":shared:run")
+}
+
+tasks.register("runRelay") {
+    group = "application"
+    description = "Runs the two-device WebSocket relay."
+    dependsOn(":relay:run")
 }
 
 tasks.register("demo") {

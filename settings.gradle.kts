@@ -19,4 +19,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "gardavo"
 include(":shared")
+include(":relay")
 include(":androidApp")

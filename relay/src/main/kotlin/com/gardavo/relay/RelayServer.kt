@@ -1,0 +1,155 @@
+package com.gardavo.relay
+
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.ChannelOverflow
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.close
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
+
+fun main() {
+    val host = System.getenv("GARDAVO_RELAY_HOST") ?: "127.0.0.1"
+    val port = System.getenv("GARDAVO_RELAY_PORT")?.toInt() ?: 8080
+    require(port in 1..65535) { "GARDAVO_RELAY_PORT must be between 1 and 65535." }
+    println("Starting Gardavo relay on $host:$port")
+    embeddedServer(CIO, host = host, port = port, module = Application::gardavoRelay).start(wait = true)
+}
+
+private class Room {
+    val guest = CompletableDeferred<WebSocketSession>()
+    val replaced = CompletableDeferred<Unit>()
+    val finished = CompletableDeferred<Unit>()
+}
+
+private const val MAX_ROOMS = 256
+private const val MAX_FRAME_BYTES = 64 * 1024L
+private const val WAIT_FOR_GUEST_MILLIS = 120_000L
+private const val KEEP_ALIVE_PING_MILLIS = 2_000L
+private const val KEEP_ALIVE_TIMEOUT_MILLIS = 6_000L
+private val OWNER_AUTH = Regex("Bearer ([0-9a-f]{32})")
+private val JOIN_AUTH = Regex("Bearer ([0-9a-f]{64})")
+
+/**
+ * [waitForGuestMillis] is how long a room waits for its guest before the relay closes the listener's socket.
+ * [pingPeriodMillis] and [pingTimeoutMillis] match the app's keep-alive limits so a silently dropped peer frees
+ * its room promptly.
+ */
+fun Application.gardavoRelay(
+    waitForGuestMillis: Long = WAIT_FOR_GUEST_MILLIS,
+    pingPeriodMillis: Long = KEEP_ALIVE_PING_MILLIS,
+    pingTimeoutMillis: Long = KEEP_ALIVE_TIMEOUT_MILLIS,
+) {
+    val rooms = mutableMapOf<String, Room>()
+    install(WebSockets) {
+        maxFrameSize = MAX_FRAME_BYTES
+        channels {
+            incoming = bounded(8, ChannelOverflow.CLOSE)
+            outgoing = bounded(8)
+        }
+        this.pingPeriodMillis = pingPeriodMillis
+        timeoutMillis = pingTimeoutMillis
+    }
+    routing {
+        webSocket("/relay/listen") {
+            val ticket =
+                OWNER_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
+                    ?: return@webSocket refuse()
+            val joinTicket = MessageDigest.getInstance("SHA-256").digest(ticket.hexToByteArray()).toHexString()
+            val room = Room()
+            // Only the holder of the owner ticket can present this preimage, so a reconnect replaces any stale
+            // half-open room immediately instead of waiting for keep-alive expiry.
+            val (registered, previous) =
+                synchronized(rooms) {
+                    val existing = rooms[joinTicket]
+                    if (existing == null && rooms.size >= MAX_ROOMS) return@synchronized false to null
+                    rooms[joinTicket] = room
+                    true to existing
+                }
+            if (!registered) return@webSocket refuse()
+            previous?.replaced?.complete(Unit)
+
+            try {
+                send(Frame.Text("WAITING"))
+                val guest =
+                    withTimeoutOrNull(waitForGuestMillis) {
+                        select<WebSocketSession?> {
+                            room.replaced.onAwait { null }
+                            room.guest.onAwait { it }
+                            incoming.onReceiveCatching { null }
+                        }
+                    } ?: return@webSocket
+                if (room.replaced.isCompleted) return@webSocket
+                send(Frame.Text("READY"))
+                guest.send(Frame.Text("READY"))
+                bridge(this, guest, room.replaced)
+            } finally {
+                synchronized(rooms) { rooms.remove(joinTicket, room) }
+                room.finished.complete(Unit)
+            }
+        }
+        webSocket("/relay/join") {
+            val ticket =
+                JOIN_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
+                    ?: return@webSocket refuse()
+            val room = synchronized(rooms) { rooms[ticket] }
+            if (room == null || !room.guest.complete(this)) return@webSocket refuse()
+            room.finished.await()
+        }
+    }
+}
+
+private suspend fun WebSocketSession.refuse() {
+    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Room unavailable"))
+}
+
+private suspend fun bridge(
+    listener: WebSocketSession,
+    guest: WebSocketSession,
+    replaced: Deferred<Unit>,
+) = coroutineScope {
+    val toGuest = async { forward(listener, guest) }
+    val toListener = async { forward(guest, listener) }
+    try {
+        select {
+            toGuest.onAwait {}
+            toListener.onAwait {}
+            replaced.onAwait {}
+        }
+    } finally {
+        toGuest.cancel()
+        toListener.cancel()
+    }
+}
+
+private suspend fun forward(
+    from: WebSocketSession,
+    to: WebSocketSession,
+) {
+    try {
+        for (frame in from.incoming) {
+            if (frame !is Frame.Text || frame.data.size > MAX_FRAME_BYTES) return
+            to.send(frame)
+        }
+    } catch (_: CancellationException) {
+        // A peer ping timeout cancels that socket's channel; only this coroutine's own cancellation propagates.
+        currentCoroutineContext().ensureActive()
+    } catch (_: Throwable) {
+        // Returning normally lets bridge end the room and close the surviving peer cleanly.
+    }
+}
