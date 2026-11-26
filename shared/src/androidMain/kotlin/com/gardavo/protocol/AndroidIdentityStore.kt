@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.nio.file.Files
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -19,7 +20,6 @@ class AndroidIdentityStore(
 ) : IdentityStore {
     private val file = File(context.applicationContext.noBackupFilesDir, FILE_NAME)
 
-    /** Returns the saved identity, or `null` when it is missing or can no longer be decrypted. */
     @Synchronized
     override fun read(): ByteArray? =
         runCatching {
@@ -45,8 +45,8 @@ class AndroidIdentityStore(
 
     @Synchronized
     override fun clear() {
-        file.delete()
-        runCatching { keyStore().deleteEntry(KEY_ALIAS) }
+        Files.deleteIfExists(file.toPath())
+        keyStore().deleteEntry(KEY_ALIAS)
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
