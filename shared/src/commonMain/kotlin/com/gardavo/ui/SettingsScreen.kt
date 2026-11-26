@@ -40,6 +40,8 @@ fun SettingsScreen(
     onAppearanceChange: (Appearance) -> Unit = {},
     saveError: String? = null,
 ) {
+    SystemBackHandler(onBack = onDone)
+
     ScreenColumn {
         ScreenHeader(title = "Settings", subtitle = "Saved on this device and used by every session it starts.") {
             SecondaryButton("Done", onClick = onDone)

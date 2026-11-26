@@ -35,6 +35,8 @@ fun GuardedSetupScreen(
         }
     }
 
+    SystemBackHandler(enabled = onBack != null) { onBack?.invoke() }
+
     ScreenColumn {
         ScreenHeader(title = "Set up the guard", subtitle = "This device stays here and is watched.", onBack = onBack) {
             if (onOpenSettings != null) SettingsButton(onClick = onOpenSettings)

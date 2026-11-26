@@ -35,6 +35,10 @@ fun WatchingScreen(
             else -> "Disconnected. Reconnecting…" to Tone.DANGER
         }
 
+    // Back must never stop a watch by accident. While one runs, the platform takes back, and only Leave ends it.
+    val watchRunning = state != WatcherState.NotWatching || remoteDisarmPending
+    SystemBackHandler(enabled = onBack != null && !watchRunning) { onBack?.invoke() }
+
     ScreenColumn {
         ScreenHeader(title = "Watcher", subtitle = guardAddress?.let { "Guard at $it" }) {
             if (onChangeCode != null) SecondaryButton("Change code", onClick = onChangeCode)

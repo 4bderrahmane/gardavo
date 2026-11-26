@@ -13,6 +13,8 @@ fun WatcherCodeScreen(
     onOpenSettings: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
+    SystemBackHandler(enabled = onBack != null) { onBack?.invoke() }
+
     ScreenColumn {
         ScreenHeader(
             title = "Watch the other device",

@@ -67,6 +67,8 @@ fun PairingScreen(
             Role.GUARDED -> "This device will be guarded. The watcher keeps watch over it."
         }
 
+    SystemBackHandler(enabled = onBack != null) { onBack?.invoke() }
+
     ScreenColumn {
         ScreenHeader(title = "Pair with a code", subtitle = subtitle, onBack = onBack)
 
