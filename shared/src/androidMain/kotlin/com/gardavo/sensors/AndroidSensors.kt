@@ -7,6 +7,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.usb.UsbManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.BatteryManager
 import com.gardavo.engine.DeviceSnapshot
 import kotlinx.coroutines.Dispatchers
@@ -79,9 +81,17 @@ class AndroidSensors(
                     }
                     ?: emptySet()
 
+            val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val pluggedHeadphones =
+                audioManager
+                    ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    ?.filter { it.type in WIRED_HEADPHONE_TYPES }
+                    ?.mapTo(linkedSetOf()) { device -> "${device.type}:${device.productName}:${device.address}" }
+
             DeviceSnapshot(
                 onExternalPower = onExternalPower,
                 attachedDevices = attachedUsb,
+                pluggedHeadphones = pluggedHeadphones,
             )
         }
 
@@ -91,5 +101,13 @@ class AndroidSensors(
 
     private companion object {
         const val PLUGGED_UNKNOWN = -1
+
+        // A 3.5 mm jack, or USB-C earphones, whether analog through an adapter or digital.
+        val WIRED_HEADPHONE_TYPES =
+            setOf(
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_USB_HEADSET,
+            )
     }
 }
