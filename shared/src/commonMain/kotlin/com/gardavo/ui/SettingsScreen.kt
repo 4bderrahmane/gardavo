@@ -20,6 +20,11 @@ private val TRIGGER_OPTIONS =
         TriggerOption(TriggerReason.POWER_CHANGED, "Charger", "Plugging in or unplugging the power cable."),
         TriggerOption(TriggerReason.DEVICE_CHANGED, "USB devices", "A USB device attached or removed."),
         TriggerOption(
+            TriggerReason.HEADPHONES_CHANGED,
+            "Headphones",
+            "Wired headphones or earphones plugged in or removed. On a computer, this needs Linux.",
+        ),
+        TriggerOption(
             TriggerReason.MOTION,
             "Movement",
             "The device being picked up or moved. Needs an accelerometer, which most computers lack.",

@@ -33,10 +33,18 @@ fun ArmedScreen(
             TriggerReason.POWER_CHANGED !in triggers -> NOT_WATCHED
             snapshot.onExternalPower == true -> "On external power"
             snapshot.onExternalPower == false -> "On battery"
-            else -> "Not reported"
+            else -> NOT_REPORTED
         }
     val usb =
         if (TriggerReason.DEVICE_CHANGED in triggers) "${snapshot.attachedDevices.size} attached" else NOT_WATCHED
+    val pluggedHeadphones = snapshot.pluggedHeadphones
+    val headphones =
+        when {
+            TriggerReason.HEADPHONES_CHANGED !in triggers -> NOT_WATCHED
+            pluggedHeadphones == null -> NOT_REPORTED
+            pluggedHeadphones.isEmpty() -> "None plugged in"
+            else -> "Plugged in"
+        }
     val (watcher, watcherTone) =
         when {
             peerConnected && peerVerified -> "Connected" to Tone.SUCCESS
@@ -59,6 +67,8 @@ fun ArmedScreen(
             BaselineRow("USB devices") {
                 Text(usb, style = MaterialTheme.typography.body2)
             }
+            Divider(color = GardavoTheme.colors.border)
+            BaselineRow("Headphones") { Text(headphones, style = MaterialTheme.typography.body2) }
             Divider(color = GardavoTheme.colors.border)
             BaselineRow("Watcher") { StatusLine(watcher, watcherTone) }
         }
@@ -98,3 +108,4 @@ internal fun describeTriggers(triggers: Set<TriggerReason>): String {
 }
 
 private const val NOT_WATCHED = "Not watched"
+private const val NOT_REPORTED = "Not reported"
