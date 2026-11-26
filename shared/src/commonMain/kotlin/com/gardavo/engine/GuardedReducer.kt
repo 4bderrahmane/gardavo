@@ -84,22 +84,28 @@ fun reduceGuarded(
                 }
 
                 is GuardedEvent.SnapshotTaken -> {
-                    val baselinePower = state.snapshot.onExternalPower
-                    val currentPower = event.snapshot.onExternalPower
-                    val powerChanged = baselinePower != null && currentPower != null && currentPower != baselinePower
-                    val devicesChanged = event.snapshot.attachedDevices != state.snapshot.attachedDevices
-                    val reason =
-                        if (powerChanged && TriggerReason.POWER_CHANGED in config.triggers) {
-                            TriggerReason.POWER_CHANGED
-                        } else if (devicesChanged && TriggerReason.DEVICE_CHANGED in config.triggers) {
-                            TriggerReason.DEVICE_CHANGED
-                        } else {
-                            null
-                        }
+                    val baseline = state.snapshot
+                    val current = event.snapshot
+                    // When one reading shows several changes, the first enabled one is reported. A USB headset
+                    // therefore counts as headphones before it counts as a USB device.
+                    val changes =
+                        listOf(
+                            TriggerReason.POWER_CHANGED to changedWhenBothKnown(baseline.onExternalPower, current.onExternalPower),
+                            TriggerReason.HEADPHONES_CHANGED to
+                                changedWhenBothKnown(baseline.pluggedHeadphones, current.pluggedHeadphones),
+                            TriggerReason.DEVICE_CHANGED to (current.attachedDevices != baseline.attachedDevices),
+                        )
+                    val reason = changes.firstOrNull { (candidate, changed) -> changed && candidate in config.triggers }?.first
+                    // A reading that was unknown at arming and is known now completes the baseline without a trigger.
+                    val completed =
+                        baseline.copy(
+                            onExternalPower = baseline.onExternalPower ?: current.onExternalPower,
+                            pluggedHeadphones = baseline.pluggedHeadphones ?: current.pluggedHeadphones,
+                        )
                     if (reason != null) {
                         startGraceWindow(reason, now, config)
-                    } else if (baselinePower == null && currentPower != null) {
-                        Transition(state.copy(snapshot = state.snapshot.copy(onExternalPower = currentPower)))
+                    } else if (completed != baseline) {
+                        Transition(state.copy(snapshot = completed))
                     } else {
                         Transition(state)
                     }
@@ -198,3 +204,9 @@ private fun disarmGuarded(): Transition<GuardedState> =
                 Effect.PublishGuardedState,
             ),
     )
+
+/** An unknown reading on either side is never a change. */
+private fun <T : Any> changedWhenBothKnown(
+    baseline: T?,
+    current: T?,
+): Boolean = baseline != null && current != null && current != baseline

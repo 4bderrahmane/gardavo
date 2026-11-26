@@ -178,6 +178,52 @@ class GuardedReducerTest {
     }
 
     @Test
+    fun unpluggingHeadphonesStartsGraceAndOutranksTheUsbChangeOfTheSameHeadset() {
+        val config = GuardConfig(graceMillis = 5_000L)
+        val baseline =
+            DeviceSnapshot(
+                onExternalPower = true,
+                attachedDevices = setOf("usb-mouse", "usb-headset"),
+                pluggedHeadphones = setOf("card 0: Headphone Jack", "usb-headset"),
+            )
+        val armed = GuardedState.Armed(snapshot = baseline, lastHeartbeatAt = 1_000L)
+
+        val jackUnplugged = baseline.copy(pluggedHeadphones = setOf("usb-headset"))
+        val unplugged = reduceGuarded(armed, GuardedEvent.SnapshotTaken(jackUnplugged), 2_000L, config)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.HEADPHONES_CHANGED, deadline = 7_000L), unplugged.state)
+        assertEquals(listOf(Effect.PublishGuardedState), unplugged.effects)
+
+        val headsetRemoved = baseline.copy(attachedDevices = setOf("usb-mouse"), pluggedHeadphones = setOf("card 0: Headphone Jack"))
+        val removed = reduceGuarded(armed, GuardedEvent.SnapshotTaken(headsetRemoved), 2_100L, config)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.HEADPHONES_CHANGED, deadline = 7_100L), removed.state)
+
+        val headphonesOff = config.copy(triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.HEADPHONES_CHANGED)
+        val removedAsUsb = reduceGuarded(armed, GuardedEvent.SnapshotTaken(headsetRemoved), 2_200L, headphonesOff)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.DEVICE_CHANGED, deadline = 7_200L), removedAsUsb.state)
+        assertEquals(
+            Transition<GuardedState>(armed),
+            reduceGuarded(armed, GuardedEvent.SnapshotTaken(jackUnplugged), 2_300L, headphonesOff),
+        )
+    }
+
+    @Test
+    fun unknownHeadphoneReadingsCompleteTheBaselineWithoutReportingAChange() {
+        val config = GuardConfig()
+        val unknown = DeviceSnapshot(onExternalPower = true, attachedDevices = emptySet(), pluggedHeadphones = null)
+        val armed = GuardedState.Armed(unknown, lastHeartbeatAt = 1_000L)
+
+        val nothingPlugged = unknown.copy(pluggedHeadphones = emptySet())
+        val known = reduceGuarded(armed, GuardedEvent.SnapshotTaken(nothingPlugged), 2_000L, config)
+        assertEquals(Transition<GuardedState>(armed.copy(snapshot = nothingPlugged)), known)
+        val unreadable = reduceGuarded(known.state, GuardedEvent.SnapshotTaken(unknown), 3_000L, config)
+        assertEquals(Transition(known.state), unreadable)
+
+        val pluggedIn = unknown.copy(pluggedHeadphones = setOf("card 0: Headphone Jack"))
+        val changed = reduceGuarded(unreadable.state, GuardedEvent.SnapshotTaken(pluggedIn), 4_000L, config)
+        assertEquals(GuardedState.Suspicious(reason = TriggerReason.HEADPHONES_CHANGED, deadline = 9_000L), changed.state)
+    }
+
+    @Test
     fun wrongPinPreservesDeadlineAndDeadlineExpiryStartsSiren() {
         val config = GuardConfig()
         val suspicious = GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 6_000L)

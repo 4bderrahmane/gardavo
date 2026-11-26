@@ -8,6 +8,8 @@ enum class TriggerReason {
 
     DEVICE_CHANGED,
 
+    HEADPHONES_CHANGED,
+
     INPUT,
 
     MOTION,
@@ -19,6 +21,7 @@ enum class TriggerReason {
         when (this) {
             POWER_CHANGED -> "Charger plugged in or unplugged"
             DEVICE_CHANGED -> "Attached peripheral changed"
+            HEADPHONES_CHANGED -> "Headphones plugged in or unplugged"
             INPUT -> "Interaction detected on the armed device"
             MOTION -> "Device movement detected"
             LINK_LOST -> "Connection lost (missed heartbeats)"

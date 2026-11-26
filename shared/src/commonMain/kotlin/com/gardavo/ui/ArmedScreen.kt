@@ -88,6 +88,7 @@ internal fun describeTriggers(triggers: Set<TriggerReason>): String {
             when (reason) {
                 TriggerReason.POWER_CHANGED -> "power"
                 TriggerReason.DEVICE_CHANGED -> "USB devices"
+                TriggerReason.HEADPHONES_CHANGED -> "headphones"
                 TriggerReason.INPUT -> "input"
                 TriggerReason.MOTION -> "movement"
                 TriggerReason.LINK_LOST -> null

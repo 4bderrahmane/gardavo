@@ -213,7 +213,7 @@ class RoleScreensUiTest {
             guard.type("Session PIN", "4826")
             guard.click("Arm in 3s")
             guard.await("This device is armed")
-            assertTrue(guard.shows("Watching power, USB devices and input."))
+            assertTrue(guard.shows("Watching power, USB devices, headphones and input."))
             assertFalse(guard.shows("Settings"))
 
             guard.click("Enter PIN")

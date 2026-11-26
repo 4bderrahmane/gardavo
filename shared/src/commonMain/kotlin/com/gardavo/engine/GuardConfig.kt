@@ -17,6 +17,7 @@ data class GuardConfig(
             setOf(
                 TriggerReason.POWER_CHANGED,
                 TriggerReason.DEVICE_CHANGED,
+                TriggerReason.HEADPHONES_CHANGED,
                 TriggerReason.INPUT,
                 TriggerReason.MOTION,
             )
