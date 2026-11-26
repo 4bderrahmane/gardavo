@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -61,7 +63,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 internal enum class Tone {
@@ -397,7 +399,12 @@ internal fun DurationChoiceRow(
     )
 }
 
-/** Tests use [label] to distinguish rows that offer the same choice. */
+/**
+ * Equal-width choices, on one line where the widest label fits and on even rows where it does not, so a label
+ * never breaks. The choices are drawn here rather than as Material buttons, whose 64dp minimum width would
+ * push a row of four onto two lines on a phone. Tests use [label] to distinguish rows that offer the same
+ * choice.
+ */
 @Composable
 internal fun <T> ChoiceRow(
     label: String,
@@ -407,28 +414,66 @@ internal fun <T> ChoiceRow(
     onSelect: (T) -> Unit,
 ) {
     val colors = GardavoTheme.colors
+    val shape = MaterialTheme.shapes.small
     Column(modifier = Modifier.testTag(label), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = label, style = MaterialTheme.typography.body2, color = colors.textSecondary)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EvenGrid(spacing = 8.dp, modifier = Modifier.fillMaxWidth().selectableGroup()) {
             for (choice in choices) {
                 val isSelected = choice == selected
-                OutlinedButton(
-                    onClick = { onSelect(choice) },
+                Box(
                     modifier =
                         Modifier
-                            .weight(1f)
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 40.dp)
-                            .semantics { this.selected = isSelected },
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(1.dp, if (isSelected) colors.text else colors.border),
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            backgroundColor = if (isSelected) colors.text else Color.Transparent,
-                            contentColor = if (isSelected) colors.background else colors.text,
-                        ),
+                            .clip(shape)
+                            .border(1.dp, if (isSelected) colors.text else colors.border, shape)
+                            .background(if (isSelected) colors.text else Color.Transparent)
+                            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(choice) })
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(choiceText(choice))
+                    Text(
+                        text = choiceText(choice),
+                        style = MaterialTheme.typography.button,
+                        color = if (isSelected) colors.background else colors.text,
+                    )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Places items in equal columns, as many to a row as the widest item allows, and spreads them over rows of
+ * even length: four items that fit three to a row go two and two.
+ */
+@Composable
+private fun EvenGrid(
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        if (measurables.isEmpty()) return@Layout layout(width, 0) {}
+
+        val gap = spacing.roundToPx()
+        val widest = measurables.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val fitting = ((width + gap) / (widest + gap)).coerceIn(1, measurables.size)
+        val rowCount = (measurables.size + fitting - 1) / fitting
+        val columns = (measurables.size + rowCount - 1) / rowCount
+        val cellWidth = (width - gap * (columns - 1)) / columns
+        val rows =
+            measurables
+                .map { it.measure(Constraints(minWidth = cellWidth, maxWidth = cellWidth)) }
+                .chunked(columns)
+        val rowHeights = rows.map { row -> row.maxOf { it.height } }
+
+        layout(width, rowHeights.sum() + gap * (rows.size - 1)) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                row.forEachIndexed { column, placeable -> placeable.place(column * (cellWidth + gap), y) }
+                y += rowHeights[index] + gap
             }
         }
     }

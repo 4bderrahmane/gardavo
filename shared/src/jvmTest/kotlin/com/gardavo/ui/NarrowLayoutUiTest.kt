@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -70,6 +71,21 @@ class NarrowLayoutUiTest {
             val done = onNodeWithText("Done").getBoundsInRoot()
             assertTrue(title.top < done.bottom && done.top < title.bottom)
         }
+
+    @Test
+    fun choiceLabelsStayOnOneLineAtLargeFontSizesOnAPhone() {
+        for (fontScale in listOf(1f, 1.3f, 2f)) {
+            runAtWidth(PHONE_WIDTH) {
+                setScaledContent(fontScale) { SettingsScreen(settings = GuardConfig(), onChange = {}, onDone = {}) }
+
+                for (label in listOf("System", "Light", "Dark", "3s", "20s", "30s")) {
+                    val nodes = onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes()
+                    assertTrue(nodes.isNotEmpty(), label)
+                    nodes.forEach { assertEquals(1, it.lineCount(), "$label at $fontScale") }
+                }
+            }
+        }
+    }
 
     @Composable
     private fun SetUpHeader(
