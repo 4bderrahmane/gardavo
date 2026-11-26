@@ -298,9 +298,14 @@ class RoleScreensUiTest {
     ) {
         private fun inPane(matcher: SemanticsMatcher): SemanticsMatcher = matcher and hasAnyAncestor(hasTestTag(tag))
 
+        private fun labelled(
+            text: String,
+            substring: Boolean = false,
+        ): SemanticsMatcher = hasText(text, substring = substring) or hasContentDescription(text)
+
         fun shows(text: String): Boolean =
             test
-                .onAllNodes(inPane(hasText(text, substring = true)))
+                .onAllNodes(inPane(labelled(text, substring = true)))
                 .fetchSemanticsNodes()
                 .isNotEmpty()
 
@@ -308,7 +313,7 @@ class RoleScreensUiTest {
             text: String,
             timeoutMillis: Long = DEFAULT_WAIT_MILLIS,
         ) {
-            test.waitUntilAtLeastOneExists(inPane(hasText(text, substring = true)), timeoutMillis)
+            test.waitUntilAtLeastOneExists(inPane(labelled(text, substring = true)), timeoutMillis)
         }
 
         fun awaitGone(matcher: SemanticsMatcher) {
@@ -321,10 +326,11 @@ class RoleScreensUiTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
 
+        /** Clicks the control showing [text], or the icon-only button that [text] names. */
         fun click(text: String) {
             await(text)
-            reveal(hasText(text))
-            test.onNode(inPane(hasText(text))).performClick()
+            reveal(labelled(text))
+            test.onNode(inPane(labelled(text))).performClick()
         }
 
         fun clickIn(

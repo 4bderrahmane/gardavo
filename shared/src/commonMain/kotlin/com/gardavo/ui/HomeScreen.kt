@@ -28,9 +28,8 @@ fun HomeScreen(
 ) {
     ScreenColumn(centered = true) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "Gardavo", style = MaterialTheme.typography.h3, modifier = Modifier.weight(1f))
-                if (onOpenSettings != null) SecondaryButton("Settings", onClick = onOpenSettings, icon = GearIcon)
+            TitleRow(title = "Gardavo", style = MaterialTheme.typography.h3) {
+                if (onOpenSettings != null) SettingsButton(onClick = onOpenSettings)
             }
             Hint("A two-device anti-theft guard. One device stays put; the other keeps watch over an encrypted link.")
         }

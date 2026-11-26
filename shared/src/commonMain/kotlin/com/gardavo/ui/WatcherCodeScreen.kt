@@ -17,9 +17,9 @@ fun WatcherCodeScreen(
         ScreenHeader(
             title = "Watch the other device",
             subtitle = "Keep this device with you. The device that reads this code becomes the guarded one.",
+            onBack = onBack,
         ) {
-            if (onOpenSettings != null) SecondaryButton("Settings", onClick = onOpenSettings, icon = GearIcon)
-            if (onBack != null) SecondaryButton("Back", onClick = onBack)
+            if (onOpenSettings != null) SettingsButton(onClick = onOpenSettings)
         }
 
         ListenerLinkSection(

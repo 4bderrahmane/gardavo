@@ -36,9 +36,8 @@ fun GuardedSetupScreen(
     }
 
     ScreenColumn {
-        ScreenHeader(title = "Set up the guard", subtitle = "This device stays here and is watched.") {
-            if (onOpenSettings != null) SecondaryButton("Settings", onClick = onOpenSettings, icon = GearIcon)
-            if (onBack != null) SecondaryButton("Back", onClick = onBack)
+        ScreenHeader(title = "Set up the guard", subtitle = "This device stays here and is watched.", onBack = onBack) {
+            if (onOpenSettings != null) SettingsButton(onClick = onOpenSettings)
         }
 
         PeerLinkSection(

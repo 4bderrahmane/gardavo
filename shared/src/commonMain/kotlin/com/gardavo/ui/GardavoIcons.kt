@@ -32,7 +32,34 @@ internal val GearIcon: ImageVector by lazy {
         }.build()
 }
 
+/** A shaft with an open head pointing left, stroked like the gear so the two sit together. */
+internal val BackArrowIcon: ImageVector by lazy {
+    ImageVector
+        .Builder(
+            name = "BackArrow",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = VIEWPORT,
+            viewportHeight = VIEWPORT,
+        ).path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.6f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(ARROW_TAIL_X, CENTER)
+            lineTo(ARROW_TIP_X, CENTER)
+            moveTo(ARROW_TIP_X + ARROW_HEAD, CENTER - ARROW_HEAD)
+            lineTo(ARROW_TIP_X, CENTER)
+            lineTo(ARROW_TIP_X + ARROW_HEAD, CENTER + ARROW_HEAD)
+        }.build()
+}
+
 private const val VIEWPORT = 24f
+private const val ARROW_TIP_X = 5f
+private const val ARROW_TAIL_X = 19f
+private const val ARROW_HEAD = 6.5f
 private const val CENTER = VIEWPORT / 2
 private const val TEETH = 8
 private const val TIP_RADIUS = 10f

@@ -3,10 +3,14 @@ package com.gardavo.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +41,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextFieldColors
 import androidx.compose.material.TextFieldDefaults
+import androidx.compose.material.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,15 +57,19 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 internal enum class Tone {
@@ -110,20 +119,14 @@ internal fun ScreenColumn(
 internal fun ScreenHeader(
     title: String,
     subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(text = title, style = MaterialTheme.typography.h4, modifier = Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
-        }
+        TitleRow(title = title, style = MaterialTheme.typography.h4, onBack = onBack, actions = actions)
         if (subtitle != null) {
             Text(
                 text = subtitle,
@@ -132,6 +135,100 @@ internal fun ScreenHeader(
             )
         }
     }
+}
+
+/**
+ * A screen title with an optional back arrow and its action buttons. The back arrow always sits in a bar above
+ * the title, at its start, so the title and the subtitle below it share one left edge. Without a back arrow,
+ * the actions sit beside the title while it fits there on one line and otherwise join the bar above it, so a
+ * narrow screen never squeezes the title into a column.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TitleRow(
+    title: String,
+    style: TextStyle,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Layout(
+        contents =
+            listOf(
+                { if (onBack != null) IconActionButton(icon = BackArrowIcon, label = BACK_LABEL, onClick = onBack) },
+                { Text(text = title, style = style, modifier = Modifier.semantics { heading() }) },
+                {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { actions() }
+                },
+            ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (backMeasurables, titleMeasurables, actionMeasurables), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = TITLE_ACTIONS_GAP.roundToPx()
+        val back = backMeasurables.firstOrNull()?.measure(loose)
+        val backSpace = back?.let { it.width + gap } ?: 0
+        val actions = actionMeasurables.single().measure(loose.copy(maxWidth = (width - backSpace).coerceAtLeast(0)))
+        val barHeight = maxOf(back?.height ?: 0, actions.height)
+        val titleMeasurable = titleMeasurables.single()
+        val besideWidth = if (actions.width == 0) width else width - gap - actions.width
+        val fitsBeside =
+            barHeight == 0 || (back == null && titleMeasurable.maxIntrinsicWidth(Constraints.Infinity) <= besideWidth)
+
+        if (fitsBeside) {
+            val titlePlaceable = titleMeasurable.measure(loose.copy(maxWidth = besideWidth.coerceAtLeast(0)))
+            val height = maxOf(titlePlaceable.height, actions.height)
+            layout(width, height) {
+                titlePlaceable.place(0, (height - titlePlaceable.height) / 2)
+                actions.place(width - actions.width, (height - actions.height) / 2)
+            }
+        } else {
+            val titlePlaceable = titleMeasurable.measure(loose)
+            val titleTop = barHeight + TITLE_BELOW_ACTIONS_GAP.roundToPx()
+            layout(width, titleTop + titlePlaceable.height) {
+                back?.let { it.place(0, (barHeight - it.height) / 2) }
+                actions.place(width - actions.width, (barHeight - actions.height) / 2)
+                titlePlaceable.place(0, titleTop)
+            }
+        }
+    }
+}
+
+private val TITLE_ACTIONS_GAP = 12.dp
+private val TITLE_BELOW_ACTIONS_GAP = 16.dp
+
+internal const val BACK_LABEL = "Back"
+internal const val SETTINGS_LABEL = "Settings"
+
+/** A square bordered button that shows only [icon]. [label] names it for screen readers and tests. */
+@Composable
+internal fun IconActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = GardavoTheme.colors
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier =
+            modifier
+                .minimumInteractiveComponentSize()
+                .size(40.dp)
+                .clip(shape)
+                .border(1.dp, colors.border, shape)
+                .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(20.dp), tint = colors.text)
+    }
+}
+
+@Composable
+internal fun SettingsButton(onClick: () -> Unit) {
+    IconActionButton(icon = GearIcon, label = SETTINGS_LABEL, onClick = onClick)
 }
 
 @Composable
@@ -233,7 +330,6 @@ internal fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    icon: ImageVector? = null,
 ) {
     val colors = GardavoTheme.colors
     OutlinedButton(
@@ -249,10 +345,6 @@ internal fun SecondaryButton(
                 disabledContentColor = colors.textMuted,
             ),
     ) {
-        if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-        }
         Text(text)
     }
 }

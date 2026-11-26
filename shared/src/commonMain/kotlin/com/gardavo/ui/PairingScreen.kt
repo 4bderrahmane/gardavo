@@ -68,9 +68,7 @@ fun PairingScreen(
         }
 
     ScreenColumn {
-        ScreenHeader(title = "Pair with a code", subtitle = subtitle) {
-            if (onBack != null) SecondaryButton("Back", onClick = onBack)
-        }
+        ScreenHeader(title = "Pair with a code", subtitle = subtitle, onBack = onBack)
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
