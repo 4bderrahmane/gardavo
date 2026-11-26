@@ -19,6 +19,9 @@ fun CountdownScreen(
     val remainingMillis = (state.endsAt - currentTimeMillis).coerceAtLeast(0L)
     val progress = remainingMillis.toFloat() / config.countdownMillis.coerceAtLeast(1L).toFloat()
 
+    // Back cancels while Cancel is offered. Once the baseline is being recorded, back cannot interrupt arming.
+    SystemBackHandler { if (!state.snapshotRequested) onCancelArming() }
+
     ScreenColumn(centered = true) {
         Text(
             text = "Arming",

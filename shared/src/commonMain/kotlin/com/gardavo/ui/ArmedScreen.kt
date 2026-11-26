@@ -52,6 +52,9 @@ fun ArmedScreen(
             else -> "Not connected" to Tone.WARNING
         }
 
+    // Back counts as touching the screen, so it opens the PIN prompt instead of leaving the app.
+    SystemBackHandler(onBack = onInteraction)
+
     ScreenColumn(
         modifier = Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onInteraction),
         centered = true,

@@ -45,6 +45,9 @@ fun GracePinScreen(
         if (candidate.isNotEmpty()) onSubmitPin(candidate)
     }
 
+    // Only the PIN leaves this prompt.
+    SystemBackHandler {}
+
     ScreenColumn(centered = true) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = "Trigger detected", style = MaterialTheme.typography.h4)

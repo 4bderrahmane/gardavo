@@ -28,6 +28,9 @@ fun AlarmScreen(
     onRequestDisarm: () -> Unit = {},
     canDisarmPeer: Boolean = true,
 ) {
+    // Only the alarm's own controls leave it, so back cannot hide a siren that is still sounding.
+    SystemBackHandler {}
+
     AlarmSurface {
         ScreenColumn(centered = true) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
