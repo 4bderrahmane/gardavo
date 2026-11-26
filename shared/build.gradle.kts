@@ -51,10 +51,12 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.cio)
             implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.ktor.server.cio)
             implementation(libs.ktor.server.core)
             implementation(libs.ktor.server.websockets)
             implementation(libs.ktor.websockets)
+            implementation(libs.okhttp)
         }
 
         androidMain.dependencies {
@@ -79,6 +81,7 @@ kotlin {
         }
 
         jvmTest.dependencies {
+            implementation(project(":relay"))
             implementation(libs.compose.ui.test)
             implementation(libs.zxing.core)
         }

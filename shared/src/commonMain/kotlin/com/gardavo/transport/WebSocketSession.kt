@@ -4,9 +4,12 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.ReceiveChannel
 
-internal suspend fun ReceiveChannel<Frame>.nextText(): String? {
+internal suspend fun ReceiveChannel<Frame>.nextText(maxBytes: Int? = null): String? {
     for (frame in this) {
-        if (frame is Frame.Text) return frame.readText()
+        if (frame is Frame.Text) {
+            if (maxBytes != null && frame.data.size > maxBytes) return null
+            return frame.readText()
+        }
     }
     return null
 }
