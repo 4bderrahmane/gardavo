@@ -5,6 +5,6 @@ enum class LinkSide {
     /** Shows the pairing code and accepts the connection. */
     LISTENER,
 
-    /** Read the pairing code and opens the connection. */
+    /** Reads the pairing code and opens the connection. */
     CONNECTOR,
 }

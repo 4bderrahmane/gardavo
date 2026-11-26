@@ -7,7 +7,7 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 
-// Stores the identity unencrypted on disk and relies on filesystem permissions for privacy.
+/** Stores the identity unencrypted on disk and relies on filesystem permissions for privacy. */
 class DesktopIdentityStore(
     private val directory: Path = desktopConfigDirectory(),
 ) : IdentityStore {
