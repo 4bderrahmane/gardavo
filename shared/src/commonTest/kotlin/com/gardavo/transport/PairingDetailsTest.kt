@@ -7,6 +7,7 @@ import com.gardavo.protocol.PeerExpectation
 import com.gardavo.qr.ALPHANUMERIC_CHARACTERS
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -63,6 +64,37 @@ class PairingDetailsTest {
         val created = details(Role.GUARDED).copy(host = "fd00::1")
 
         assertEquals(created, PairingDetails.parseCode(created.toPairingCode()))
+    }
+
+    @Test
+    fun relayCodesRoundTripWithoutRevealingTheRoomOwnerTicketOrMaskingTheServerAddress() {
+        val keys = RelayRoomKeys()
+        val created = details(Role.WATCHER).copy(host = "relay.example.org", port = 443, relay = RelayRoute(true, keys.joinTicket))
+        val code = created.toPairingCode()
+        assertEquals(created, PairingDetails.parseCode(code.lowercase()))
+        assertEquals(RelayEndpoint.parse("wss://relay.example.org"), created.relayEndpoint)
+        assertTrue(code.all { it in ALPHANUMERIC_CHARACTERS })
+        assertFalse(keys.ownerTicket in code.lowercase())
+        assertTrue("RELAY.EXAMPLE.ORG" in created.toMaskedCode())
+        assertFalse(keys.joinTicket in created.toMaskedCode().lowercase())
+        assertFalse(token.encodeToHex() in created.toMaskedCode().lowercase())
+        assertFalse(keys.joinTicket in created.toString().lowercase())
+        assertTrue(PairingDetails.parseCodeResult(code.replace(":WSS:", ":WS:")).isFailure)
+        assertTrue(PairingDetails.parseCodeResult(code.replace(keys.joinTicket.uppercase(), "BAD")).isFailure)
+    }
+
+    @Test
+    fun onlyLoopbackMayUseAnUnencryptedRelaySocket() {
+        assertEquals(RelayEndpoint("127.0.0.1", 8080, false), RelayEndpoint.parse("ws://127.0.0.1:8080"))
+        for (address in listOf(
+            "ws://relay.example.org",
+            "wss://user@host",
+            "wss://host:99999",
+            "wss://host/path",
+            "ws://127.0.0.1.example.org",
+        )) {
+            assertFailsWith<IllegalArgumentException> { RelayEndpoint.parse(address) }
+        }
     }
 
     @Test
