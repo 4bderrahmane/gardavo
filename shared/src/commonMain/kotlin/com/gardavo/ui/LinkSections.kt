@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.gardavo.engine.Role
 import com.gardavo.session.LinkSide
 import com.gardavo.transport.PairingDetails
+import com.gardavo.transport.RelayEndpoint
 
 /** The link to [peer] as the role screens show it, whichever side of the link this device is. */
 @Composable
@@ -52,15 +54,20 @@ internal fun ListenerLinkSection(
     var revealCode by rememberSaveable { mutableStateOf(false) }
     var codeCopied by rememberSaveable(details) { mutableStateOf(false) }
     val clipboardManager = LocalClipboardManager.current
+    val viaRelay = details?.relay != null
     val listenerFailed = link.setupError != null && !link.serverReady
+    val relayFailure = link.relayError?.takeIf { viaRelay && !link.serverReady }
     val showCode = details != null && link.serverReady && link.pairingCodeOpen
 
     val (status, tone) =
         when {
+            relayFailure != null -> "Relay unavailable. Retrying…" to Tone.DANGER
             listenerFailed -> "Listener failed to start" to Tone.DANGER
             peerConnected && peerVerified -> "${peer.deviceTitle()} verified. The link is encrypted." to Tone.SUCCESS
             peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
             peerConnected -> "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
+            viaRelay && !link.serverReady -> "Connecting to the relay…" to Tone.NEUTRAL
+            details?.relay != null && link.pairingCodeOpen -> "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
             details != null && !link.serverReady -> "Starting the listener…" to Tone.NEUTRAL
             details != null && link.pairingCodeOpen -> "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
             details != null -> "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
@@ -84,7 +91,7 @@ internal fun ListenerLinkSection(
             SelectionContainer {
                 Text(text = if (revealCode) code else details.toMaskedCode(), style = CodeTextStyle)
             }
-            if (details.host == PairingDetails.DEFAULT_HOST) {
+            if (!viaRelay && details.host == PairingDetails.DEFAULT_HOST) {
                 ErrorText("No network address was found, so only a device on this machine can connect.")
             }
         } else if (details != null && !link.pairingCodeOpen && !peerConnected) {
@@ -119,9 +126,57 @@ internal fun ListenerLinkSection(
             }
         }
 
+        if (link.onChangeNetwork != null && link.pairingCodeOpen) {
+            RelayNetworkChoice(viaRelay, link.onChangeNetwork)
+        }
+        // A restart would replace the room and the pairing token, so a relay failure only reports and keeps retrying.
+        if (relayFailure != null) {
+            ErrorText(relayFailure)
+        }
         if (link.setupError != null) {
             ErrorText(link.setupError)
             SecondaryButton(text = "Restart listener", onClick = link.onRestartListener)
+        }
+    }
+}
+
+@Composable
+private fun RelayNetworkChoice(
+    viaRelay: Boolean,
+    onChangeNetwork: (RelayEndpoint?) -> Unit,
+) {
+    var editing by rememberSaveable(viaRelay) { mutableStateOf(false) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    when {
+        viaRelay -> {
+            SecondaryButton("Use local network", onClick = { onChangeNetwork(null) })
+        }
+
+        !editing -> {
+            SecondaryButton("Use Internet relay", onClick = { editing = true })
+        }
+
+        else -> {
+            OutlinedTextField(
+                value = address,
+                onValueChange = {
+                    address = it
+                    error = null
+                },
+                label = { Text("Relay address") },
+                placeholder = { Text("wss://relay.example.org") },
+                singleLine = true,
+                isError = error != null,
+                colors = gardavoFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let { ErrorText(it) }
+            SecondaryButton("Connect to relay", onClick = {
+                runCatching { RelayEndpoint.parse(address) }
+                    .onSuccess(onChangeNetwork)
+                    .onFailure { error = it.message }
+            })
         }
     }
 }
@@ -155,7 +210,7 @@ internal fun ConnectorLinkSection(
             ErrorText(authenticationFailedText(peer))
         } else if (unreachable) {
             ErrorText("Connection error: $connectionError")
-            Hint(unreachableHint(peer))
+            Hint(unreachableHint(peer, link.pairingDetails?.relay != null))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (peerAuthFailed || unreachable) SecondaryButton(text = "Retry", onClick = link.onRetryConnection)
@@ -184,8 +239,15 @@ internal fun authenticationFailedText(peer: Role): String =
     "Authentication failed: the ${peer.deviceName()} refused this code, or it is not the device the code " +
         "names. A code works once, so show a new one there and read it again."
 
-internal fun unreachableHint(peer: Role): String =
-    "Check that the ${peer.deviceName()} still shows its code and that both devices share a network. This " +
-        "device keeps retrying."
+internal fun unreachableHint(
+    peer: Role,
+    viaRelay: Boolean,
+): String =
+    if (viaRelay) {
+        "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
+    } else {
+        "Check that the ${peer.deviceName()} still shows its code and that both devices share a network. This " +
+            "device keeps retrying."
+    }
 
 private val QR_MAX_WIDTH = 280.dp

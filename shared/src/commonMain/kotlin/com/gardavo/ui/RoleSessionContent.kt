@@ -158,6 +158,7 @@ fun WatcherRoleContent(
                             peerAuthFailed = peerAuthFailed,
                             codeError = link.setupError,
                             connectionError = connectionError,
+                            viaRelay = link.pairingDetails?.relay != null,
                             connectingTo = link.pairingDetails?.let { "${it.host}:${it.port}" },
                             onConnectCode = link.onConnectCode,
                             onRetryConnection = link.onRetryConnection,

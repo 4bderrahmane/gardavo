@@ -25,6 +25,7 @@ import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
 import com.gardavo.session.AppSessionStore
 import com.gardavo.session.InMemorySettingsStore
+import com.gardavo.session.LinkSide
 import com.gardavo.session.SettingsStore
 import com.gardavo.transport.LanAddressProvider
 import com.gardavo.transport.LoopbackLanAddressProvider
@@ -86,6 +87,12 @@ fun App(
     val deviceFingerprint by controller.deviceFingerprint.collectAsState()
     val identityError by controller.identityError.collectAsState()
 
+    val relayError =
+        if (pairingDetails?.relay != null && linkSide == LinkSide.LISTENER) {
+            transport?.lastError?.collectAsState()?.value
+        } else {
+            null
+        }
     val connectCode = { code: String -> controller.connectWithCode(code).isSuccess }
     val link =
         linkSide?.let { side ->
@@ -95,6 +102,8 @@ fun App(
                 pairingCodeOpen = pairingCodeOpen,
                 serverReady = serverReady,
                 setupError = setupError,
+                relayError = relayError,
+                onChangeNetwork = controller::changeListenerNetwork,
                 codeScanner = codeScanner,
                 onConnectCode = connectCode,
                 onRetryConnection = controller::retryConnection,

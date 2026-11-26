@@ -25,10 +25,15 @@ import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.protocol.PairingToken
+import com.gardavo.relay.gardavoRelay
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
 import com.gardavo.session.Appearance
 import com.gardavo.transport.PairingDetails
+import io.ktor.server.application.Application
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,6 +98,64 @@ class RoleScreensUiTest {
             watch.await("Waiting for the guard to arm")
             assertTrue(watch.shows("Connected and verified"))
         }
+
+    @Test
+    fun watcherPairsThroughTheInternetRelayAndKeepsThePairingWhileTheRelayRestarts() {
+        var relay = startRelay(port = 0)
+        try {
+            val port =
+                runBlocking {
+                    relay.engine
+                        .resolvedConnectors()
+                        .single()
+                        .port
+                }
+            runTwoDeviceUiTest { guard, watch, _, watchController ->
+                watch.click("Watch the other device")
+                watch.click("Use Internet relay")
+                watch.type("Relay address", "ws://relay.example.org")
+                watch.click("Connect to relay")
+                watch.await("Use wss://")
+                watch.type("Relay address", "ws://127.0.0.1:$port")
+                watch.click("Connect to relay")
+                watch.await("Waiting for the guarded device via")
+                val firstCode = assertNotNull(watchController.pairingDetails.value)
+                watch.click("Use local network")
+                watch.await("Listening on")
+                assertTrue(watchController.pairingDetails.value?.relay == null)
+                watch.click("Use Internet relay")
+                watch.type("Relay address", "ws://127.0.0.1:$port")
+                watch.click("Connect to relay")
+                watch.await("Waiting for the guarded device via")
+                assertTrue(firstCode != watchController.pairingDetails.value)
+                assertTrue(watch.showsQrCode())
+                guard.click("Enter a pairing code")
+                guard.type(CODE_LABEL, assertNotNull(watchController.pairingDetails.value).toPairingCode())
+                guard.click("Connect")
+                guard.await("Watcher verified")
+                guard.chooseCountdown("3s")
+                guard.type("Session PIN", "4826")
+                guard.click("Arm in 3s")
+                watch.await("Guard is armed")
+                watch.click("Disarm guard")
+                guard.await("Set up the guard")
+                watch.await("Waiting for the guard to arm")
+
+                relay.stop(0, 500)
+                watch.await("Relay unavailable. Retrying…")
+                assertFalse(watch.shows("Restart listener"))
+                assertFalse(watch.shows("Connected and verified"))
+                relay = startRelay(port)
+                watch.await("Connected and verified")
+                guard.await("Watcher verified")
+            }
+        } finally {
+            relay.stop(0, 500)
+        }
+    }
+
+    private fun startRelay(port: Int) =
+        embeddedServer(CIO, host = "127.0.0.1", port = port, module = Application::gardavoRelay).start(wait = false)
 
     @Test
     fun malformedCodeWrongTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() =

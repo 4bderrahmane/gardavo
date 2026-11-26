@@ -46,6 +46,7 @@ fun PairingScreen(
     codeError: String? = null,
     connectionError: String? = null,
     connectingTo: String? = null,
+    viaRelay: Boolean = false,
     onConnectCode: (String) -> Boolean = { false },
     onRetryConnection: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
@@ -84,7 +85,7 @@ fun PairingScreen(
 
                 peer != null && unreachable -> {
                     ErrorText("Connection error: $connectionError")
-                    Hint(unreachableHint(peer))
+                    Hint(unreachableHint(peer, viaRelay))
                 }
 
                 peerConnected && peerVerified -> {

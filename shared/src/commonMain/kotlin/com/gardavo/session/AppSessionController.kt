@@ -18,6 +18,9 @@ import com.gardavo.sensors.Sensors
 import com.gardavo.transport.LanAddressProvider
 import com.gardavo.transport.LoopbackLanAddressProvider
 import com.gardavo.transport.PairingDetails
+import com.gardavo.transport.RelayEndpoint
+import com.gardavo.transport.RelayRoomKeys
+import com.gardavo.transport.RelayRoute
 import com.gardavo.transport.Transport
 import com.gardavo.transport.WebSocketClientTransport
 import com.gardavo.transport.WebSocketServerTransport
@@ -66,8 +69,10 @@ class AppSessionController(
 
     private var serverTransport: WebSocketServerTransport? = null
     private var clientTransport: WebSocketClientTransport? = null
+    private val listenerLock = Any()
     private var listenerTrust: ListenerTrust? = null
     private var pairingWatch: Job? = null
+    private var relayWatch: Job? = null
 
     /** Null on the home screen and while reading a code, before the code decides the role. */
     val selectedRole: StateFlow<Role?> = _selectedRole.asStateFlow()
@@ -175,7 +180,18 @@ class AppSessionController(
 
     /** Starts the listener again for the current role, for example after it failed to start. */
     fun restartListener() {
-        _selectedRole.value?.let(::startListening)
+        val role = _selectedRole.value ?: return
+        if (_runtime.value?.sessionActive?.value == true) return
+        startListening(role, _pairingDetails.value?.relayEndpoint)
+    }
+
+    fun changeListenerNetwork(relay: RelayEndpoint?) {
+        val role = _selectedRole.value ?: return
+        if (_linkSide.value == LinkSide.LISTENER && listenerTrust?.pairingOpen?.value == true &&
+            _runtime.value?.sessionActive?.value != true
+        ) {
+            startListening(role, relay)
+        }
     }
 
     /**
@@ -183,7 +199,6 @@ class AppSessionController(
      * and disconnected.
      */
     fun regeneratePairingCode() {
-        val server = serverTransport ?: return
         val trust = listenerTrust ?: return
         val role = _selectedRole.value ?: return
         val runtime = _runtime.value
@@ -195,6 +210,11 @@ class AppSessionController(
         if (runtime != null && busy) {
             return
         }
+        _pairingDetails.value?.relayEndpoint?.let {
+            startListening(role, it)
+            return
+        }
+        val server = serverTransport ?: return
         _setupError.value = null
         val port = server.listeningPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT
         trust.forgetPeer()
@@ -234,16 +254,7 @@ class AppSessionController(
         disposeActiveSessionResources()
         _setupError.value = null
         val role = details.connectorRole
-        val client =
-            WebSocketClientTransport(
-                host = details.host,
-                port = details.port,
-                identity = deviceIdentity(),
-                expectation = details.toExpectation(),
-                role = role,
-                autoReconnect = true,
-                scope = controllerScope,
-            )
+        val client = WebSocketClientTransport.fromCode(details, deviceIdentity(), controllerScope)
         clientTransport = client
         _pairingDetails.value = details
         _transport.value = client
@@ -286,55 +297,89 @@ class AppSessionController(
     // Startup begins loading the identity. A session started immediately may still need to wait.
     private fun deviceIdentity(): DeviceIdentity = runBlocking { identityLoad.await() }
 
-    private fun startListening(role: Role) {
+    private fun startListening(
+        role: Role,
+        relay: RelayEndpoint? = null,
+    ) {
         disposeActiveSessionResources()
         _setupError.value = null
-        _serverReady.value = false
         val identity = deviceIdentity()
         val trust = ListenerTrust()
-        val server =
-            WebSocketServerTransport(
-                identity = identity,
-                role = role,
-                trust = trust,
-                bindHost = "0.0.0.0",
-                requestedPort = requestedServerPort,
-            )
-        val initialPort = if (requestedServerPort > 0) requestedServerPort else PairingDetails.DEFAULT_PORT
-        val initialPairing =
-            PairingDetails.createForLan(
-                lanAddressProvider = lanAddressProvider,
-                port = initialPort,
-                listenerKey = identity.publicKey,
-                token = trust.openPairing(),
-                listenerRole = role,
-            )
-        serverTransport = server
-        listenerTrust = trust
+        val token = trust.openPairing()
+        val details: PairingDetails
+        val transport: Transport
+        if (relay == null) {
+            details =
+                PairingDetails.createForLan(
+                    lanAddressProvider,
+                    requestedServerPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT,
+                    identity.publicKey,
+                    token,
+                    role,
+                )
+            val server = WebSocketServerTransport(identity, role, trust, bindHost = "0.0.0.0", requestedPort = requestedServerPort)
+            serverTransport = server
+            transport = server
+        } else {
+            val keys = RelayRoomKeys()
+            details = PairingDetails(relay.host, relay.port, identity.publicKey, token, role, RelayRoute(relay.tls, keys.joinTicket))
+            val client = WebSocketClientTransport.relayListener(relay, keys.ownerTicket, identity, role, trust, controllerScope)
+            clientTransport = client
+            transport = client
+        }
+        synchronized(listenerLock) { listenerTrust = trust }
         _pairingCodeOpen.value = true
         pairingWatch =
             controllerScope.launch {
-                trust.pairingOpen.collect { open -> if (listenerTrust === trust) _pairingCodeOpen.value = open }
+                trust.pairingOpen.collect { open -> updateListener(trust) { _pairingCodeOpen.value = open } }
             }
-        _transport.value = server
-        _pairingDetails.value = initialPairing
+        _transport.value = transport
+        _pairingDetails.value = details
         _linkSide.value = LinkSide.LISTENER
-        replaceRuntime(role, server)
+        replaceRuntime(role, transport)
         _selectedRole.value = role
         _codeEntryOpen.value = false
 
+        if (transport is WebSocketClientTransport) {
+            relayWatch =
+                controllerScope.launch {
+                    transport.relayRegistered.collect { registered -> updateListener(trust) { _serverReady.value = registered } }
+                }
+            transport.connect()
+        } else if (transport is WebSocketServerTransport) {
+            startLanServer(transport, trust)
+        }
+    }
+
+    // A completed bind or registration from the previous network must never publish over its replacement.
+    private inline fun updateListener(
+        trust: ListenerTrust,
+        update: () -> Unit,
+    ): Boolean =
+        synchronized(listenerLock) {
+            if (listenerTrust !== trust) return false
+            update()
+            true
+        }
+
+    private fun startLanServer(
+        server: WebSocketServerTransport,
+        trust: ListenerTrust,
+    ) {
         controllerScope.launch {
             runCatching { server.start() }
                 .onSuccess { boundPort ->
-                    if (serverTransport === server) {
-                        val current = _pairingDetails.value
-                        if (current != null && current.port != boundPort) {
-                            _pairingDetails.value = current.copy(port = boundPort)
+                    val currentListener =
+                        updateListener(trust) {
+                            val current = _pairingDetails.value
+                            if (current != null && current.port != boundPort) {
+                                _pairingDetails.value = current.copy(port = boundPort)
+                            }
+                            _serverReady.value = true
                         }
-                        _serverReady.value = true
-                    }
+                    if (!currentListener) server.close()
                 }.onFailure { error ->
-                    if (serverTransport === server) {
+                    updateListener(trust) {
                         _setupError.value = error.message ?: "Unable to start local pairing listener."
                     }
                 }
@@ -360,6 +405,7 @@ class AppSessionController(
     }
 
     private fun disposeActiveSessionResources() {
+        synchronized(listenerLock) { listenerTrust = null }
         alarmPlayer.stop()
         _runtime.value?.close()
         _runtime.value = null
@@ -367,7 +413,8 @@ class AppSessionController(
         clientTransport = null
         serverTransport?.close()
         serverTransport = null
-        listenerTrust = null
+        relayWatch?.cancel()
+        relayWatch = null
         pairingWatch?.cancel()
         pairingWatch = null
         _pairingCodeOpen.value = false
