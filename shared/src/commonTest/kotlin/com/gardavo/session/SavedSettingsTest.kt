@@ -54,6 +54,15 @@ class SavedSettingsTest {
     }
 
     @Test
+    fun triggersAddedAfterTheSettingsWereSavedStartOnAndSavedChoicesStay() {
+        val beforeHeadphones = decodeSettings(savedText(triggers = """["INPUT","MOTION"]""", knownTriggers = null))
+        assertEquals(setOf(TriggerReason.INPUT, TriggerReason.MOTION, TriggerReason.HEADPHONES_CHANGED), beforeHeadphones.config.triggers)
+
+        val headphonesOff = StoredSettings(GuardConfig(triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.HEADPHONES_CHANGED))
+        assertEquals(headphonesOff, decodeSettings(encodeSettings(headphonesOff)))
+    }
+
+    @Test
     fun missingOrUnknownAppearanceFollowsTheSystem() {
         val older = decodeSettings(savedText(triggers = """["INPUT"]"""))
         assertEquals(Appearance.SYSTEM, older.appearance)
@@ -86,5 +95,9 @@ class SavedSettingsTest {
     private fun savedText(
         triggers: String,
         extra: String = "",
-    ): String = """{"countdownMillis":3000,"graceMillis":5000,"missedHeartbeatThreshold":3,"triggers":$triggers$extra}"""
+        knownTriggers: Set<TriggerReason>? = GuardConfig.GUARD_TRIGGERS,
+    ): String {
+        val known = knownTriggers?.joinToString(",", prefix = ""","knownTriggers":[""", postfix = "]") { "\"$it\"" }.orEmpty()
+        return """{"countdownMillis":3000,"graceMillis":5000,"missedHeartbeatThreshold":3,"triggers":$triggers$known$extra}"""
+    }
 }

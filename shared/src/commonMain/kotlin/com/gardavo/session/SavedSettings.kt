@@ -18,7 +18,13 @@ private data class SavedSettings(
     val missedHeartbeatThreshold: Int,
     val triggers: Set<TriggerReason>,
     val appearance: Appearance = Appearance.SYSTEM,
+    /** The triggers the saving version could switch on or off. Null in files written before it was saved. */
+    val knownTriggers: Set<TriggerReason>? = null,
 )
+
+/** What a version that did not save [SavedSettings.knownTriggers] could switch. */
+private val TRIGGERS_KNOWN_BEFORE_HEADPHONES =
+    setOf(TriggerReason.POWER_CHANGED, TriggerReason.DEVICE_CHANGED, TriggerReason.INPUT, TriggerReason.MOTION)
 
 // An appearance written by a newer version reads as the default instead of discarding the rest.
 private val settingsJson =
@@ -47,12 +53,14 @@ internal fun encodeSettings(settings: StoredSettings): String =
             missedHeartbeatThreshold = settings.config.missedHeartbeatThreshold,
             triggers = settings.config.triggers,
             appearance = settings.appearance,
+            knownTriggers = GuardConfig.GUARD_TRIGGERS,
         ),
     )
 
 /**
  * Applies saved settings to [defaults]. Missing or unreadable text gives the defaults. Guard settings that could
- * not run are replaced by [defaults] while a valid appearance is kept.
+ * not run are replaced by [defaults] while a valid appearance is kept. A trigger added after the settings were saved
+ * takes its default, so an older file does not switch it off.
  */
 internal fun decodeSettings(
     encoded: String?,
@@ -66,7 +74,7 @@ internal fun decodeSettings(
             countdownMillis = saved.countdownMillis,
             graceMillis = saved.graceMillis,
             missedHeartbeatThreshold = saved.missedHeartbeatThreshold,
-            triggers = saved.triggers,
+            triggers = saved.triggers + (defaults.triggers - (saved.knownTriggers ?: TRIGGERS_KNOWN_BEFORE_HEADPHONES)),
         )
     return StoredSettings(
         config = if (isUsableSettings(restored)) restored else defaults,
