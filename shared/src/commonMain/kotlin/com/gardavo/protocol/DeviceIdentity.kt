@@ -29,7 +29,6 @@ class DeviceIdentity private constructor(
     override fun toString(): String = "DeviceIdentity(publicKey=${publicKey.fingerprint}, privateKey=REDACTED)"
 
     companion object {
-        // length of raw P-256 ECDSA signature
         internal const val SIGNATURE_BYTES: Int = 64
         private const val PRIVATE_SCALAR_BYTES: Int = 32
         private const val STORED_SIZE_BYTES: Int = DevicePublicKey.ENCODED_SIZE_BYTES + PRIVATE_SCALAR_BYTES
@@ -40,7 +39,6 @@ class DeviceIdentity private constructor(
             return DeviceIdentity(keyPair.privateKey, DevicePublicKey.wrap(keyPair.publicKey))
         }
 
-        // decodes given bytes into a DeviceIdentity and returns null if they're malformed
         internal fun decodeOrNull(encoded: ByteArray): DeviceIdentity? {
             if (encoded.size != STORED_SIZE_BYTES) return null
             val secret = encoded.copyOfRange(DevicePublicKey.ENCODED_SIZE_BYTES, encoded.size)
@@ -83,7 +81,6 @@ class DevicePublicKey private constructor(
     private val encoded: ByteArray,
     private val key: ECDSA.PublicKey,
 ) {
-    // First eight bytes of the pub key's SHA 256 digest, in hexadecimal for display.
     val fingerprint: String by lazy {
         CryptographyProvider.Default
             .get(SHA256)

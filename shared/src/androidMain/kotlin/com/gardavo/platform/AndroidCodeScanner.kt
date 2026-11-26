@@ -32,7 +32,6 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 
-/** Scans with a camera through CameraX and decodes each frame's brightness plane with ZXing. */
 class AndroidCodeScanner(
     context: Context,
 ) : CodeScanner {
