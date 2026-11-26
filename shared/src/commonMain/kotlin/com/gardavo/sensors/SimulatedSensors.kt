@@ -15,7 +15,8 @@ class SimulatedSensors : Sensors {
 
     val currentReading: StateFlow<DeviceSnapshot> = reading.asStateFlow()
 
-    override suspend fun snapshot(): DeviceSnapshot = reading.value.let { it.copy(attachedDevices = it.attachedDevices.toSet()) }
+    override suspend fun snapshot(): DeviceSnapshot =
+        reading.value.let { it.copy(attachedDevices = it.attachedDevices.toSet(), pluggedHeadphones = it.pluggedHeadphones?.toSet()) }
 
     override fun reportInput() {
         signals.reportInput()
@@ -28,6 +29,11 @@ class SimulatedSensors : Sensors {
     fun setDevices(devices: Set<String>) {
         val copy = devices.toSet()
         reading.update { it.copy(attachedDevices = copy) }
+    }
+
+    fun setHeadphones(headphones: Set<String>?) {
+        val copy = headphones?.toSet()
+        reading.update { it.copy(pluggedHeadphones = copy) }
     }
 
     suspend fun emit(event: SensorEvent) {
