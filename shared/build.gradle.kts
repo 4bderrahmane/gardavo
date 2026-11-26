@@ -73,6 +73,7 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation(libs.jna.jpms)
             implementation(libs.oshi.core)
         }
 

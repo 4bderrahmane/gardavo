@@ -19,15 +19,17 @@ import java.io.File
 
 /**
  * Reads peripherals and power through OSHI. On Linux the kernel exposes the charger directly, including when
- * the battery is full.
+ * the battery is full, and ALSA reports whether wired headphones are plugged into the sound card's jack.
  */
 class DesktopSensors internal constructor(
     private val powerReader: () -> Boolean?,
     private val usbReader: () -> Set<String>,
+    private val headphonesReader: () -> Set<String>? = { null },
 ) : Sensors {
     constructor() : this(
         powerReader = { readExternalPower(defaultSystemInfo) },
         usbReader = { readOshiUsbDevices(defaultSystemInfo) },
+        headphonesReader = ::readAlsaPluggedHeadphones,
     )
 
     private val signals = SensorSignals()
@@ -38,6 +40,9 @@ class DesktopSensors internal constructor(
 
     @Volatile
     private var lastAttachedDevices: Set<String>? = null
+
+    @Volatile
+    private var lastPluggedHeadphones: Set<String>? = null
 
     private val awtInput: Flow<SensorEvent> =
         callbackFlow {
@@ -73,7 +78,7 @@ class DesktopSensors internal constructor(
 
     override val events: Flow<SensorEvent> = merge(signals.events, awtInput)
 
-    /** Reuses the last successful USB reading on failure. An unreadable first snapshot fails. */
+    /** Reuses the last successful reading of each source on failure. An unreadable first USB list fails. */
     override suspend fun snapshot(): DeviceSnapshot =
         withContext(Dispatchers.IO) {
             synchronized(snapshotLock) {
@@ -87,9 +92,14 @@ class DesktopSensors internal constructor(
                         .getOrElse { error ->
                             lastAttachedDevices ?: throw error
                         }
+                val pluggedHeadphones =
+                    runCatching { headphonesReader() }
+                        .onSuccess { lastPluggedHeadphones = it }
+                        .getOrElse { lastPluggedHeadphones }
                 DeviceSnapshot(
                     onExternalPower = onExternalPower,
                     attachedDevices = attachedDevices,
+                    pluggedHeadphones = pluggedHeadphones,
                 )
             }
         }
