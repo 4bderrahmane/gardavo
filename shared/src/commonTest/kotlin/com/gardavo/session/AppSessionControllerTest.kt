@@ -7,8 +7,10 @@ import com.gardavo.engine.TriggerReason
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.NoOpSessionKeepAlive
+import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
+import com.gardavo.protocol.ListenerTrust
 import com.gardavo.sensors.SimulatedSensors
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -378,6 +380,163 @@ class AppSessionControllerTest {
                 controllers.forEach { it.close() }
             }
         }
+
+    @Test
+    fun expiredCodeIsRefusedAndRegeneratingPairsAndExchangesDeviceNames() {
+        runBlocking {
+            var now = 10_000L
+            val guardedController =
+                AppSessionController(
+                    sensors = SimulatedSensors().apply { setPower(true) },
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                    timeProvider = { now },
+                    requestedServerPort = 0,
+                    deviceNameProvider = { "ThinkPad" },
+                )
+            val watcherController =
+                AppSessionController(
+                    sensors = SimulatedSensors(),
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                    timeProvider = { now },
+                    deviceNameProvider = { "Pixel 8" },
+                )
+
+            try {
+                guardedController.startGuardedSession()
+                withTimeout(5_000L) {
+                    guardedController.serverReady.first { it }
+                }
+                val expiredDetails = assertNotNull(guardedController.pairingDetails.value)
+                assertEquals("ThinkPad", expiredDetails.listenerName)
+
+                now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
+                assertTrue(watcherController.connectWithCode(expiredDetails.toPairingCode()).isSuccess)
+                assertEquals("ThinkPad", watcherController.peerName.value)
+                val refusedRuntime = assertNotNull(watcherController.runtime.value)
+                withTimeout(5_000L) {
+                    refusedRuntime.peerAuthFailed.first { it }
+                    guardedController.pairingCodeExpired.first { it }
+                }
+                assertEquals(
+                    HandshakeFailure.EXPIRED_TOKEN,
+                    watcherController.transport.value
+                        ?.securityFailure
+                        ?.value,
+                )
+                assertFalse(guardedController.pairingCodeOpen.value)
+
+                guardedController.regeneratePairingCode()
+                assertFalse(guardedController.pairingCodeExpired.value)
+                assertTrue(guardedController.pairingCodeOpen.value)
+                val freshCode = assertNotNull(guardedController.pairingDetails.value).toPairingCode()
+                assertTrue(watcherController.connectWithCode(freshCode).isSuccess)
+
+                val guardedRuntime = assertNotNull(guardedController.runtime.value)
+                val watcherRuntime = assertNotNull(watcherController.runtime.value)
+                withTimeout(5_000L) {
+                    guardedRuntime.peerVerified.first { it }
+                    watcherRuntime.peerVerified.first { it }
+                    guardedController.peerName.first { it == "Pixel 8" }
+                    watcherController.peerName.first { it == "ThinkPad" }
+                }
+            } finally {
+                watcherController.close()
+                guardedController.close()
+            }
+        }
+    }
+
+    @Test
+    fun shownCodeExpiresOnItsOwnOnceTheClockPassesItsDeadline() {
+        runBlocking {
+            var now = 10_000L
+            val controller =
+                AppSessionController(
+                    sensors = SimulatedSensors().apply { setPower(true) },
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                    timeProvider = { now },
+                    requestedServerPort = 0,
+                )
+
+            try {
+                controller.startGuardedSession()
+                withTimeout(5_000L) {
+                    controller.serverReady.first { it }
+                }
+                assertTrue(controller.pairingCodeOpen.value)
+                assertFalse(controller.pairingCodeExpired.value)
+
+                now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
+                withTimeout(5_000L) {
+                    controller.pairingCodeExpired.first { it }
+                    controller.pairingCodeOpen.first { !it }
+                }
+            } finally {
+                controller.close()
+            }
+        }
+    }
+
+    @Test
+    fun deviceNameIsReadOnceAndANewCodeKeepsTheNameTheListenerSigns() {
+        runBlocking {
+            var lookups = 0
+            val guardedSensors = SimulatedSensors().apply { setPower(true) }
+            val guardedAlarm = RecordingUiAlarmPlayer()
+            val guardedController =
+                AppSessionController(
+                    sensors = guardedSensors,
+                    alarmPlayer = guardedAlarm,
+                    lanAddressProvider = { "127.0.0.1" },
+                    requestedServerPort = 0,
+                    deviceNameProvider = {
+                        lookups++
+                        "ThinkPad"
+                    },
+                )
+            val watcherController =
+                AppSessionController(
+                    sensors = SimulatedSensors(),
+                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    lanAddressProvider = { "127.0.0.1" },
+                    deviceNameProvider = { "Pixel 8" },
+                )
+
+            try {
+                guardedController.startGuardedSession()
+                withTimeout(5_000L) {
+                    guardedController.serverReady.first { it }
+                }
+                guardedController.updateAdapters(
+                    sensors = guardedSensors,
+                    alarmPlayer = guardedAlarm,
+                    keepAlive = NoOpSessionKeepAlive,
+                    lanAddressProvider = { "127.0.0.1" },
+                    deviceNameProvider = { "Renamed" },
+                )
+                guardedController.regeneratePairingCode()
+                val details = assertNotNull(guardedController.pairingDetails.value)
+                assertEquals("ThinkPad", details.listenerName)
+
+                assertTrue(watcherController.connectWithCode(details.toPairingCode()).isSuccess)
+                val watcherRuntime = assertNotNull(watcherController.runtime.value)
+                withTimeout(5_000L) {
+                    watcherRuntime.peerVerified.first { it }
+                    watcherController.peerName.first { it == "ThinkPad" }
+                }
+                assertEquals(1, lookups)
+
+                guardedController.startGuardedSession()
+                assertEquals("Renamed", guardedController.pairingDetails.value?.listenerName)
+            } finally {
+                watcherController.close()
+                guardedController.close()
+            }
+        }
+    }
 
     private object UnwritableIdentityStore : IdentityStore {
         override fun read(): ByteArray? = null

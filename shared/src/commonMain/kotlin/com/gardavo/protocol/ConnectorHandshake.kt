@@ -7,7 +7,12 @@ class ConnectorHandshake(
     private val identity: DeviceIdentity,
     private val expectation: PeerExpectation,
     private val role: Role? = null,
+    private val deviceName: String = DEFAULT_DEVICE_NAME,
 ) {
+    init {
+        require(isValidDeviceName(deviceName)) { "Connector device name is not valid." }
+    }
+
     private var stage = Stage.NEW
     private var ephemeral: EphemeralKey? = EphemeralKey.generate()
     private var pending: Pending? = null
@@ -36,6 +41,7 @@ class ConnectorHandshake(
         val listenerEphemeralKey =
             hexOrNull(response.ephemeralKey, COMPRESSED_POINT_BYTES)?.takeIf(::isCompressedPoint)
                 ?: return fail(HandshakeFailure.MALFORMED)
+        if (!isValidDeviceName(response.deviceName)) return fail(HandshakeFailure.MALFORMED)
         val signature =
             hexOrNull(response.signature, DeviceIdentity.SIGNATURE_BYTES) ?: return fail(HandshakeFailure.MALFORMED)
         val listenerRole = response.role
@@ -43,7 +49,13 @@ class ConnectorHandshake(
         if (listenerIdentity != expectation.listenerKey) return fail(HandshakeFailure.UNEXPECTED_PEER)
 
         val responseTranscript =
-            HandshakeTranscript.response(connectorEphemeral.publicBytes, listenerEphemeralKey, listenerIdentity, listenerRole)
+            HandshakeTranscript.response(
+                connectorKey = connectorEphemeral.publicBytes,
+                listenerKey = listenerEphemeralKey,
+                listener = listenerIdentity,
+                listenerRole = listenerRole,
+                listenerName = response.deviceName,
+            )
         if (!listenerIdentity.verify(responseTranscript, signature)) return fail(HandshakeFailure.BAD_SIGNATURE)
 
         val localRole = role ?: listenerRole.opposite
@@ -56,15 +68,18 @@ class ConnectorHandshake(
                 listenerKey = listenerEphemeralKey,
                 listener = listenerIdentity,
                 listenerRole = listenerRole,
+                listenerName = response.deviceName,
                 connector = identity.publicKey,
                 connectorRole = localRole,
+                connectorName = deviceName,
             )
         val keys = ExchangeKeys.derive(secret, finishTranscript)
-        return prepareFinish(listenerIdentity, listenerRole, localRole, keys, finishTranscript)
+        return prepareFinish(listenerIdentity, response.deviceName, listenerRole, localRole, keys, finishTranscript)
     }
 
     private fun prepareFinish(
         listenerIdentity: DevicePublicKey,
+        listenerName: String,
         listenerRole: Role,
         localRole: Role,
         keys: ExchangeKeys,
@@ -74,6 +89,7 @@ class ConnectorHandshake(
         val result =
             HandshakeResult(
                 peerIdentity = listenerIdentity,
+                peerName = listenerName,
                 localRole = localRole,
                 peerRole = listenerRole,
                 sendKey = SessionKey(keys.connectorToListener),
@@ -92,6 +108,7 @@ class ConnectorHandshake(
             HandshakeMessage.Finish(
                 identityKey = identity.publicKey.encodeToHex(),
                 role = localRole,
+                deviceName = deviceName,
                 signature = identity.sign(finishTranscript).toHexString(),
                 confirmation = keys.connectorConfirmation.toHexString(),
                 pairingProof = firstPairing?.token?.proofFor(finishTranscript)?.toHexString(),

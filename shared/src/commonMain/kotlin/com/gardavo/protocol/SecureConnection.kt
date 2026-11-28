@@ -42,7 +42,11 @@ internal class SecureConnection private constructor(
     /** Returns the connector's opening frame or null for a listener. */
     fun open(): String? = connector?.start()?.let(::encodeHandshakeMessage)
 
-    fun receive(frame: String): Inbound {
+    /** A listener checks the pairing token's deadline against [nowMillis]. A connector ignores it. */
+    fun receive(
+        frame: String,
+        nowMillis: Long,
+    ): Inbound {
         if (failed) return Inbound.Dropped
         val active = cipher
         if (active != null) {
@@ -52,7 +56,7 @@ internal class SecureConnection private constructor(
         val message =
             runCatching { decodeHandshakeMessage(frame) }.getOrNull()
                 ?: return fail(HandshakeFailure.MALFORMED, HandshakeMessage.Rejected(HandshakeFailure.MALFORMED))
-        val step = listener?.receive(message) ?: checkNotNull(connector).receive(message)
+        val step = listener?.receive(message, nowMillis) ?: checkNotNull(connector).receive(message)
         return when (step) {
             is HandshakeStep.Send -> {
                 Inbound.Exchange(encodeHandshakeMessage(step.message), secured = null)
@@ -87,12 +91,14 @@ internal class SecureConnection private constructor(
             identity: DeviceIdentity,
             role: Role,
             trust: ListenerTrust,
-        ): SecureConnection = SecureConnection(ListenerHandshake(identity, role, trust), null)
+            deviceName: String = DEFAULT_DEVICE_NAME,
+        ): SecureConnection = SecureConnection(ListenerHandshake(identity, role, trust, deviceName), null)
 
         fun connector(
             identity: DeviceIdentity,
             expectation: PeerExpectation,
             role: Role? = null,
-        ): SecureConnection = SecureConnection(null, ConnectorHandshake(identity, expectation, role))
+            deviceName: String = DEFAULT_DEVICE_NAME,
+        ): SecureConnection = SecureConnection(null, ConnectorHandshake(identity, expectation, role, deviceName))
     }
 }

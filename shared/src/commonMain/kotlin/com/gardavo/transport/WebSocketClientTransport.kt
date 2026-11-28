@@ -1,6 +1,9 @@
 package com.gardavo.transport
 
 import com.gardavo.engine.Role
+import com.gardavo.platform.SystemTimeProvider
+import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
@@ -58,6 +61,8 @@ class WebSocketClientTransport private constructor(
     private val handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
     scope: CoroutineScope,
     trustManager: X509TrustManager? = null,
+    initialPeerName: String? = null,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
     constructor(
         host: String,
@@ -69,15 +74,19 @@ class WebSocketClientTransport private constructor(
         reconnectDelayMillis: Long = DEFAULT_RECONNECT_DELAY_MILLIS,
         handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        deviceName: String = DEFAULT_DEVICE_NAME,
+        timeProvider: TimeProvider = SystemTimeProvider,
     ) : this(
         host,
         port,
-        SocketPeer.Connector(identity, expectation, role),
+        SocketPeer.Connector(identity, expectation, role, deviceName),
         null,
         autoReconnect,
         reconnectDelayMillis,
         handshakeTimeoutMillis,
         scope,
+        initialPeerName = null,
+        timeProvider = timeProvider,
     )
 
     private val clientScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
@@ -121,6 +130,7 @@ class WebSocketClientTransport private constructor(
     private val inbox = Channel<Message>(Channel.BUFFERED)
     private val _connected = MutableStateFlow(false)
     private val _secured = MutableStateFlow(false)
+    private val _peerName = MutableStateFlow(initialPeerName)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
     private val _lastError = MutableStateFlow<String?>(null)
     private val sessionMutex = Mutex()
@@ -136,6 +146,8 @@ class WebSocketClientTransport private constructor(
     override val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
+
+    override val peerName: StateFlow<String?> = _peerName.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -187,11 +199,13 @@ class WebSocketClientTransport private constructor(
                             nextFrame = { socket.incoming.nextText(maxFrameBytes) },
                             sendFrame = { socket.send(Frame.Text(it)) },
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
+                            nowMillis = timeProvider::nowMillis,
                             onSecured = { result ->
                                 // Reconnect with the saved identity because the one-time token is spent.
                                 if (peer is SocketPeer.Connector) peer.expectation = PeerExpectation.KnownPeer(result.peerIdentity)
                                 sessionMutex.withLock {
                                     activeConnection = connection
+                                    _peerName.value = result.peerName
                                     _securityFailure.value = null
                                     _secured.value = true
                                 }
@@ -294,6 +308,7 @@ class WebSocketClientTransport private constructor(
         connectionJob = null
         _connected.value = false
         _secured.value = false
+        _peerName.value = null
         relayRegistration.value = false
         clientScope.cancel()
         httpClient.close()
@@ -309,14 +324,18 @@ class WebSocketClientTransport private constructor(
             identity: DeviceIdentity,
             scope: CoroutineScope,
             trustManager: X509TrustManager? = null,
+            deviceName: String = DEFAULT_DEVICE_NAME,
+            timeProvider: TimeProvider = SystemTimeProvider,
         ): WebSocketClientTransport =
             WebSocketClientTransport(
                 host = details.host,
                 port = details.port,
-                peer = SocketPeer.Connector(identity, details.toExpectation(), details.connectorRole),
+                peer = SocketPeer.Connector(identity, details.toExpectation(), details.connectorRole, deviceName),
                 relay = details.relayEndpoint?.let { RelaySocket(it, "/relay/join", checkNotNull(details.relay).joinTicket) },
                 scope = scope,
                 trustManager = trustManager,
+                initialPeerName = details.listenerName,
+                timeProvider = timeProvider,
             )
 
         internal fun relayListener(
@@ -327,14 +346,18 @@ class WebSocketClientTransport private constructor(
             trust: ListenerTrust,
             scope: CoroutineScope,
             trustManager: X509TrustManager? = null,
+            deviceName: String = DEFAULT_DEVICE_NAME,
+            timeProvider: TimeProvider = SystemTimeProvider,
         ): WebSocketClientTransport =
             WebSocketClientTransport(
                 host = endpoint.host,
                 port = endpoint.port,
-                peer = SocketPeer.Listener(identity, role, trust),
+                peer = SocketPeer.Listener(identity, role, trust, deviceName),
                 relay = RelaySocket(endpoint, "/relay/listen", ownerTicket),
                 scope = scope,
                 trustManager = trustManager,
+                initialPeerName = trust.knownPeerName,
+                timeProvider = timeProvider,
             )
 
         private const val DEFAULT_RECONNECT_DELAY_MILLIS = 300L
@@ -355,15 +378,17 @@ private sealed interface SocketPeer {
         private val identity: DeviceIdentity,
         private val role: Role,
         private val trust: ListenerTrust,
+        private val deviceName: String,
     ) : SocketPeer {
-        override fun open(): SecureConnection = SecureConnection.listener(identity, role, trust)
+        override fun open(): SecureConnection = SecureConnection.listener(identity, role, trust, deviceName)
     }
 
     class Connector(
         private val identity: DeviceIdentity,
         var expectation: PeerExpectation,
         private val role: Role?,
+        private val deviceName: String,
     ) : SocketPeer {
-        override fun open(): SecureConnection = SecureConnection.connector(identity, expectation, role)
+        override fun open(): SecureConnection = SecureConnection.connector(identity, expectation, role, deviceName)
     }
 }

@@ -1,6 +1,9 @@
 package com.gardavo.transport
 
 import com.gardavo.engine.Role
+import com.gardavo.platform.SystemTimeProvider
+import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
@@ -44,10 +47,13 @@ class WebSocketServerTransport(
     private val bindHost: String = "0.0.0.0",
     private val requestedPort: Int = PairingDetails.DEFAULT_PORT,
     private val handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
+    private val deviceName: String = DEFAULT_DEVICE_NAME,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
     private val inbox = Channel<Message>(Channel.BUFFERED)
     private val _connected = MutableStateFlow(false)
     private val _secured = MutableStateFlow(false)
+    private val _peerName = MutableStateFlow(trust.knownPeerName)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
     private val sessionMutex = Mutex()
     private val openSessions = linkedSetOf<WebSocketSession>()
@@ -60,6 +66,8 @@ class WebSocketServerTransport(
     override val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
+
+    override val peerName: StateFlow<String?> = _peerName.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -119,7 +127,7 @@ class WebSocketServerTransport(
         routing {
             webSocket(PairingDetails.WEBSOCKET_PATH) {
                 val socket = this
-                val connection = SecureConnection.listener(identity, role, trust)
+                val connection = SecureConnection.listener(identity, role, trust, deviceName)
                 sessionMutex.withLock {
                     openSessions.add(socket)
                     _connected.value = true
@@ -130,7 +138,8 @@ class WebSocketServerTransport(
                             nextFrame = { socket.incoming.nextText() },
                             sendFrame = { socket.send(Frame.Text(it)) },
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
-                            onSecured = { promote(socket, connection) },
+                            nowMillis = timeProvider::nowMillis,
+                            onSecured = { result -> promote(socket, connection, result.peerName) },
                             onMessage = { inbox.send(it) },
                         )
                     if (failure != null) {
@@ -149,12 +158,14 @@ class WebSocketServerTransport(
     private suspend fun promote(
         socket: WebSocketSession,
         connection: SecureConnection,
+        peerName: String,
     ) {
         val replaced =
             sessionMutex.withLock {
                 val older = securedSessions.keys.toList()
                 securedSessions.clear()
                 securedSessions[socket] = connection
+                _peerName.value = peerName
                 _securityFailure.value = null
                 _secured.value = true
                 older
@@ -206,6 +217,7 @@ class WebSocketServerTransport(
                 securedSessions.clear()
                 _connected.value = false
                 _secured.value = false
+                _peerName.value = trust.knownPeerName
                 _securityFailure.value = null
                 current
             }
@@ -221,6 +233,7 @@ class WebSocketServerTransport(
     fun close() {
         _connected.value = false
         _secured.value = false
+        _peerName.value = null
         val currentServer = server
         server = null
         currentServer?.stop(gracePeriodMillis = 50L, timeoutMillis = 200L)

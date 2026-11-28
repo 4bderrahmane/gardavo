@@ -2,6 +2,7 @@ package com.gardavo.transport
 
 import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
+import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.Message
@@ -37,7 +38,7 @@ class WireCaptureTest {
                     host = "127.0.0.1",
                     port = relay.port,
                     listenerKey = identity.publicKey,
-                    token = trust.openPairing(),
+                    token = trust.openPairing(SystemTimeProvider.nowMillis()),
                     listenerRole = Role.GUARDED,
                 )
             val client =

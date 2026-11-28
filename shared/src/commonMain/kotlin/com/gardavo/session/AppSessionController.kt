@@ -5,14 +5,18 @@ import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.DefaultDeviceNameProvider
+import com.gardavo.platform.DeviceNameProvider
 import com.gardavo.platform.NoOpSessionKeepAlive
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.protocol.ListenerTrust
+import com.gardavo.protocol.normalizeDeviceName
 import com.gardavo.runtime.GuardRuntime
 import com.gardavo.sensors.Sensors
 import com.gardavo.transport.LanAddressProvider
@@ -25,11 +29,13 @@ import com.gardavo.transport.Transport
 import com.gardavo.transport.WebSocketClientTransport
 import com.gardavo.transport.WebSocketServerTransport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +52,8 @@ class AppSessionController(
     private val timeProvider: TimeProvider = SystemTimeProvider,
     private val requestedServerPort: Int = PairingDetails.DEFAULT_PORT,
     parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private var deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
+    val pairingCodeTtlMillis: Long = ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS,
 ) {
     private val controllerScope =
         CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -62,6 +70,8 @@ class AppSessionController(
     private val _transport = MutableStateFlow<Transport?>(null)
     private val _pairingDetails = MutableStateFlow<PairingDetails?>(null)
     private val _pairingCodeOpen = MutableStateFlow(false)
+    private val _pairingCodeExpired = MutableStateFlow(false)
+    private val _peerName = MutableStateFlow<String?>(null)
     private val _setupError = MutableStateFlow<String?>(null)
     private val _serverReady = MutableStateFlow(false)
     private val _deviceFingerprint = MutableStateFlow<String?>(null)
@@ -72,6 +82,8 @@ class AppSessionController(
     private val listenerLock = Any()
     private var listenerTrust: ListenerTrust? = null
     private var pairingWatch: Job? = null
+    private var pairingExpiryJob: Job? = null
+    private var peerNameWatch: Job? = null
     private var relayWatch: Job? = null
 
     /** Null on the home screen and while reading a code, before the code decides the role. */
@@ -100,8 +112,14 @@ class AppSessionController(
     /** The code this device shows as listener, or the code it read as connector. */
     val pairingDetails: StateFlow<PairingDetails?> = _pairingDetails.asStateFlow()
 
-    /** Listener only: true while the code on screen can still admit a device. It closes once one pairs. */
+    /** Listener only: true while the code on screen can still admit a device. It closes once one pairs or expires. */
     val pairingCodeOpen: StateFlow<Boolean> = _pairingCodeOpen.asStateFlow()
+
+    /** Listener only: true after an unused code passes its deadline, until a new code or pairing replaces it. */
+    val pairingCodeExpired: StateFlow<Boolean> = _pairingCodeExpired.asStateFlow()
+
+    /** The paired device's authenticated name, or the name in the code while first connecting. */
+    val peerName: StateFlow<String?> = _peerName.asStateFlow()
 
     val setupError: StateFlow<String?> = _setupError.asStateFlow()
 
@@ -123,6 +141,10 @@ class AppSessionController(
                 }
         }
 
+    // A desktop hostname lookup can block for seconds, so the name is read in the background, once per provider.
+    @Volatile
+    private var deviceNameLoad: Deferred<String> = loadDeviceName(deviceNameProvider)
+
     /** Screen input goes to the active runtime. The next session uses the latest host adapters. */
     val currentSensors: Sensors
         get() = _runtime.value?.sensors ?: sensors
@@ -133,11 +155,16 @@ class AppSessionController(
         alarmPlayer: AlarmPlayer,
         keepAlive: SessionKeepAlive,
         lanAddressProvider: LanAddressProvider,
+        deviceNameProvider: DeviceNameProvider = this.deviceNameProvider,
     ) {
         this.sensors = sensors
         this.alarmPlayer = alarmPlayer
         this.keepAlive = keepAlive
         this.lanAddressProvider = lanAddressProvider
+        if (deviceNameProvider !== this.deviceNameProvider) {
+            this.deviceNameProvider = deviceNameProvider
+            deviceNameLoad = loadDeviceName(deviceNameProvider)
+        }
     }
 
     /** Opens the settings page over the current screen. Ignored while a session is running. */
@@ -187,7 +214,8 @@ class AppSessionController(
 
     fun changeListenerNetwork(relay: RelayEndpoint?) {
         val role = _selectedRole.value ?: return
-        if (_linkSide.value == LinkSide.LISTENER && listenerTrust?.pairingOpen?.value == true &&
+        val unpaired = listenerTrust?.let { it.pairingOpen.value || it.pairingExpired.value } == true
+        if (_linkSide.value == LinkSide.LISTENER && unpaired &&
             _runtime.value?.sessionActive?.value != true
         ) {
             startListening(role, relay)
@@ -217,16 +245,23 @@ class AppSessionController(
         val server = serverTransport ?: return
         _setupError.value = null
         val port = server.listeningPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT
+        // The server signs the name it started with, so the new code must carry the same one.
+        val listenerName = _pairingDetails.value?.listenerName ?: localDeviceName()
         trust.forgetPeer()
+        val token = trust.openPairing(nowMillis = timeProvider.nowMillis(), ttlMillis = pairingCodeTtlMillis)
+        _pairingCodeExpired.value = false
         _pairingCodeOpen.value = true
+        _peerName.value = null
         _pairingDetails.value =
             PairingDetails.createForLan(
                 lanAddressProvider = lanAddressProvider,
                 port = port,
                 listenerKey = deviceIdentity().publicKey,
-                token = trust.openPairing(),
+                token = token,
                 listenerRole = role,
+                listenerName = listenerName,
             )
+        schedulePairingExpiry(trust)
         controllerScope.launch {
             runCatching { server.disconnectPeer() }
         }
@@ -254,10 +289,19 @@ class AppSessionController(
         disposeActiveSessionResources()
         _setupError.value = null
         val role = details.connectorRole
-        val client = WebSocketClientTransport.fromCode(details, deviceIdentity(), controllerScope)
+        val client =
+            WebSocketClientTransport.fromCode(
+                details = details,
+                identity = deviceIdentity(),
+                scope = controllerScope,
+                deviceName = localDeviceName(),
+                timeProvider = timeProvider,
+            )
         clientTransport = client
         _pairingDetails.value = details
         _transport.value = client
+        _peerName.value = details.listenerName
+        watchPeerName(client)
         _linkSide.value = LinkSide.CONNECTOR
         replaceRuntime(role, client)
         _selectedRole.value = role
@@ -297,6 +341,13 @@ class AppSessionController(
     // Startup begins loading the identity. A session started immediately may still need to wait.
     private fun deviceIdentity(): DeviceIdentity = runBlocking { identityLoad.await() }
 
+    private fun localDeviceName(): String = runBlocking { deviceNameLoad.await() }
+
+    private fun loadDeviceName(provider: DeviceNameProvider): Deferred<String> =
+        controllerScope.async(Dispatchers.Default) {
+            normalizeDeviceName(runCatching { provider.deviceName() }.getOrDefault(DEFAULT_DEVICE_NAME))
+        }
+
     private fun startListening(
         role: Role,
         relay: RelayEndpoint? = null,
@@ -304,35 +355,73 @@ class AppSessionController(
         disposeActiveSessionResources()
         _setupError.value = null
         val identity = deviceIdentity()
+        val localName = localDeviceName()
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(nowMillis = timeProvider.nowMillis(), ttlMillis = pairingCodeTtlMillis)
         val details: PairingDetails
         val transport: Transport
         if (relay == null) {
             details =
                 PairingDetails.createForLan(
-                    lanAddressProvider,
-                    requestedServerPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT,
-                    identity.publicKey,
-                    token,
-                    role,
+                    lanAddressProvider = lanAddressProvider,
+                    port = requestedServerPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT,
+                    listenerKey = identity.publicKey,
+                    token = token,
+                    listenerRole = role,
+                    listenerName = localName,
                 )
-            val server = WebSocketServerTransport(identity, role, trust, bindHost = "0.0.0.0", requestedPort = requestedServerPort)
+            val server =
+                WebSocketServerTransport(
+                    identity = identity,
+                    role = role,
+                    trust = trust,
+                    bindHost = "0.0.0.0",
+                    requestedPort = requestedServerPort,
+                    deviceName = localName,
+                    timeProvider = timeProvider,
+                )
             serverTransport = server
             transport = server
         } else {
             val keys = RelayRoomKeys()
-            details = PairingDetails(relay.host, relay.port, identity.publicKey, token, role, RelayRoute(relay.tls, keys.joinTicket))
-            val client = WebSocketClientTransport.relayListener(relay, keys.ownerTicket, identity, role, trust, controllerScope)
+            details =
+                PairingDetails(
+                    host = relay.host,
+                    port = relay.port,
+                    listenerKey = identity.publicKey,
+                    token = token,
+                    listenerRole = role,
+                    relay = RelayRoute(relay.tls, keys.joinTicket),
+                    listenerName = localName,
+                )
+            val client =
+                WebSocketClientTransport.relayListener(
+                    endpoint = relay,
+                    ownerTicket = keys.ownerTicket,
+                    identity = identity,
+                    role = role,
+                    trust = trust,
+                    scope = controllerScope,
+                    deviceName = localName,
+                    timeProvider = timeProvider,
+                )
             clientTransport = client
             transport = client
         }
         synchronized(listenerLock) { listenerTrust = trust }
+        _pairingCodeExpired.value = false
         _pairingCodeOpen.value = true
         pairingWatch =
             controllerScope.launch {
-                trust.pairingOpen.collect { open -> updateListener(trust) { _pairingCodeOpen.value = open } }
+                launch {
+                    trust.pairingOpen.collect { open -> updateListener(trust) { _pairingCodeOpen.value = open } }
+                }
+                launch {
+                    trust.pairingExpired.collect { expired -> updateListener(trust) { _pairingCodeExpired.value = expired } }
+                }
             }
+        schedulePairingExpiry(trust)
+        watchPeerName(transport)
         _transport.value = transport
         _pairingDetails.value = details
         _linkSide.value = LinkSide.LISTENER
@@ -349,6 +438,26 @@ class AppSessionController(
         } else if (transport is WebSocketServerTransport) {
             startLanServer(transport, trust)
         }
+    }
+
+    // A coroutine delay stops while the device sleeps and the deadline is wall-clock time, so the clock is re-read
+    // in short steps instead of waiting out the whole lifetime once.
+    private fun schedulePairingExpiry(trust: ListenerTrust) {
+        pairingExpiryJob?.cancel()
+        pairingExpiryJob =
+            controllerScope.launch {
+                while (trust.pairingOpen.value && !trust.expireIfDue(timeProvider.nowMillis())) {
+                    delay(PAIRING_EXPIRY_CHECK_MILLIS)
+                }
+            }
+    }
+
+    private fun watchPeerName(transport: Transport) {
+        peerNameWatch?.cancel()
+        peerNameWatch =
+            controllerScope.launch {
+                transport.peerName.collect { name -> _peerName.value = name }
+            }
     }
 
     // A completed bind or registration from the previous network must never publish over its replacement.
@@ -415,12 +524,22 @@ class AppSessionController(
         serverTransport = null
         relayWatch?.cancel()
         relayWatch = null
+        pairingExpiryJob?.cancel()
+        pairingExpiryJob = null
         pairingWatch?.cancel()
         pairingWatch = null
+        peerNameWatch?.cancel()
+        peerNameWatch = null
         _pairingCodeOpen.value = false
+        _pairingCodeExpired.value = false
+        _peerName.value = null
         _linkSide.value = null
         _transport.value = null
         _pairingDetails.value = null
         _serverReady.value = false
+    }
+
+    private companion object {
+        const val PAIRING_EXPIRY_CHECK_MILLIS = 1_000L
     }
 }

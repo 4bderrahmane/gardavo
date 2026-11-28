@@ -23,6 +23,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val NOW = 1_000L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SecureLinkTest {
     private val laptop = DeviceIdentity.generate()
@@ -39,6 +41,7 @@ class SecureLinkTest {
                     nextFrame = { awaitCancellation() },
                     sendFrame = { sent += it },
                     handshakeTimeoutMillis = 5_000L,
+                    nowMillis = { NOW },
                     onSecured = { secured = true },
                     onMessage = {},
                 )
@@ -53,7 +56,7 @@ class SecureLinkTest {
     fun refusedPeerIsToldWhyAndDeliversNothing() =
         runTest {
             val trust = ListenerTrust()
-            trust.openPairing()
+            trust.openPairing(NOW)
             val toListener = Channel<String>(Channel.UNLIMITED)
             val toConnector = Channel<String>(Channel.UNLIMITED)
             val delivered = mutableListOf<Message>()
@@ -65,6 +68,7 @@ class SecureLinkTest {
                         nextFrame = { toConnector.receiveCatching().getOrNull() },
                         sendFrame = { toListener.send(it) },
                         handshakeTimeoutMillis = 5_000L,
+                        nowMillis = { NOW },
                         onSecured = {},
                         onMessage = {},
                     )
@@ -74,6 +78,7 @@ class SecureLinkTest {
                     nextFrame = { toListener.receiveCatching().getOrNull() },
                     sendFrame = { toConnector.send(it) },
                     handshakeTimeoutMillis = 5_000L,
+                    nowMillis = { NOW },
                     onSecured = {},
                     onMessage = { delivered += it },
                 )
@@ -98,6 +103,7 @@ class SecureLinkTest {
                     nextFrame = { frames.receiveCatching().getOrNull() },
                     sendFrame = { sent += it },
                     handshakeTimeoutMillis = 5_000L,
+                    nowMillis = { NOW },
                     onSecured = {},
                     onMessage = { delivered += it },
                 )
@@ -125,6 +131,7 @@ class SecureLinkTest {
                             nextFrame = { toConnector.receiveCatching().getOrNull() },
                             sendFrame = { toListener.send(it) },
                             handshakeTimeoutMillis = 5_000L,
+                            nowMillis = { NOW },
                             onSecured = {
                                 toListener.send(checkNotNull(connectorSide.seal(Message.Heartbeat)))
                                 toListener.send(checkNotNull(connectorSide.seal(Message.Disarm(2L))))
@@ -139,6 +146,7 @@ class SecureLinkTest {
                     nextFrame = { toListener.receiveCatching().getOrNull() },
                     sendFrame = { toConnector.send(it) },
                     handshakeTimeoutMillis = 5_000L,
+                    nowMillis = { NOW },
                     onSecured = { result -> assertEquals(phone.publicKey, result.peerIdentity) },
                     onMessage = { atListener += it },
                 )

@@ -2,6 +2,7 @@ package com.gardavo.transport
 
 import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
+import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
@@ -82,7 +83,7 @@ class RelayTransportTest {
                     endpoint.host,
                     endpoint.port,
                     identity.publicKey,
-                    trust.openPairing(),
+                    trust.openPairing(SystemTimeProvider.nowMillis()),
                     role,
                     RelayRoute(false, keys.joinTicket),
                 )
@@ -154,7 +155,7 @@ class RelayTransportTest {
                     endpoint.host,
                     endpoint.port,
                     identity.publicKey,
-                    trust.openPairing(),
+                    trust.openPairing(SystemTimeProvider.nowMillis()),
                     role,
                     RelayRoute(false, keys.joinTicket),
                 )
@@ -208,7 +209,7 @@ class RelayTransportTest {
                     endpoint.host,
                     endpoint.port,
                     identity.publicKey,
-                    trust.openPairing(),
+                    trust.openPairing(SystemTimeProvider.nowMillis()),
                     role,
                     RelayRoute(false, keys.joinTicket),
                 )
@@ -287,7 +288,7 @@ class RelayTransportTest {
                     endpoint.host,
                     endpoint.port,
                     identity.publicKey,
-                    trust.openPairing(),
+                    trust.openPairing(SystemTimeProvider.nowMillis()),
                     role,
                     RelayRoute(false, keys.joinTicket),
                 )
@@ -393,7 +394,7 @@ class RelayTransportTest {
                     endpoint.host,
                     endpoint.port,
                     identity.publicKey,
-                    trust.openPairing(),
+                    trust.openPairing(SystemTimeProvider.nowMillis()),
                     role,
                     RelayRoute(tls = true, joinTicket = keys.joinTicket),
                 )

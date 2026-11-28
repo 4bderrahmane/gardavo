@@ -6,6 +6,7 @@ import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.HandshakeMessage
@@ -381,7 +382,7 @@ class WebSocketTransportTest {
                 host = "127.0.0.1",
                 port = server.start(),
                 listenerKey = identity.publicKey,
-                token = trust.openPairing(),
+                token = trust.openPairing(SystemTimeProvider.nowMillis()),
                 listenerRole = Role.GUARDED,
             )
     }

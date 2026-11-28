@@ -28,13 +28,14 @@ internal suspend fun SecureConnection.serve(
     nextFrame: suspend () -> String?,
     sendFrame: suspend (String) -> Unit,
     handshakeTimeoutMillis: Long,
+    nowMillis: () -> Long,
     onSecured: suspend (HandshakeResult) -> Unit,
     onMessage: suspend (Message) -> Unit,
 ): HandshakeFailure? {
     val end =
         withTimeoutOrNull(handshakeTimeoutMillis) {
             open()?.let { sendFrame(it) }
-            exchangeKeys(nextFrame, sendFrame)
+            exchangeKeys(nextFrame, sendFrame, nowMillis)
         } ?: ExchangeEnd.Refused(HandshakeFailure.NO_ANSWER)
     when (end) {
         ExchangeEnd.Closed -> return null
@@ -43,7 +44,7 @@ internal suspend fun SecureConnection.serve(
     }
     while (true) {
         val frame = nextFrame() ?: return null
-        val inbound = receive(frame)
+        val inbound = receive(frame, nowMillis())
         if (inbound is Inbound.Delivered) onMessage(inbound.message)
     }
 }
@@ -51,10 +52,11 @@ internal suspend fun SecureConnection.serve(
 private suspend fun SecureConnection.exchangeKeys(
     nextFrame: suspend () -> String?,
     sendFrame: suspend (String) -> Unit,
+    nowMillis: () -> Long,
 ): ExchangeEnd {
     while (true) {
         val frame = nextFrame() ?: return ExchangeEnd.Closed
-        when (val inbound = receive(frame)) {
+        when (val inbound = receive(frame, nowMillis())) {
             is Inbound.Exchange -> {
                 inbound.reply?.let { sendFrame(it) }
                 if (inbound.secured != null) return ExchangeEnd.Secured

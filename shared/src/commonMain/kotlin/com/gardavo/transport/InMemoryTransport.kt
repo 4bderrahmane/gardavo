@@ -1,6 +1,9 @@
 package com.gardavo.transport
 
 import com.gardavo.engine.Role
+import com.gardavo.platform.SystemTimeProvider
+import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
@@ -29,20 +32,23 @@ fun secureInMemoryTransportPair(
     listener: DeviceIdentity = DeviceIdentity.generate(),
     connector: DeviceIdentity = DeviceIdentity.generate(),
     handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
+    listenerName: String = DEFAULT_DEVICE_NAME,
+    connectorName: String = DEFAULT_DEVICE_NAME,
+    timeProvider: TimeProvider = SystemTimeProvider,
 ): InMemoryTransportPair {
     val toFirst = Channel<TaggedFrame>(Channel.BUFFERED)
     val toSecond = Channel<TaggedFrame>(Channel.BUFFERED)
     val linkOpen = MutableStateFlow(true)
     val generation = MutableStateFlow(0)
-    val trust = ListenerTrust(knownPeer = connector.publicKey)
+    val trust = ListenerTrust(knownPeer = connector.publicKey, knownPeerName = connectorName)
     val expectation = PeerExpectation.KnownPeer(listener.publicKey)
     val first =
-        SecureInMemoryTransport(toFirst, toSecond, linkOpen, generation, handshakeTimeoutMillis) {
-            SecureConnection.listener(listener, listenerRole, trust)
+        SecureInMemoryTransport(toFirst, toSecond, linkOpen, generation, handshakeTimeoutMillis, timeProvider) {
+            SecureConnection.listener(listener, listenerRole, trust, listenerName)
         }
     val second =
-        SecureInMemoryTransport(toSecond, toFirst, linkOpen, generation, handshakeTimeoutMillis) {
-            SecureConnection.connector(connector, expectation)
+        SecureInMemoryTransport(toSecond, toFirst, linkOpen, generation, handshakeTimeoutMillis, timeProvider) {
+            SecureConnection.connector(connector, expectation, deviceName = connectorName)
         }
     first.start(scope)
     second.start(scope)
@@ -87,10 +93,12 @@ internal class SecureInMemoryTransport(
     private val linkOpen: MutableStateFlow<Boolean>,
     private val generation: MutableStateFlow<Int>,
     private val handshakeTimeoutMillis: Long,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
     private val newConnection: () -> SecureConnection,
 ) : Transport {
     private val delivered = Channel<Message>(Channel.BUFFERED)
     private val _secured = MutableStateFlow(false)
+    private val _peerName = MutableStateFlow<String?>(null)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
 
     @Volatile
@@ -101,6 +109,8 @@ internal class SecureInMemoryTransport(
     override val connected: StateFlow<Boolean> = linkOpen.asStateFlow()
 
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
+
+    override val peerName: StateFlow<String?> = _peerName.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -125,8 +135,10 @@ internal class SecureInMemoryTransport(
                     nextFrame = { nextFrameOf(current) },
                     sendFrame = { text -> if (linkOpen.value) outbox.send(TaggedFrame(current, text)) },
                     handshakeTimeoutMillis = handshakeTimeoutMillis,
-                    onSecured = {
+                    nowMillis = timeProvider::nowMillis,
+                    onSecured = { result ->
                         active = current to connection
+                        _peerName.value = result.peerName
                         _secured.value = true
                     },
                     onMessage = { delivered.send(it) },

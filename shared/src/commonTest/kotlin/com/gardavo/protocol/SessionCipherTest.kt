@@ -15,6 +15,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val NOW = 1_000L
+
 class SessionCipherTest {
     @Test
     fun sealedFrameOpensForThePeerAndHidesTheMessage() {
@@ -104,7 +106,7 @@ class SessionCipherTest {
         val laptop = DeviceIdentity.generate()
         val phone = DeviceIdentity.generate()
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(NOW)
         val listener = SecureConnection.listener(laptop, Role.GUARDED, trust)
         val connector = SecureConnection.connector(phone, PeerExpectation.FirstPairing(laptop.publicKey, token))
 
@@ -113,24 +115,24 @@ class SessionCipherTest {
         assertNull(connector.seal(Message.Heartbeat))
 
         val hello = checkNotNull(connector.open())
-        val response = assertIs<Inbound.Exchange>(listener.receive(hello))
-        val finish = assertIs<Inbound.Exchange>(connector.receive(checkNotNull(response.reply)))
-        val accepted = assertIs<Inbound.Exchange>(listener.receive(checkNotNull(finish.reply)))
+        val response = assertIs<Inbound.Exchange>(listener.receive(hello, NOW))
+        val finish = assertIs<Inbound.Exchange>(connector.receive(checkNotNull(response.reply), NOW))
+        val accepted = assertIs<Inbound.Exchange>(listener.receive(checkNotNull(finish.reply), NOW))
         assertEquals(phone.publicKey, checkNotNull(accepted.secured).peerIdentity)
-        val done = assertIs<Inbound.Exchange>(connector.receive(checkNotNull(accepted.reply)))
+        val done = assertIs<Inbound.Exchange>(connector.receive(checkNotNull(accepted.reply), NOW))
         assertEquals(Role.WATCHER, checkNotNull(done.secured).localRole)
         assertNull(done.reply)
 
         val frame = checkNotNull(listener.seal(Message.Trigger(5L, TriggerReason.MOTION)))
         assertFalse("MOTION" in frame || "Trigger" in frame)
-        assertEquals(Message.Trigger(5L, TriggerReason.MOTION), assertIs<Inbound.Delivered>(connector.receive(frame)).message)
-        assertIs<Inbound.Dropped>(connector.receive(frame))
-        assertIs<Inbound.Dropped>(listener.receive(frame))
-        assertIs<Inbound.Dropped>(connector.receive(encodeMessage(Message.Disarm(5L))))
-        assertIs<Inbound.Dropped>(connector.receive(hello))
+        assertEquals(Message.Trigger(5L, TriggerReason.MOTION), assertIs<Inbound.Delivered>(connector.receive(frame, NOW)).message)
+        assertIs<Inbound.Dropped>(connector.receive(frame, NOW))
+        assertIs<Inbound.Dropped>(listener.receive(frame, NOW))
+        assertIs<Inbound.Dropped>(connector.receive(encodeMessage(Message.Disarm(5L)), NOW))
+        assertIs<Inbound.Dropped>(connector.receive(hello, NOW))
 
         val back = checkNotNull(connector.seal(Message.Disarm(5L)))
-        assertEquals(Message.Disarm(5L), assertIs<Inbound.Delivered>(listener.receive(back)).message)
+        assertEquals(Message.Disarm(5L), assertIs<Inbound.Delivered>(listener.receive(back, NOW)).message)
     }
 
     @Test
@@ -138,10 +140,10 @@ class SessionCipherTest {
         val laptop = DeviceIdentity.generate()
         val listener = SecureConnection.listener(laptop, Role.GUARDED, ListenerTrust())
 
-        val refused = assertIs<Inbound.Failed>(listener.receive(encodeMessage(Message.Disarm(1L))))
+        val refused = assertIs<Inbound.Failed>(listener.receive(encodeMessage(Message.Disarm(1L)), NOW))
 
         assertEquals(HandshakeFailure.MALFORMED, refused.reason)
-        assertIs<Inbound.Dropped>(listener.receive(encodeMessage(Message.Disarm(1L))))
+        assertIs<Inbound.Dropped>(listener.receive(encodeMessage(Message.Disarm(1L)), NOW))
         assertNull(listener.result)
     }
 

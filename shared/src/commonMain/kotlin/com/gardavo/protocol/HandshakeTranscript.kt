@@ -12,12 +12,13 @@ internal object HandshakeTranscript {
 
     private val sha256: Hasher = CryptographyProvider.Default.get(SHA256).hasher()
 
-    /** The listener signs both ephemeral keys, its identity, and its role. */
+    /** The listener signs both ephemeral keys, its identity, its role, and its name. */
     fun response(
         connectorKey: ByteArray,
         listenerKey: ByteArray,
         listener: DevicePublicKey,
         listenerRole: Role,
+        listenerName: String,
     ): ByteArray =
         hash(
             HANDSHAKE_DOMAIN.encodeToByteArray(),
@@ -26,16 +27,19 @@ internal object HandshakeTranscript {
             listenerKey,
             listener.toByteArray(),
             byteArrayOf(listenerRole.wireTag),
+            nameDigest(listenerName),
         )
 
-    /** Adds the connector's identity and role. The connector signs this hash and both peers derive keys from it. */
+    /** Adds the connector's identity, role, and name. The connector signs this hash and both peers derive keys from it. */
     fun finish(
         connectorKey: ByteArray,
         listenerKey: ByteArray,
         listener: DevicePublicKey,
         listenerRole: Role,
+        listenerName: String,
         connector: DevicePublicKey,
         connectorRole: Role,
+        connectorName: String,
     ): ByteArray =
         hash(
             HANDSHAKE_DOMAIN.encodeToByteArray(),
@@ -44,9 +48,13 @@ internal object HandshakeTranscript {
             listenerKey,
             listener.toByteArray(),
             byteArrayOf(listenerRole.wireTag),
+            nameDigest(listenerName),
             connector.toByteArray(),
             byteArrayOf(connectorRole.wireTag),
+            nameDigest(connectorName),
         )
+
+    private fun nameDigest(name: String): ByteArray = sha256.hashBlocking(name.encodeToByteArray())
 
     private fun hash(vararg parts: ByteArray): ByteArray = sha256.hashBlocking(parts.fold(ByteArray(0)) { all, part -> all + part })
 

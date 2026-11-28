@@ -20,7 +20,8 @@ sealed interface HandshakeMessage {
         val ephemeralKey: String,
         val identityKey: String,
         val role: Role,
-        /** Listener's signature over both fresh keys, its identity, and its role. */
+        val deviceName: String,
+        /** Listener's signature over both fresh keys, its identity, its role, and its name. */
         val signature: String,
     ) : HandshakeMessage
 
@@ -29,6 +30,7 @@ sealed interface HandshakeMessage {
     data class Finish(
         val identityKey: String,
         val role: Role,
+        val deviceName: String,
         val signature: String,
         /** Code that only a holder of the derived session keys can compute. */
         val confirmation: String,
@@ -67,6 +69,9 @@ enum class HandshakeFailure {
 
     // The proof failed, or the token had already been used or withdrawn.
     BAD_TOKEN,
+
+    // The proof matched a token whose time limit had passed.
+    EXPIRED_TOKEN,
 
     SAME_ROLE,
 

@@ -15,6 +15,10 @@ interface Transport {
 
     val secured: StateFlow<Boolean>
 
+    /** Authenticated peer's device name once known, or the code's name while first connecting. */
+    val peerName: StateFlow<String?>
+        get() = noPeerName
+
     /** Latest handshake refusal, cleared when a connection becomes secured. */
     val securityFailure: StateFlow<HandshakeFailure?>
         get() = noSecurityFailure
@@ -26,5 +30,6 @@ interface Transport {
     suspend fun send(message: Message)
 }
 
+private val noPeerName: StateFlow<String?> = MutableStateFlow<String?>(null).asStateFlow()
 private val noTransportError: StateFlow<String?> = MutableStateFlow<String?>(null).asStateFlow()
 private val noSecurityFailure: StateFlow<HandshakeFailure?> = MutableStateFlow<HandshakeFailure?>(null).asStateFlow()

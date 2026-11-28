@@ -38,58 +38,118 @@ class PairingToken private constructor(
  */
 class ListenerTrust(
     knownPeer: DevicePublicKey? = null,
+    knownPeerName: String? = null,
 ) {
     private val lock = Any()
     private var remembered: DevicePublicKey? = knownPeer
+    private var rememberedName: String? = knownPeerName?.takeIf { knownPeer != null }
     private var openToken: PairingToken? = null
+    private var expiredToken: PairingToken? = null
+    private var expiresAtMillis: Long = Long.MAX_VALUE
     private val _pairingOpen = MutableStateFlow(false)
+    private val _pairingExpired = MutableStateFlow(false)
 
     val knownPeer: DevicePublicKey?
         get() = synchronized(lock) { remembered }
 
+    val knownPeerName: String?
+        get() = synchronized(lock) { rememberedName }
+
     /** True while a token can still admit a device, so the code that carries it is worth showing. */
     val pairingOpen: StateFlow<Boolean> = _pairingOpen.asStateFlow()
 
-    fun openPairing(): PairingToken =
-        synchronized(lock) {
+    /** True after an unused open token passes its deadline, until a new code or pairing replaces it. */
+    val pairingExpired: StateFlow<Boolean> = _pairingExpired.asStateFlow()
+
+    fun openPairing(
+        nowMillis: Long,
+        ttlMillis: Long = DEFAULT_PAIRING_TTL_MILLIS,
+    ): PairingToken {
+        require(ttlMillis > 0L) { "A pairing token lifetime must be positive." }
+        return synchronized(lock) {
             PairingToken.generate().also {
                 openToken = it
+                expiredToken = null
+                expiresAtMillis = if (Long.MAX_VALUE - ttlMillis < nowMillis) Long.MAX_VALUE else nowMillis + ttlMillis
+                _pairingExpired.value = false
                 _pairingOpen.value = true
             }
         }
+    }
+
+    /** Marks the open token expired once [nowMillis] reaches its deadline, and returns whether the current code has expired. */
+    fun expireIfDue(nowMillis: Long): Boolean = synchronized(lock) { expireIfDueLocked(nowMillis) }
 
     fun closePairing() {
         synchronized(lock) {
             openToken = null
+            expiredToken = null
             _pairingOpen.value = false
+            _pairingExpired.value = false
         }
     }
 
     fun forgetPeer() {
-        synchronized(lock) { remembered = null }
+        synchronized(lock) {
+            remembered = null
+            rememberedName = null
+        }
     }
 
     /** Returns null on admission. First pairing also invokes [onPaired] inside the trust lock. */
     internal fun admit(
         peer: DevicePublicKey,
+        peerName: String,
         pairingProof: ByteArray?,
         transcript: ByteArray,
+        nowMillis: Long,
         onPaired: () -> Unit,
     ): HandshakeFailure? =
         synchronized(lock) {
             if (pairingProof == null) {
-                return@synchronized if (peer == remembered) null else HandshakeFailure.UNKNOWN_PEER
+                return@synchronized if (peer == remembered) {
+                    rememberedName = peerName
+                    null
+                } else {
+                    HandshakeFailure.UNKNOWN_PEER
+                }
             }
-            val token = openToken ?: return@synchronized HandshakeFailure.BAD_TOKEN
-            if (!constantTimeEquals(token.proofFor(transcript), pairingProof)) {
-                return@synchronized HandshakeFailure.BAD_TOKEN
+            expireIfDueLocked(nowMillis)
+            val active = openToken
+            if (active != null) {
+                if (!constantTimeEquals(active.proofFor(transcript), pairingProof)) {
+                    return@synchronized HandshakeFailure.BAD_TOKEN
+                }
+                openToken = null
+                expiredToken = null
+                _pairingOpen.value = false
+                _pairingExpired.value = false
+                remembered = peer
+                rememberedName = peerName
+                onPaired()
+                return@synchronized null
             }
+            val expired = expiredToken
+            if (expired != null && constantTimeEquals(expired.proofFor(transcript), pairingProof)) {
+                return@synchronized HandshakeFailure.EXPIRED_TOKEN
+            }
+            HandshakeFailure.BAD_TOKEN
+        }
+
+    private fun expireIfDueLocked(nowMillis: Long): Boolean {
+        val active = openToken
+        if (active != null && nowMillis >= expiresAtMillis) {
+            expiredToken = active
             openToken = null
             _pairingOpen.value = false
-            remembered = peer
-            onPaired()
-            null
+            _pairingExpired.value = true
         }
+        return _pairingExpired.value
+    }
+
+    companion object {
+        const val DEFAULT_PAIRING_TTL_MILLIS: Long = 5 * 60_000L
+    }
 }
 
 sealed interface PeerExpectation {

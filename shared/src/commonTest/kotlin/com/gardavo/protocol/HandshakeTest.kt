@@ -10,17 +10,23 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val NOW = 1_000L
+
 class HandshakeTest {
     private val laptop = DeviceIdentity.generate()
     private val phone = DeviceIdentity.generate()
     private val stranger = DeviceIdentity.generate()
 
     @Test
-    fun firstPairingAgreesOnDirectionalKeysAndOppositeRolesAndRemembersThePeer() {
+    fun firstPairingAgreesOnDirectionalKeysOppositeRolesAndSignedDeviceNames() {
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(NOW)
 
-        val outcome = exchange(pairingConnector(phone, token), ListenerHandshake(laptop, Role.GUARDED, trust))
+        val outcome =
+            exchange(
+                pairingConnector(phone, token, deviceName = "Pixel 8"),
+                ListenerHandshake(laptop, Role.GUARDED, trust, deviceName = "ThinkPad"),
+            )
         val onPhone = outcome.connector.result()
         val onLaptop = outcome.listener.result()
 
@@ -33,15 +39,18 @@ class HandshakeTest {
         assertEquals(Role.WATCHER, onLaptop.peerRole)
         assertEquals(laptop.publicKey, onPhone.peerIdentity)
         assertEquals(phone.publicKey, onLaptop.peerIdentity)
+        assertEquals("ThinkPad", onPhone.peerName)
+        assertEquals("Pixel 8", onLaptop.peerName)
         assertTrue(onPhone.newlyPaired && onLaptop.newlyPaired)
         assertEquals(phone.publicKey, trust.knownPeer)
+        assertEquals("Pixel 8", trust.knownPeerName)
         assertFalse(trust.pairingOpen.value)
     }
 
     @Test
     fun connectorTakesTheGuardedRoleWhenTheListenerIsTheWatcher() {
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(NOW)
 
         val outcome = exchange(pairingConnector(phone, token), ListenerHandshake(laptop, Role.WATCHER, trust))
 
@@ -52,7 +61,7 @@ class HandshakeTest {
     @Test
     fun rememberedPeersReconnectWithoutATokenAndNoTwoConnectionsShareAKey() {
         val trust = ListenerTrust()
-        val first = exchange(pairingConnector(phone, trust.openPairing()), ListenerHandshake(laptop, Role.GUARDED, trust))
+        val first = exchange(pairingConnector(phone, trust.openPairing(NOW)), ListenerHandshake(laptop, Role.GUARDED, trust))
         val second = exchange(knownConnector(phone), ListenerHandshake(laptop, Role.GUARDED, trust))
         val swapped = exchange(knownConnector(phone), ListenerHandshake(laptop, Role.WATCHER, trust))
 
@@ -81,8 +90,8 @@ class HandshakeTest {
     fun substitutedListenerIdentityOrExchangeKeyIsRefused() {
         val trust = ListenerTrust()
         val impostorTrust = ListenerTrust()
-        val token = trust.openPairing()
-        impostorTrust.openPairing()
+        val token = trust.openPairing(NOW)
+        impostorTrust.openPairing(NOW)
 
         val impostor = exchange(pairingConnector(phone, token), ListenerHandshake(stranger, Role.GUARDED, impostorTrust))
         assertEquals(HandshakeFailure.UNEXPECTED_PEER, impostor.connector.failure())
@@ -111,7 +120,7 @@ class HandshakeTest {
     @Test
     fun wrongTokenIsRefusedAndTheRealCodeStillWorks() {
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(NOW)
 
         val guess = exchange(pairingConnector(stranger, PairingToken.generate()), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(HandshakeFailure.BAD_TOKEN, guess.listener.failure())
@@ -126,19 +135,19 @@ class HandshakeTest {
     @Test
     fun usedOrWithdrawnTokenCannotPairAnotherDevice() {
         val trust = ListenerTrust()
-        val token = trust.openPairing()
+        val token = trust.openPairing(NOW)
         exchange(pairingConnector(phone, token), ListenerHandshake(laptop, Role.GUARDED, trust)).listener.result()
 
         val reuse = exchange(pairingConnector(stranger, token), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(HandshakeFailure.BAD_TOKEN, reuse.listener.failure())
         assertEquals(phone.publicKey, trust.knownPeer)
 
-        val withdrawn = trust.openPairing()
+        val withdrawn = trust.openPairing(NOW)
         trust.closePairing()
         val late = exchange(pairingConnector(stranger, withdrawn), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(HandshakeFailure.BAD_TOKEN, late.listener.failure())
 
-        val replaced = trust.openPairing()
+        val replaced = trust.openPairing(NOW)
         val stale = exchange(pairingConnector(stranger, withdrawn), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertEquals(HandshakeFailure.BAD_TOKEN, stale.listener.failure())
         assertEquals(phone.publicKey, trust.knownPeer)
@@ -148,6 +157,98 @@ class HandshakeTest {
         val newPhone = exchange(pairingConnector(stranger, replaced), ListenerHandshake(laptop, Role.GUARDED, trust))
         assertTrue(newPhone.listener.result().newlyPaired)
         assertEquals(stranger.publicKey, trust.knownPeer)
+    }
+
+    @Test
+    fun expiredPairingTokenIsRefusedWithExpiredTokenWhileWrongOrUsedTokensStayBadToken() {
+        val trust = ListenerTrust()
+        val usedToken = trust.openPairing(nowMillis = 1_000L, ttlMillis = 60_000L)
+        val beforeDeadline =
+            exchange(
+                pairingConnector(phone, usedToken),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                listenerNowMillis = 60_999L,
+            )
+        assertEquals(phone.publicKey, beforeDeadline.listener.result().peerIdentity)
+
+        val reuseAfterDeadline =
+            exchange(
+                pairingConnector(stranger, usedToken),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                listenerNowMillis = 120_000L,
+            )
+        assertEquals(HandshakeFailure.BAD_TOKEN, reuseAfterDeadline.listener.failure())
+
+        val expiringToken = trust.openPairing(nowMillis = 1_000L, ttlMillis = 60_000L)
+        val wrongGuessAtDeadline =
+            exchange(
+                pairingConnector(stranger, PairingToken.generate()),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                listenerNowMillis = 61_000L,
+            )
+        assertEquals(HandshakeFailure.BAD_TOKEN, wrongGuessAtDeadline.listener.failure())
+        assertFalse(trust.pairingOpen.value)
+        assertTrue(trust.pairingExpired.value)
+
+        val genuineExpired =
+            exchange(
+                pairingConnector(stranger, expiringToken),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                listenerNowMillis = 61_000L,
+            )
+        assertEquals(HandshakeFailure.EXPIRED_TOKEN, genuineExpired.listener.failure())
+        assertEquals(HandshakeFailure.EXPIRED_TOKEN, genuineExpired.connector.failure())
+        assertEquals(phone.publicKey, trust.knownPeer)
+
+        val freshToken = trust.openPairing(nowMillis = 61_000L, ttlMillis = 60_000L)
+        assertFalse(trust.pairingExpired.value)
+        assertTrue(trust.pairingOpen.value)
+        val freshOutcome =
+            exchange(
+                pairingConnector(stranger, freshToken),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                listenerNowMillis = 90_000L,
+            )
+        assertEquals(stranger.publicKey, freshOutcome.listener.result().peerIdentity)
+    }
+
+    @Test
+    fun tamperedOrMalformedDeviceNameInHandshakeIsRefused() {
+        val trust = ListenerTrust(knownPeer = phone.publicKey)
+
+        val tamperedResponseName =
+            exchange(
+                knownConnector(phone),
+                ListenerHandshake(laptop, Role.GUARDED, trust, deviceName = "ThinkPad"),
+                toConnector = { if (it is HandshakeMessage.Response) it.copy(deviceName = "Impostor") else it },
+            )
+        assertEquals(HandshakeFailure.BAD_SIGNATURE, tamperedResponseName.connector.failure())
+
+        val tamperedFinishName =
+            exchange(
+                knownConnector(phone, deviceName = "Pixel 8"),
+                ListenerHandshake(laptop, Role.GUARDED, trust),
+                toListener = { if (it is HandshakeMessage.Finish) it.copy(deviceName = "Impostor") else it },
+            )
+        assertEquals(HandshakeFailure.BAD_SIGNATURE, tamperedFinishName.listener.failure())
+
+        for (invalid in listOf("", " leading", "line\nbreak", "A".repeat(MAX_DEVICE_NAME_BYTES + 1))) {
+            val badResponse =
+                exchange(
+                    knownConnector(phone),
+                    ListenerHandshake(laptop, Role.GUARDED, trust),
+                    toConnector = { if (it is HandshakeMessage.Response) it.copy(deviceName = invalid) else it },
+                )
+            assertEquals(HandshakeFailure.MALFORMED, badResponse.connector.failure())
+
+            val badFinish =
+                exchange(
+                    knownConnector(phone),
+                    ListenerHandshake(laptop, Role.GUARDED, trust),
+                    toListener = { if (it is HandshakeMessage.Finish) it.copy(deviceName = invalid) else it },
+                )
+            assertEquals(HandshakeFailure.MALFORMED, badFinish.listener.failure())
+        }
     }
 
     @Test
@@ -243,8 +344,10 @@ class HandshakeTest {
                                     listenerKey = response!!.ephemeralKey.hexToByteArray(),
                                     listener = laptop.publicKey,
                                     listenerRole = Role.GUARDED,
+                                    listenerName = response.deviceName,
                                     connector = stranger.publicKey,
                                     connectorRole = message.role,
+                                    connectorName = message.deviceName,
                                 )
                             message.copy(
                                 identityKey = stranger.publicKey.encodeToHex(),
@@ -269,28 +372,28 @@ class HandshakeTest {
         fun listener() = ListenerHandshake(laptop, Role.GUARDED, trust)
         val hello = knownConnector(phone).start()
 
-        assertEquals(HandshakeFailure.UNSUPPORTED_VERSION, listener().receive(hello.copy(version = 2)).failure())
-        assertEquals(HandshakeFailure.MALFORMED, listener().receive(hello.copy(ephemeralKey = "zz")).failure())
+        assertEquals(HandshakeFailure.UNSUPPORTED_VERSION, listener().receive(hello.copy(version = 2), NOW).failure())
+        assertEquals(HandshakeFailure.MALFORMED, listener().receive(hello.copy(ephemeralKey = "zz"), NOW).failure())
         assertEquals(
             HandshakeFailure.MALFORMED,
-            listener().receive(hello.copy(ephemeralKey = "04" + hello.ephemeralKey.drop(2))).failure(),
+            listener().receive(hello.copy(ephemeralKey = "04" + hello.ephemeralKey.drop(2)), NOW).failure(),
         )
         assertEquals(
             HandshakeFailure.UNEXPECTED_MESSAGE,
-            listener().receive(HandshakeMessage.Accepted("00")).failure(),
+            listener().receive(HandshakeMessage.Accepted("00"), NOW).failure(),
         )
 
         val repeated = listener()
-        assertIs<HandshakeStep.Send>(repeated.receive(hello))
-        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, repeated.receive(hello).failure())
-        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, repeated.receive(hello).failure())
+        assertIs<HandshakeStep.Send>(repeated.receive(hello, NOW))
+        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, repeated.receive(hello, NOW).failure())
+        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, repeated.receive(hello, NOW).failure())
 
         val connector = knownConnector(phone)
         val used = listener()
         val outcome = exchange(connector, used)
         outcome.connector.result()
         assertFailsWith<IllegalStateException> { connector.start() }
-        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, used.receive(hello).failure())
+        assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, used.receive(hello, NOW).failure())
 
         val early = knownConnector(phone)
         assertEquals(HandshakeFailure.UNEXPECTED_MESSAGE, early.receive(HandshakeMessage.Accepted("00")).failure())
@@ -311,11 +414,12 @@ class HandshakeTest {
         val messages =
             listOf(
                 HandshakeMessage.Hello(HANDSHAKE_VERSION, "02ab"),
-                HandshakeMessage.Response("02ab", "03cd", Role.GUARDED, "ef"),
-                HandshakeMessage.Finish("03cd", Role.WATCHER, "ef", "01", pairingProof = "23"),
-                HandshakeMessage.Finish("03cd", Role.WATCHER, "ef", "01"),
+                HandshakeMessage.Response("02ab", "03cd", Role.GUARDED, "ThinkPad", "ef"),
+                HandshakeMessage.Finish("03cd", Role.WATCHER, "Pixel 8", "ef", "01", pairingProof = "23"),
+                HandshakeMessage.Finish("03cd", Role.WATCHER, "Pixel 8", "ef", "01"),
                 HandshakeMessage.Accepted("45"),
                 HandshakeMessage.Rejected(HandshakeFailure.BAD_TOKEN),
+                HandshakeMessage.Rejected(HandshakeFailure.EXPIRED_TOKEN),
             )
 
         messages.forEach { assertEquals(it, decodeHandshakeMessage(encodeHandshakeMessage(it))) }
@@ -337,9 +441,13 @@ class HandshakeTest {
     private fun pairingConnector(
         device: DeviceIdentity,
         token: PairingToken,
-    ) = ConnectorHandshake(device, PeerExpectation.FirstPairing(laptop.publicKey, token))
+        deviceName: String = DEFAULT_DEVICE_NAME,
+    ) = ConnectorHandshake(device, PeerExpectation.FirstPairing(laptop.publicKey, token), deviceName = deviceName)
 
-    private fun knownConnector(device: DeviceIdentity) = ConnectorHandshake(device, PeerExpectation.KnownPeer(laptop.publicKey))
+    private fun knownConnector(
+        device: DeviceIdentity,
+        deviceName: String = DEFAULT_DEVICE_NAME,
+    ) = ConnectorHandshake(device, PeerExpectation.KnownPeer(laptop.publicKey), deviceName = deviceName)
 
     private fun freshExchangeKey(): String = EphemeralKey.generate().publicBytes.toHexString()
 
@@ -353,6 +461,7 @@ class HandshakeTest {
     private fun exchange(
         connector: ConnectorHandshake,
         listener: ListenerHandshake,
+        listenerNowMillis: Long = NOW,
         toListener: (HandshakeMessage) -> HandshakeMessage = { it },
         toConnector: (HandshakeMessage) -> HandshakeMessage = { it },
     ): Outcome {
@@ -360,7 +469,7 @@ class HandshakeTest {
         var listenerStep: HandshakeStep? = null
         var outbound: HandshakeMessage? = connector.start()
         while (outbound != null) {
-            val atListener = listener.receive(overTheWire(toListener(outbound)))
+            val atListener = listener.receive(overTheWire(toListener(outbound)), nowMillis = listenerNowMillis)
             listenerStep = atListener
             val inbound = atListener.nextMessage() ?: break
             val atConnector = connector.receive(overTheWire(toConnector(inbound)))
