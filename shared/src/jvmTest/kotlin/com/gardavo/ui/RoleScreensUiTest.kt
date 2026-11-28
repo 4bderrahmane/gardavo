@@ -24,6 +24,9 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.SystemTimeProvider
+import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.PairingToken
 import com.gardavo.relay.gardavoRelay
 import com.gardavo.sensors.SimulatedSensors
@@ -68,11 +71,13 @@ class RoleScreensUiTest {
             assertFalse(watch.shows("Disarm not confirmed"))
 
             guard.chooseCountdown("3s")
-            guard.await("Watcher verified")
+            guard.await("Watcher verified: Pixel 8")
             guard.type("Session PIN", "4826")
             guard.click("Arm in 3s")
             guard.await("Arming")
             guard.await("This device is armed")
+            guard.await("Connected (Pixel 8)")
+            watch.await("Guard: ThinkPad")
             watch.await("Guard is armed")
             watch.await("Last heartbeat")
 
@@ -158,8 +163,9 @@ class RoleScreensUiTest {
         embeddedServer(CIO, host = "127.0.0.1", port = port, module = Application::gardavoRelay).start(wait = false)
 
     @Test
-    fun malformedCodeWrongTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() =
-        runTwoDeviceUiTest { guard, watch, guardController, _ ->
+    fun malformedCodeWrongOrExpiredTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() {
+        var now = 1_000L
+        runTwoDeviceUiTest(timeProvider = { now }) { guard, watch, guardController, _ ->
             guard.click("Guard this device")
             guard.await("Listening on")
             val pairing = assertNotNull(guardController.pairingDetails.value)
@@ -188,12 +194,27 @@ class RoleScreensUiTest {
             watch.click("Retry")
             watch.await("Connection error:")
 
+            now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
             watch.type(CODE_LABEL, pairing.toPairingCode())
+            watch.click("Connect")
+            watch.await("Pairing code expired")
+            guard.await("Rejected a device with an expired code")
+            assertFalse(guard.showsQrCode())
+            assertTrue(watch.shows("Pair with a code"))
+            assertTrue(watch.shows("Retry"))
+
+            guard.click("New code")
+            guard.await("Listening on")
+            assertTrue(guard.showsQrCode())
+            val freshCode = assertNotNull(guardController.pairingDetails.value).toPairingCode()
+            watch.type(CODE_LABEL, freshCode)
             watch.click("Connect")
             watch.await("Waiting for the guard to arm")
             watch.await("Connected and verified")
-            guard.await("Watcher verified")
+            watch.await("Guard: ThinkPad")
+            guard.await("Watcher verified: Pixel 8")
         }
+    }
 
     @Test
     fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() =
@@ -210,9 +231,10 @@ class RoleScreensUiTest {
             guard.type(CODE_LABEL, code)
             guard.click("Connect")
             guard.await("Set up the guard")
-            guard.await("Watcher verified")
+            guard.await("Watcher verified: Pixel 8")
             watch.await("Waiting for the guard to arm")
             watch.await("Connected and verified")
+            watch.await("Guard: ThinkPad")
             assertFalse(watch.showsQrCode())
 
             guard.chooseCountdown("3s")
@@ -228,6 +250,39 @@ class RoleScreensUiTest {
             guard.await("Pair with a code")
             watch.await("Paired. Waiting for the guarded device to reconnect")
         }
+
+    @Test
+    fun watcherCodeExpiresOnItsOwnAndOnlyANewCodePairsTheGuard() {
+        var now = 1_000L
+        runTwoDeviceUiTest(timeProvider = { now }) { guard, watch, _, watchController ->
+            watch.click("Watch the other device")
+            watch.await("Listening on")
+            assertTrue(watch.showsQrCode())
+            val expiredCode = assertNotNull(watchController.pairingDetails.value).toPairingCode()
+
+            now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
+            watch.await("This pairing code has expired")
+            assertTrue(watch.shows("Pairing code expired"))
+            assertFalse(watch.showsQrCode())
+
+            guard.click("Enter a pairing code")
+            guard.type(CODE_LABEL, expiredCode)
+            guard.click("Connect")
+            guard.await("Pairing code expired")
+            watch.await("Rejected a device with an expired code")
+
+            watch.click("New code")
+            watch.await("Listening on")
+            assertTrue(watch.showsQrCode())
+            val freshCode = assertNotNull(watchController.pairingDetails.value).toPairingCode()
+            guard.click("Change code")
+            guard.await("Pair with a code")
+            guard.type(CODE_LABEL, freshCode)
+            guard.click("Connect")
+            guard.await("Watcher verified: Pixel 8")
+            watch.await("Guard: ThinkPad")
+        }
+    }
 
     @Test
     fun watcherShowsDisconnectedLinkThenLinkLostAlarmWhenTheGuardedDeviceVanishes() =
@@ -316,6 +371,7 @@ class RoleScreensUiTest {
     }
 
     private fun runTwoDeviceUiTest(
+        timeProvider: TimeProvider = SystemTimeProvider,
         block: ComposeUiTest.(
             guard: Pane,
             watch: Pane,
@@ -328,14 +384,18 @@ class RoleScreensUiTest {
                 sensors = SimulatedSensors().apply { setPower(true) },
                 alarmPlayer = SilentAlarmPlayer,
                 lanAddressProvider = { PairingDetails.DEFAULT_HOST },
+                timeProvider = timeProvider,
                 requestedServerPort = 0,
+                deviceNameProvider = { "ThinkPad" },
             )
         val watchController =
             AppSessionController(
                 sensors = SimulatedSensors(),
                 alarmPlayer = SilentAlarmPlayer,
                 lanAddressProvider = { PairingDetails.DEFAULT_HOST },
+                timeProvider = timeProvider,
                 requestedServerPort = 0,
+                deviceNameProvider = { "Pixel 8" },
             )
         try {
             setContent {

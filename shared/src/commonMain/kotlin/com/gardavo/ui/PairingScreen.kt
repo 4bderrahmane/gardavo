@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.gardavo.engine.Role
 import com.gardavo.platform.CodeScanner
 import com.gardavo.platform.UnavailableCodeScanner
+import com.gardavo.protocol.HandshakeFailure
 
 /**
  * Reads the pairing code another device shows, with the camera where there is one and as text everywhere.
@@ -43,6 +44,8 @@ fun PairingScreen(
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
     peerAuthFailed: Boolean = false,
+    securityFailure: HandshakeFailure? = null,
+    peerName: String? = null,
     codeError: String? = null,
     connectionError: String? = null,
     connectingTo: String? = null,
@@ -80,7 +83,7 @@ fun PairingScreen(
                 }
 
                 peer != null && peerAuthFailed -> {
-                    ErrorText(authenticationFailedText(peer))
+                    ErrorText(authenticationFailedText(peer, peerName, securityFailure))
                 }
 
                 peer != null && unreachable -> {
@@ -89,15 +92,21 @@ fun PairingScreen(
                 }
 
                 peerConnected && peerVerified -> {
-                    StatusLine("Verified", Tone.SUCCESS)
+                    StatusLine(if (peerName != null) "Verified: $peerName" else "Verified", Tone.SUCCESS)
                 }
 
                 peerConnected -> {
-                    StatusLine("Exchanging keys…", Tone.NEUTRAL)
+                    StatusLine(
+                        if (peerName != null) "Exchanging keys with $peerName…" else "Exchanging keys…",
+                        Tone.NEUTRAL,
+                    )
                 }
 
                 connectingTo != null -> {
-                    StatusLine("Connecting to $connectingTo…", Tone.NEUTRAL)
+                    StatusLine(
+                        if (peerName != null) "Connecting to $peerName ($connectingTo)…" else "Connecting to $connectingTo…",
+                        Tone.NEUTRAL,
+                    )
                 }
             }
         }

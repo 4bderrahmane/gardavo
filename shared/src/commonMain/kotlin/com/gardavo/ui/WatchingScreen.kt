@@ -14,6 +14,8 @@ fun WatchingScreen(
     state: WatcherState,
     currentTimeMillis: Long,
     config: GuardConfig,
+    /** Authenticated name of the guarded device, when paired through a session controller. */
+    guardName: String? = null,
     /** Where the guarded device listens, when this watcher connected to it. Null when the guard connects here. */
     guardAddress: String? = null,
     peerConnected: Boolean = false,
@@ -34,13 +36,20 @@ fun WatchingScreen(
             guardAddress == null -> "Disconnected. Waiting for the guard to reconnect…" to Tone.DANGER
             else -> "Disconnected. Reconnecting…" to Tone.DANGER
         }
+    val subtitle =
+        when {
+            guardName != null && guardAddress != null -> "Guard: $guardName ($guardAddress)"
+            guardName != null -> "Guard: $guardName"
+            guardAddress != null -> "Guard at $guardAddress"
+            else -> null
+        }
 
     // Back must never stop a watch by accident. While one runs, the platform takes back, and only Leave ends it.
     val watchRunning = state != WatcherState.NotWatching || remoteDisarmPending
     SystemBackHandler(enabled = onBack != null && !watchRunning) { onBack?.invoke() }
 
     ScreenColumn {
-        ScreenHeader(title = "Watcher", subtitle = guardAddress?.let { "Guard at $it" }) {
+        ScreenHeader(title = "Watcher", subtitle = subtitle) {
             if (onChangeCode != null) SecondaryButton("Change code", onClick = onChangeCode)
             if (onBack != null) SecondaryButton("Leave", onClick = onBack)
         }

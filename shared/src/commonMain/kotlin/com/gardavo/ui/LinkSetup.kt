@@ -3,6 +3,7 @@ package com.gardavo.ui
 import com.gardavo.engine.Role
 import com.gardavo.platform.CodeScanner
 import com.gardavo.platform.UnavailableCodeScanner
+import com.gardavo.protocol.ListenerTrust
 import com.gardavo.session.LinkSide
 import com.gardavo.transport.PairingDetails
 import com.gardavo.transport.RelayEndpoint
@@ -14,6 +15,12 @@ class LinkSetup(
     val pairingDetails: PairingDetails?,
     /** Listener only: the code on screen can still admit a device. */
     val pairingCodeOpen: Boolean = false,
+    /** Listener only: the code passed its time limit before any device used it. */
+    val pairingCodeExpired: Boolean = false,
+    /** Listener only: how long a new code can admit a device. */
+    val pairingCodeTtlMillis: Long = ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS,
+    /** Authenticated name of the paired peer, or the name in the code while first connecting. */
+    val peerName: String? = null,
     val serverReady: Boolean = false,
     val setupError: String? = null,
     /** Relay listener only: why the relay is not holding this device's room. The transport keeps retrying. */

@@ -79,6 +79,8 @@ fun App(
     val codeEntryOpen by controller.codeEntryOpen.collectAsState()
     val linkSide by controller.linkSide.collectAsState()
     val pairingCodeOpen by controller.pairingCodeOpen.collectAsState()
+    val pairingCodeExpired by controller.pairingCodeExpired.collectAsState()
+    val peerName by controller.peerName.collectAsState()
     val settingsOpen by controller.settingsOpen.collectAsState()
     val settings by controller.config.collectAsState()
     val settingsError by controller.settingsError.collectAsState()
@@ -104,6 +106,9 @@ fun App(
                 side = side,
                 pairingDetails = pairingDetails,
                 pairingCodeOpen = pairingCodeOpen,
+                pairingCodeExpired = pairingCodeExpired,
+                pairingCodeTtlMillis = controller.pairingCodeTtlMillis,
+                peerName = peerName,
                 serverReady = serverReady,
                 setupError = setupError,
                 relayError = relayError,

@@ -25,6 +25,7 @@ fun ArmedScreen(
     triggers: Set<TriggerReason> = GuardConfig.GUARD_TRIGGERS,
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
+    watcherName: String? = null,
     onInteraction: () -> Unit = {},
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -47,9 +48,17 @@ fun ArmedScreen(
         }
     val (watcher, watcherTone) =
         when {
-            peerConnected && peerVerified -> "Connected" to Tone.SUCCESS
-            peerConnected -> "Verifying…" to Tone.NEUTRAL
-            else -> "Not connected" to Tone.WARNING
+            peerConnected && peerVerified -> {
+                (if (watcherName != null) "Connected ($watcherName)" else "Connected") to Tone.SUCCESS
+            }
+
+            peerConnected -> {
+                "Verifying…" to Tone.NEUTRAL
+            }
+
+            else -> {
+                "Not connected" to Tone.WARNING
+            }
         }
 
     // Back counts as touching the screen, so it opens the PIN prompt instead of leaving the app.

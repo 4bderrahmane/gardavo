@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.Role
+import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.session.LinkSide
 import com.gardavo.transport.PairingDetails
 import com.gardavo.transport.RelayEndpoint
@@ -31,16 +32,25 @@ internal fun PeerLinkSection(
     peerConnected: Boolean,
     peerVerified: Boolean,
     peerAuthFailed: Boolean,
+    securityFailure: HandshakeFailure? = null,
     connectionError: String?,
 ) {
     when (link?.side) {
-        LinkSide.LISTENER -> ListenerLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed)
-        LinkSide.CONNECTOR -> ConnectorLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, connectionError)
-        null -> PeerStatusSection(peer, peerConnected, peerVerified)
+        LinkSide.LISTENER -> {
+            ListenerLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, securityFailure)
+        }
+
+        LinkSide.CONNECTOR -> {
+            ConnectorLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, securityFailure, connectionError)
+        }
+
+        null -> {
+            PeerStatusSection(peer, peerConnected, peerVerified)
+        }
     }
 }
 
-/** Shows this device's pairing code as a QR code and as text until a device has used it. */
+/** Shows this device's pairing code as a QR code and as text until a device has used it or it expires. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListenerLinkSection(
@@ -49,8 +59,10 @@ internal fun ListenerLinkSection(
     peerConnected: Boolean,
     peerVerified: Boolean,
     peerAuthFailed: Boolean,
+    securityFailure: HandshakeFailure? = null,
 ) {
     val details = link.pairingDetails
+    val pairedName = link.peerName
     var revealCode by rememberSaveable { mutableStateOf(false) }
     var codeCopied by rememberSaveable(details) { mutableStateOf(false) }
     val clipboardManager = LocalClipboardManager.current
@@ -61,17 +73,57 @@ internal fun ListenerLinkSection(
 
     val (status, tone) =
         when {
-            relayFailure != null -> "Relay unavailable. Retrying…" to Tone.DANGER
-            listenerFailed -> "Listener failed to start" to Tone.DANGER
-            peerConnected && peerVerified -> "${peer.deviceTitle()} verified. The link is encrypted." to Tone.SUCCESS
-            peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
-            peerConnected -> "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
-            viaRelay && !link.serverReady -> "Connecting to the relay…" to Tone.NEUTRAL
-            details?.relay != null && link.pairingCodeOpen -> "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
-            details != null && !link.serverReady -> "Starting the listener…" to Tone.NEUTRAL
-            details != null && link.pairingCodeOpen -> "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
-            details != null -> "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
-            else -> "No ${peer.deviceName()} connected" to Tone.WARNING
+            relayFailure != null -> {
+                "Relay unavailable. Retrying…" to Tone.DANGER
+            }
+
+            listenerFailed -> {
+                "Listener failed to start" to Tone.DANGER
+            }
+
+            peerConnected && peerVerified -> {
+                verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
+            }
+
+            peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> {
+                "Rejected a device with an expired code" to Tone.DANGER
+            }
+
+            peerAuthFailed -> {
+                "Rejected a device with a wrong or used code" to Tone.DANGER
+            }
+
+            peerConnected -> {
+                "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
+            }
+
+            viaRelay && !link.serverReady -> {
+                "Connecting to the relay…" to Tone.NEUTRAL
+            }
+
+            details?.relay != null && link.pairingCodeOpen -> {
+                "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
+            }
+
+            details != null && !link.serverReady -> {
+                "Starting the listener…" to Tone.NEUTRAL
+            }
+
+            details != null && link.pairingCodeOpen -> {
+                "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
+            }
+
+            details != null && link.pairingCodeExpired -> {
+                "Pairing code expired" to Tone.WARNING
+            }
+
+            details != null -> {
+                "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
+            }
+
+            else -> {
+                "No ${peer.deviceName()} connected" to Tone.WARNING
+            }
         }
 
     Section(title = peer.deviceTitle()) {
@@ -81,7 +133,7 @@ internal fun ListenerLinkSection(
             val code = details.toPairingCode()
             Hint(
                 "Scan this code with the ${peer.deviceName()}, or enter its text there. It admits only the first " +
-                    "device that uses it.",
+                    "device that uses it, and expires after ${pairingLifetimeText(link.pairingCodeTtlMillis)}.",
             )
             QrCodeImage(
                 text = code,
@@ -94,9 +146,12 @@ internal fun ListenerLinkSection(
             if (!viaRelay && details.host == PairingDetails.DEFAULT_HOST) {
                 ErrorText("No network address was found, so only a device on this machine can connect.")
             }
+        } else if (details != null && link.pairingCodeExpired && !peerConnected) {
+            Hint("This pairing code has expired. Press New code to show a fresh one.")
         } else if (details != null && !link.pairingCodeOpen && !peerConnected) {
+            val usedBy = pairedName?.let { " by $it" }.orEmpty()
             Hint(
-                "The code has been used. The paired ${peer.deviceName()} reconnects on its own. A new code " +
+                "The code has been used$usedBy. The paired ${peer.deviceName()} reconnects on its own. A new code " +
                     "forgets it and pairs another device.",
             )
         }
@@ -126,7 +181,7 @@ internal fun ListenerLinkSection(
             }
         }
 
-        if (link.onChangeNetwork != null && link.pairingCodeOpen) {
+        if (link.onChangeNetwork != null && (link.pairingCodeOpen || link.pairingCodeExpired)) {
             RelayNetworkChoice(viaRelay, link.onChangeNetwork)
         }
         // A restart would replace the room and the pairing token, so a relay failure only reports and keeps retrying.
@@ -190,24 +245,27 @@ internal fun ConnectorLinkSection(
     peerConnected: Boolean,
     peerVerified: Boolean,
     peerAuthFailed: Boolean,
+    securityFailure: HandshakeFailure? = null,
     connectionError: String?,
 ) {
     val unreachable = connectionError != null && !peerConnected
+    val peerName = link.peerName ?: link.pairingDetails?.listenerName
     val address = link.pairingDetails?.let { "${it.host}:${it.port}" }
     val (status, tone) =
         when {
-            peerConnected && peerVerified -> "${peer.deviceTitle()} verified. The link is encrypted." to Tone.SUCCESS
+            peerConnected && peerVerified -> verifiedPeerStatus(peer, peerName) to Tone.SUCCESS
+            peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Pairing code expired" to Tone.DANGER
             peerAuthFailed -> "Authentication failed" to Tone.DANGER
             unreachable -> "Cannot reach the ${peer.deviceName()}" to Tone.DANGER
-            peerConnected -> "Exchanging keys…" to Tone.NEUTRAL
-            address != null -> "Connecting to $address…" to Tone.NEUTRAL
+            peerConnected -> (if (peerName != null) "Exchanging keys with $peerName…" else "Exchanging keys…") to Tone.NEUTRAL
+            address != null -> (if (peerName != null) "Connecting to $peerName ($address)…" else "Connecting to $address…") to Tone.NEUTRAL
             else -> "Not connected" to Tone.WARNING
         }
 
     Section(title = peer.deviceTitle()) {
         StatusLine(text = status, tone = tone)
         if (peerAuthFailed) {
-            ErrorText(authenticationFailedText(peer))
+            ErrorText(authenticationFailedText(peer, peerName, securityFailure))
         } else if (unreachable) {
             ErrorText("Connection error: $connectionError")
             Hint(unreachableHint(peer, link.pairingDetails?.relay != null))
@@ -235,9 +293,38 @@ private fun PeerStatusSection(
     }
 }
 
-internal fun authenticationFailedText(peer: Role): String =
-    "Authentication failed: the ${peer.deviceName()} refused this code, or it is not the device the code " +
-        "names. A code works once, so show a new one there and read it again."
+/** Whole minutes read as minutes, anything shorter or uneven as seconds, rounded up. */
+internal fun pairingLifetimeText(ttlMillis: Long): String {
+    val minutes = ttlMillis / 60_000L
+    if (minutes > 0 && ttlMillis % 60_000L == 0L) return if (minutes == 1L) "1 minute" else "$minutes minutes"
+    val seconds = (ttlMillis + 999L) / 1_000L
+    return if (seconds == 1L) "1 second" else "$seconds seconds"
+}
+
+internal fun verifiedPeerStatus(
+    peer: Role,
+    peerName: String?,
+): String =
+    if (peerName != null) {
+        "${peer.deviceTitle()} verified: $peerName. The link is encrypted."
+    } else {
+        "${peer.deviceTitle()} verified. The link is encrypted."
+    }
+
+internal fun authenticationFailedText(
+    peer: Role,
+    peerName: String? = null,
+    failure: HandshakeFailure? = null,
+): String {
+    val namedPeer = peerName?.let { "${peer.deviceName()} ($it)" } ?: peer.deviceName()
+    return if (failure == HandshakeFailure.EXPIRED_TOKEN) {
+        "Pairing code expired: the $namedPeer refused this code because its time limit passed. " +
+            "Show a new code there and read it again."
+    } else {
+        "Authentication failed: the $namedPeer refused this code, or it is not the device the code " +
+            "names. A code works once, so show a new one there and read it again."
+    }
+}
 
 internal fun unreachableHint(
     peer: Role,

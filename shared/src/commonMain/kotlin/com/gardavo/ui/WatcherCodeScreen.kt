@@ -2,6 +2,7 @@ package com.gardavo.ui
 
 import androidx.compose.runtime.Composable
 import com.gardavo.engine.Role
+import com.gardavo.protocol.HandshakeFailure
 
 /** The watcher's pairing code, shown until the device to be guarded has read it and the link is up. */
 @Composable
@@ -10,6 +11,7 @@ fun WatcherCodeScreen(
     peerConnected: Boolean,
     peerVerified: Boolean,
     peerAuthFailed: Boolean,
+    securityFailure: HandshakeFailure? = null,
     onOpenSettings: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
@@ -30,6 +32,7 @@ fun WatcherCodeScreen(
             peerConnected = peerConnected,
             peerVerified = peerVerified,
             peerAuthFailed = peerAuthFailed,
+            securityFailure = securityFailure,
         )
 
         Hint("Set the PIN and arm on the guarded device. This screen keeps watch once it has paired.")

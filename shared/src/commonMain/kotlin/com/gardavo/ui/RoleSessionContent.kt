@@ -36,6 +36,7 @@ fun GuardedRoleContent(
     val peerConnected by transport.connected.collectAsState()
     val peerVerified by runtime.peerVerified.collectAsState()
     val peerAuthFailed by runtime.peerAuthFailed.collectAsState()
+    val securityFailure by transport.securityFailure.collectAsState()
     val audioAvailable by runtime.audioAvailable.collectAsState()
     val notification by runtime.lastNotification.collectAsState()
     val connectionError by transport.lastError.collectAsState()
@@ -55,6 +56,7 @@ fun GuardedRoleContent(
                     peerConnected = peerConnected,
                     peerVerified = peerVerified,
                     peerAuthFailed = peerAuthFailed,
+                    securityFailure = securityFailure,
                     connectionError = connectionError,
                     onArmWithPin = runtime::requestArm,
                     onOpenSettings = onOpenSettings,
@@ -77,6 +79,7 @@ fun GuardedRoleContent(
                     triggers = config.triggers,
                     peerConnected = peerConnected,
                     peerVerified = peerVerified,
+                    watcherName = link?.peerName,
                     onInteraction = sensors::reportInput,
                 )
             }
@@ -117,6 +120,7 @@ fun WatcherRoleContent(
     val peerConnected by transport.connected.collectAsState()
     val peerVerified by runtime.peerVerified.collectAsState()
     val peerAuthFailed by runtime.peerAuthFailed.collectAsState()
+    val securityFailure by transport.securityFailure.collectAsState()
     val remoteDisarmPending by runtime.remoteDisarmPending.collectAsState()
     val session = runtime.watchedSession.collectAsState().value
     val audioAvailable by runtime.audioAvailable.collectAsState()
@@ -143,6 +147,7 @@ fun WatcherRoleContent(
                             peerConnected = peerConnected,
                             peerVerified = peerVerified,
                             peerAuthFailed = peerAuthFailed,
+                            securityFailure = securityFailure,
                             onOpenSettings = onOpenSettings,
                             onBack = onBack,
                         )
@@ -156,6 +161,8 @@ fun WatcherRoleContent(
                             peerConnected = peerConnected,
                             peerVerified = peerVerified,
                             peerAuthFailed = peerAuthFailed,
+                            securityFailure = securityFailure,
+                            peerName = link.peerName ?: link.pairingDetails?.listenerName,
                             codeError = link.setupError,
                             connectionError = connectionError,
                             viaRelay = link.pairingDetails?.relay != null,
@@ -172,6 +179,7 @@ fun WatcherRoleContent(
                             state = current,
                             currentTimeMillis = currentTimeMillis,
                             config = config,
+                            guardName = link?.peerName,
                             guardAddress = link?.pairingDetails?.takeIf { connector }?.let { "${it.host}:${it.port}" },
                             peerConnected = peerConnected,
                             peerVerified = peerVerified,

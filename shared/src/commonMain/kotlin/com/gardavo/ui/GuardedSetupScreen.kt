@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.Role
+import com.gardavo.protocol.HandshakeFailure
 
 @Composable
 fun GuardedSetupScreen(
@@ -15,6 +16,7 @@ fun GuardedSetupScreen(
     peerConnected: Boolean,
     peerVerified: Boolean,
     peerAuthFailed: Boolean,
+    securityFailure: HandshakeFailure? = null,
     connectionError: String?,
     onArmWithPin: (String) -> Unit,
     onOpenSettings: (() -> Unit)? = null,
@@ -48,6 +50,7 @@ fun GuardedSetupScreen(
             peerConnected = peerConnected,
             peerVerified = peerVerified,
             peerAuthFailed = peerAuthFailed,
+            securityFailure = securityFailure,
             connectionError = connectionError,
         )
 
