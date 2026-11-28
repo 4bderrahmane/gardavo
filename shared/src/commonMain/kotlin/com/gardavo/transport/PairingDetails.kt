@@ -1,13 +1,17 @@
 package com.gardavo.transport
 
 import com.gardavo.engine.Role
+import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DevicePublicKey
 import com.gardavo.protocol.PairingToken
 import com.gardavo.protocol.PeerExpectation
+import com.gardavo.protocol.decodeDeviceNameHexOrNull
+import com.gardavo.protocol.encodeDeviceNameHex
+import com.gardavo.protocol.isValidDeviceName
 
 /**
- * What a pairing code carries: the LAN or relay address, the showing device's identity key, the one-time token,
- * and its role for this session. The device that reads the code connects and takes the other role.
+ * What a pairing code carries: the LAN or relay address, the showing device's name and identity key, the
+ * one-time token, and its role for this session. The device that reads the code connects and takes the other role.
  */
 data class PairingDetails(
     val host: String,
@@ -16,12 +20,14 @@ data class PairingDetails(
     val token: PairingToken,
     val listenerRole: Role,
     val relay: RelayRoute? = null,
+    val listenerName: String = DEFAULT_DEVICE_NAME,
 ) {
     val relayEndpoint: RelayEndpoint? = relay?.let { RelayEndpoint(host, port, it.tls) }
 
     init {
         require(host.isNotBlank()) { "The pairing code has no address." }
         require(port in 1..MAX_PORT) { "The pairing code's port must be between 1 and $MAX_PORT." }
+        require(isValidDeviceName(listenerName)) { "The pairing code's device name is not valid." }
     }
 
     /** The role the device that reads the code takes. */
@@ -47,13 +53,14 @@ data class PairingDetails(
             add(host.trim())
             add(port.toString())
             relay?.let { add(if (masked) MASK else it.joinTicket) }
+            add(encodeDeviceNameHex(listenerName))
             add(if (masked) "${listenerKey.fingerprint}…" else listenerKey.encodeToHex())
             add(if (masked) MASK else token.encodeToHex())
         }.joinToString(":").uppercase()
 
     override fun toString(): String =
-        "PairingDetails(host=$host, port=$port, listenerKey=${listenerKey.fingerprint}, token=REDACTED, " +
-            "listenerRole=$listenerRole)"
+        "PairingDetails(host=$host, port=$port, listenerName=$listenerName, listenerKey=${listenerKey.fingerprint}, " +
+            "token=REDACTED, listenerRole=$listenerRole)"
 
     companion object {
         const val DEFAULT_HOST: String = "127.0.0.1"
@@ -65,8 +72,8 @@ data class PairingDetails(
         private const val CODE_PREFIX: String = "GARDAVO"
         private const val CODE_VERSION: String = "1"
         private const val RELAY_VERSION = "2"
-        private const val RELAY_FIELDS = 9
-        private const val CODE_FIELDS_AROUND_HOST: Int = 6
+        private const val RELAY_FIELDS = 10
+        private const val CODE_FIELDS_AROUND_HOST: Int = 7
         private const val MAX_PORT: Int = 65_535
         private const val MASK: String = "••••••••••••••••"
 
@@ -76,6 +83,7 @@ data class PairingDetails(
             listenerKey: DevicePublicKey,
             token: PairingToken,
             listenerRole: Role,
+            listenerName: String = DEFAULT_DEVICE_NAME,
         ): PairingDetails =
             PairingDetails(
                 host = lanAddressProvider.resolveLanAddress().trim(),
@@ -83,6 +91,7 @@ data class PairingDetails(
                 listenerKey = listenerKey,
                 token = token,
                 listenerRole = listenerRole,
+                listenerName = listenerName,
             )
 
         /**
@@ -109,10 +118,14 @@ data class PairingDetails(
                 } else {
                     null
                 }
-            val host = if (viaRelay) parts[4].lowercase() else parts.subList(3, parts.size - 3).joinToString(":").lowercase()
-            val portText = if (viaRelay) parts[5] else parts[parts.size - 3]
-            val (keyText, tokenText) = parts.takeLast(2)
+            val host = if (viaRelay) parts[4].lowercase() else parts.subList(3, parts.size - 4).joinToString(":").lowercase()
+            val portText = if (viaRelay) parts[5] else parts[parts.size - 4]
+            val (nameText, keyText, tokenText) = parts.takeLast(3)
             val port = requireNotNull(portText.toIntOrNull()) { "The pairing code's port is not a number." }
+            val listenerName =
+                requireNotNull(decodeDeviceNameHexOrNull(nameText)) {
+                    "The pairing code's device name is not valid."
+                }
             val listenerKey =
                 runCatching { DevicePublicKey.fromHex(keyText.lowercase()) }
                     .getOrElse { throw IllegalArgumentException("The pairing code's key is not a device key.") }
@@ -126,6 +139,7 @@ data class PairingDetails(
                 token = token,
                 listenerRole = listenerRole,
                 relay = relay,
+                listenerName = listenerName,
             )
         }
 

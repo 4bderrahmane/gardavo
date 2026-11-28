@@ -2,8 +2,10 @@ package com.gardavo.transport
 
 import com.gardavo.engine.Role
 import com.gardavo.protocol.DeviceIdentity
+import com.gardavo.protocol.MAX_DEVICE_NAME_BYTES
 import com.gardavo.protocol.PairingToken
 import com.gardavo.protocol.PeerExpectation
+import com.gardavo.protocol.encodeDeviceNameHex
 import com.gardavo.qr.ALPHANUMERIC_CHARACTERS
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,8 +18,17 @@ class PairingDetailsTest {
     private val key = DeviceIdentity.generate().publicKey
     private val token = PairingToken.generate()
 
-    private fun details(role: Role) =
-        PairingDetails(host = "192.168.1.25", port = 8947, listenerKey = key, token = token, listenerRole = role)
+    private fun details(
+        role: Role,
+        name: String = "ThinkPad",
+    ) = PairingDetails(
+        host = "192.168.1.25",
+        port = 8947,
+        listenerKey = key,
+        token = token,
+        listenerRole = role,
+        listenerName = name,
+    )
 
     @Test
     fun codeRoundTripsForBothRolesAndGivesTheReaderTheOtherRole() {
@@ -34,10 +45,28 @@ class PairingDetailsTest {
     }
 
     @Test
-    fun codeUsesOnlyQrAlphanumericCharactersSoTheSymbolStaysSmall() {
-        val code = details(Role.WATCHER).toPairingCode()
+    fun codeUsesOnlyQrAlphanumericCharactersAndPreservesDeviceNamesWithPunctuationAndUtf8() {
+        val names =
+            listOf(
+                "Pixel 8",
+                "Abderrahmane's Laptop",
+                "sdk_gphone64_x86_64",
+                "Café — Bureau",
+                "host:1",
+                "Phone 📱",
+            )
+        for (name in names) {
+            val lan = details(Role.WATCHER, name = name)
+            val lanCode = lan.toPairingCode()
+            assertTrue(lanCode.all { it in ALPHANUMERIC_CHARACTERS }, lanCode)
+            assertEquals(lan, PairingDetails.parseCode(lanCode))
+            assertEquals(lan, PairingDetails.parseCode(lanCode.lowercase()))
 
-        assertTrue(code.all { it in ALPHANUMERIC_CHARACTERS }, code)
+            val relay = lan.copy(host = "relay.example.org", port = 443, relay = RelayRoute(true, RelayRoomKeys().joinTicket))
+            val relayCode = relay.toPairingCode()
+            assertTrue(relayCode.all { it in ALPHANUMERIC_CHARACTERS }, relayCode)
+            assertEquals(relay, PairingDetails.parseCode(relayCode.lowercase()))
+        }
     }
 
     @Test
@@ -99,21 +128,31 @@ class PairingDetailsTest {
 
     @Test
     fun malformedCodesAreRefusedWithAReason() {
+        val nameHex = encodeDeviceNameHex("ThinkPad")
         val keyHex = key.encodeToHex()
         val tokenHex = token.encodeToHex()
+        val overlongNameHex = "41".repeat(MAX_DEVICE_NAME_BYTES + 1)
         val refused =
             listOf(
                 "",
                 "not-a-code",
-                "192.168.1.1:8947:$keyHex:$tokenHex",
-                "OTHER:1:G:192.168.1.1:8947:$keyHex:$tokenHex",
-                "GARDAVO:2:G:192.168.1.1:8947:$keyHex:$tokenHex",
-                "GARDAVO:1:X:192.168.1.1:8947:$keyHex:$tokenHex",
-                "GARDAVO:1:G::8947:$keyHex:$tokenHex",
-                "GARDAVO:1:G:192.168.1.1:port:$keyHex:$tokenHex",
-                "GARDAVO:1:G:192.168.1.1:70000:$keyHex:$tokenHex",
-                "GARDAVO:1:G:192.168.1.1:8947:${keyHex.drop(2)}:$tokenHex",
-                "GARDAVO:1:G:192.168.1.1:8947:$keyHex:short",
+                "192.168.1.1:8947:$nameHex:$keyHex:$tokenHex",
+                "OTHER:1:G:192.168.1.1:8947:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:$keyHex:$tokenHex",
+                "GARDAVO:2:G:192.168.1.1:8947:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:X:192.168.1.1:8947:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G::8947:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:port:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:70000:$nameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947::$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:414:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:ZZ:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:FF:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:20:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:0A:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:$overlongNameHex:$keyHex:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:$nameHex:${keyHex.drop(2)}:$tokenHex",
+                "GARDAVO:1:G:192.168.1.1:8947:$nameHex:$keyHex:short",
             )
 
         for (code in refused) {
@@ -121,6 +160,6 @@ class PairingDetailsTest {
             assertTrue(result.isFailure, code)
             assertFalse(result.exceptionOrNull()?.message.isNullOrBlank(), code)
         }
-        assertTrue(PairingDetails.parseCodeResult("GARDAVO:1:G:192.168.1.1:8947:$keyHex:$tokenHex").isSuccess)
+        assertTrue(PairingDetails.parseCodeResult("GARDAVO:1:G:192.168.1.1:8947:$nameHex:$keyHex:$tokenHex").isSuccess)
     }
 }

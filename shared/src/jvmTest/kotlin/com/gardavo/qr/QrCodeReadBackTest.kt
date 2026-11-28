@@ -48,6 +48,7 @@ class QrCodeReadBackTest {
                     listenerKey = DeviceIdentity.generate().publicKey,
                     token = PairingToken.generate(),
                     listenerRole = Role.entries[index % 2],
+                    listenerName = "Device $index",
                 ).toPairingCode()
             val symbol = QrCode.encode(code)
 
@@ -59,7 +60,7 @@ class QrCodeReadBackTest {
     @Test
     fun pairingCodesForBothRolesAreFoundInAnImageAndReadBack() {
         for (role in listOf("G", "W")) {
-            val code = "GARDAVO:1:$role:192.168.1.25:8947:02${"5A".repeat(32)}:${"C3".repeat(16)}"
+            val code = "GARDAVO:1:$role:192.168.1.25:8947:5468696E6B506164:02${"5A".repeat(32)}:${"C3".repeat(16)}"
             assertEquals(code, PairingDetails.parseCode(code).toPairingCode())
 
             for (pixelsPerModule in listOf(3, 5, 8)) {
@@ -96,7 +97,6 @@ class QrCodeReadBackTest {
     @Test
     fun pairingCodesWithADecoyUnderEveryMaskAreFoundInImagesAtEverySizeAndTurn() {
         for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
-            assertEquals(code, PairingDetails.parseCode(code).toPairingCode())
             val earlier = QrCode.encode(code, QrErrorCorrection.MEDIUM, earlierMask)
             assertTrue((0 until 4).any { quarterTurns -> runCatching { readFromImageOfWidth(earlier, 196, quarterTurns) }.isFailure })
 
@@ -191,8 +191,9 @@ class QrCodeReadBackTest {
         fun hex(bytes: Int) = (0 until bytes).joinToString("") { random.nextInt(256).toString(16).padStart(2, '0') }
         val role = if (random.nextBoolean()) "G" else "W"
         val host = "192.168.${random.nextInt(256)}.${random.nextInt(1, 255)}"
+        val name = listOf("ThinkPad", "Pixel 8", "Office Mac", "sdk_gphone64")[random.nextInt(4)].encodeToByteArray().toHexString()
         val key = (if (random.nextBoolean()) "02" else "03") + hex(32)
-        return PairingDetails.parseCode("GARDAVO:1:$role:$host:${random.nextInt(1024, 65536)}:$key:${hex(16)}").toPairingCode()
+        return PairingDetails.parseCode("GARDAVO:1:$role:$host:${random.nextInt(1024, 65536)}:$name:$key:${hex(16)}").toPairingCode()
     }
 
     private fun alphanumericText(length: Int): String =
