@@ -22,13 +22,43 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
+import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val DEFAULT_HOST = "127.0.0.1"
+private const val DEFAULT_PORT = 8080
 
 fun main() {
-    val host = System.getenv("GARDAVO_RELAY_HOST") ?: "127.0.0.1"
-    val port = System.getenv("GARDAVO_RELAY_PORT")?.toInt() ?: 8080
-    require(port in 1..65535) { "GARDAVO_RELAY_PORT must be between 1 and 65535." }
-    println("Starting Gardavo relay on $host:$port")
-    embeddedServer(CIO, host = host, port = port, module = Application::gardavoRelay).start(wait = true)
+    val address =
+        try {
+            relayBindAddress(System.getenv("GARDAVO_RELAY_HOST"), System.getenv("GARDAVO_RELAY_PORT"))
+        } catch (e: IllegalArgumentException) {
+            System.err.println(e.message)
+            exitProcess(2)
+        }
+    println("Starting Gardavo relay on ${address.host}:${address.port}")
+    embeddedServer(CIO, host = address.host, port = address.port, module = Application::gardavoRelay)
+        .start(wait = true)
+}
+
+data class RelayBindAddress(
+    val host: String,
+    val port: Int,
+)
+
+/**
+ * Treats a blank value like an unset one, because shells and service files often expand a missing override to "".
+ */
+fun relayBindAddress(
+    rawHost: String?,
+    rawPort: String?,
+): RelayBindAddress {
+    val host = if (rawHost.isNullOrBlank()) DEFAULT_HOST else rawHost.trim()
+    val port = if (rawPort.isNullOrBlank()) DEFAULT_PORT else rawPort.trim().toIntOrNull()
+    require(port != null && port in 1..65535) {
+        "GARDAVO_RELAY_PORT must be a whole number from 1 to 65535, but is \"$rawPort\"."
+    }
+    return RelayBindAddress(host, port)
 }
 
 private class Room {
@@ -87,7 +117,7 @@ fun Application.gardavoRelay(
             try {
                 send(Frame.Text("WAITING"))
                 val guest =
-                    withTimeoutOrNull(waitForGuestMillis) {
+                    withTimeoutOrNull(waitForGuestMillis.milliseconds) {
                         select<WebSocketSession?> {
                             room.replaced.onAwait { null }
                             room.guest.onAwait { it }

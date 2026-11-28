@@ -7,7 +7,9 @@ import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.Message
 import com.gardavo.protocol.PairingToken
+import com.gardavo.relay.RelayBindAddress
 import com.gardavo.relay.gardavoRelay
+import com.gardavo.relay.relayBindAddress
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.bearerAuth
@@ -45,6 +47,7 @@ import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -459,6 +462,26 @@ class RelayTransportTest {
                 relay.stop(0, 500)
             }
         }
+
+    @Test
+    fun relayBindAddressTreatsBlankValuesAsUnset() {
+        val defaults = RelayBindAddress("127.0.0.1", 8080)
+        assertEquals(defaults, relayBindAddress(null, null))
+        assertEquals(defaults, relayBindAddress("", ""))
+        assertEquals(defaults, relayBindAddress("   ", "   "))
+        assertEquals(RelayBindAddress("0.0.0.0", 9090), relayBindAddress(" 0.0.0.0 ", " 9090 "))
+    }
+
+    @Test
+    fun relayBindAddressRejectsInvalidPortsNamingTheValue() {
+        for (invalidPort in listOf("0", "-1", "65536", "abc", "80 80")) {
+            val error = assertFailsWith<IllegalArgumentException> { relayBindAddress(null, invalidPort) }
+            assertEquals(
+                "GARDAVO_RELAY_PORT must be a whole number from 1 to 65535, but is \"$invalidPort\".",
+                error.message,
+            )
+        }
+    }
 
     private class EphemeralTls(
         val serverContext: SSLContext,
