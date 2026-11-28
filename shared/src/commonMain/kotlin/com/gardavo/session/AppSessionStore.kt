@@ -1,6 +1,8 @@
 package com.gardavo.session
 
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.DefaultDeviceNameProvider
+import com.gardavo.platform.DeviceNameProvider
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
@@ -19,6 +21,7 @@ object AppSessionStore {
         lanAddressProvider: LanAddressProvider,
         identityStore: IdentityStore = InMemoryIdentityStore(),
         settingsStore: SettingsStore = InMemorySettingsStore(),
+        deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
     ): AppSessionController =
         synchronized(lock) {
             val existing = retained
@@ -28,6 +31,7 @@ object AppSessionStore {
                     alarmPlayer = alarmPlayer,
                     keepAlive = keepAlive,
                     lanAddressProvider = lanAddressProvider,
+                    deviceNameProvider = deviceNameProvider,
                 )
                 existing
             } else {
@@ -38,6 +42,7 @@ object AppSessionStore {
                     lanAddressProvider = lanAddressProvider,
                     identityStore = identityStore,
                     settingsStore = settingsStore,
+                    deviceNameProvider = deviceNameProvider,
                 ).also { retained = it }
             }
         }

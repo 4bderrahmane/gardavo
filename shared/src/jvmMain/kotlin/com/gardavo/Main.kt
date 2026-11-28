@@ -10,6 +10,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.gardavo.demo.DemoScreen
 import com.gardavo.platform.DesktopAlarmPlayer
+import com.gardavo.platform.DesktopDeviceNameProvider
 import com.gardavo.platform.DesktopSystemThemeSource
 import com.gardavo.protocol.DesktopIdentityStore
 import com.gardavo.sensors.DesktopSensors
@@ -57,6 +58,7 @@ fun main(args: Array<String>) {
                     sensors = remember { DesktopSensors() },
                     alarmPlayer = alarmPlayer,
                     lanAddressProvider = remember { DesktopLanAddressProvider() },
+                    deviceNameProvider = remember { DesktopDeviceNameProvider() },
                     identityStore = remember { DesktopIdentityStore() },
                     settingsStore = settingsStore,
                     systemTheme = systemTheme,

@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.remember
 import com.gardavo.platform.AndroidAlarmPlayer
 import com.gardavo.platform.AndroidCodeScanner
+import com.gardavo.platform.AndroidDeviceNameProvider
 import com.gardavo.platform.AndroidSessionKeepAlive
 import com.gardavo.platform.AndroidSystemBars
 import com.gardavo.protocol.AndroidIdentityStore
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
             val alarmPlayer = remember { AndroidAlarmPlayer() }
             val keepAlive = remember { AndroidSessionKeepAlive(this) }
             val lanAddressProvider = remember { AndroidLanAddressProvider(applicationContext) }
+            val deviceNameProvider = remember { AndroidDeviceNameProvider(applicationContext) }
             val identityStore = remember { AndroidIdentityStore(applicationContext) }
             val settingsStore = remember { AndroidSettingsStore(applicationContext) }
             val systemBars = remember { AndroidSystemBars(this) }
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
                 alarmPlayer = alarmPlayer,
                 keepAlive = keepAlive,
                 lanAddressProvider = lanAddressProvider,
+                deviceNameProvider = deviceNameProvider,
                 identityStore = identityStore,
                 settingsStore = settingsStore,
                 systemBars = systemBars,
