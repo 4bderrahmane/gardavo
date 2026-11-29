@@ -42,7 +42,7 @@ internal fun CountdownDisplay(
     ) {
         Text(
             text = formatRemainingSeconds(remainingMillis),
-            style = MaterialTheme.typography.h3.merge(CountdownTextStyle),
+            style = MaterialTheme.typography.h3.merge(COUNTDOWN_TEXT_STYLE),
             color = tone.color(),
         )
         ThinProgress(progress = progress, color = tone.color())

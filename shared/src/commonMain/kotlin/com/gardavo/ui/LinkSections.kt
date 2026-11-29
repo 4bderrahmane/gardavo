@@ -101,7 +101,7 @@ internal fun ListenerLinkSection(
                 modifier = Modifier.widthIn(max = QR_MAX_WIDTH).fillMaxWidth().align(Alignment.CenterHorizontally),
             )
             SelectionContainer {
-                Text(text = if (revealCode) code else details.toMaskedCode(), style = CodeTextStyle)
+                Text(text = if (revealCode) code else details.toMaskedCode(), style = CODE_TEXT_STYLE)
             }
             if (!viaRelay && details.host == PairingDetails.DEFAULT_HOST) {
                 ErrorText("No network address was found, so only a device on this machine can connect.")

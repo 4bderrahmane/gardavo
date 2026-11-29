@@ -61,7 +61,7 @@ fun HomeScreen(
         if (deviceFingerprint != null) {
             Text(
                 text = "Device ID: ${deviceFingerprint.chunked(DEVICE_ID_GROUP).joinToString(" ")}",
-                style = CodeTextStyle,
+                style = CODE_TEXT_STYLE,
                 color = GardavoTheme.colors.textMuted,
             )
         } else if (identityError != null) {

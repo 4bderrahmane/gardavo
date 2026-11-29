@@ -12,7 +12,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal val GearIcon: ImageVector by lazy {
+internal val gearIcon: ImageVector by lazy {
     ImageVector
         .Builder(
             name = "Gear",
@@ -35,7 +35,7 @@ internal val GearIcon: ImageVector by lazy {
 }
 
 /** A shaft with an open head pointing left, stroked like the gear so the two sit together. */
-internal val BackArrowIcon: ImageVector by lazy {
+internal val backArrowIcon: ImageVector by lazy {
     ImageVector
         .Builder(
             name = "BackArrow",

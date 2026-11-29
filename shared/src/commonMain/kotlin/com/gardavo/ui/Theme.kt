@@ -54,7 +54,7 @@ internal data class GardavoColors(
     val onDanger: Color,
 )
 
-private val LightPalette =
+private val LIGHT_PALETTE =
     GardavoColors(
         background = Color(0xFFFAF9F6),
         border = Color(0xFFE3E1DB),
@@ -67,7 +67,7 @@ private val LightPalette =
         onDanger = Color(0xFFFFFFFF),
     )
 
-private val DarkPalette =
+private val DARK_PALETTE =
     GardavoColors(
         background = Color(0xFF141413),
         border = Color(0xFF2E2D2A),
@@ -80,7 +80,7 @@ private val DarkPalette =
         onDanger = Color(0xFFFFFFFF),
     )
 
-private val LocalGardavoColors = staticCompositionLocalOf { LightPalette }
+private val LocalGardavoColors = staticCompositionLocalOf { LIGHT_PALETTE }
 
 internal object GardavoTheme {
     val colors: GardavoColors
@@ -108,7 +108,7 @@ private fun GardavoColors.toMaterial(dark: Boolean): Colors {
     )
 }
 
-private val GardavoShapes =
+private val GARDAVO_SHAPES =
     Shapes(
         small = RoundedCornerShape(6.dp),
         medium = RoundedCornerShape(8.dp),
@@ -131,7 +131,7 @@ private fun gardavoTypography(lora: FontFamily): Typography = Typography(
 )
 
 /** Large figures for countdowns. Tabular digits keep the number from shifting as it changes. */
-internal val CountdownTextStyle =
+internal val COUNTDOWN_TEXT_STYLE =
     TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = 64.sp,
@@ -140,7 +140,7 @@ internal val CountdownTextStyle =
         fontFeatureSettings = "tnum, lnum",
     )
 
-internal val CodeTextStyle =
+internal val CODE_TEXT_STYLE =
     TextStyle(
         fontFamily = FontFamily.Monospace,
         fontSize = 13.sp,
@@ -166,7 +166,7 @@ fun GardavoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val palette = if (darkTheme) DarkPalette else LightPalette
+    val palette = if (darkTheme) DARK_PALETTE else LIGHT_PALETTE
     val lora =
         FontFamily(
             Font(Res.font.lora_regular, FontWeight.Normal),
@@ -179,7 +179,7 @@ fun GardavoTheme(
         MaterialTheme(
             colors = remember(palette) { palette.toMaterial(darkTheme) },
             typography = remember(lora) { gardavoTypography(lora) },
-            shapes = GardavoShapes,
+            shapes = GARDAVO_SHAPES,
         ) {
             Surface(modifier = modifier, color = palette.background, contentColor = palette.text) {
                 // Edge-to-edge Android windows can overlap the system bars, cutout, and keyboard.
@@ -197,21 +197,21 @@ fun GardavoTheme(
 }
 
 /** Deep red that keeps white text readable in both appearances. */
-private val AlarmRed = Color(0xFFB42318)
+private val ALARM_RED = Color(0xFFB42318)
 
 @Composable
 internal fun AlarmSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val white = GardavoTheme.colors.onDanger
     val alarm =
         GardavoTheme.colors.copy(
-            background = AlarmRed,
+            background = ALARM_RED,
             border = white.copy(alpha = 0.4f),
             text = white,
             textSecondary = white.copy(alpha = 0.85f),
             textMuted = white.copy(alpha = 0.65f),
             warning = white,
             danger = white,
-            onDanger = AlarmRed,
+            onDanger = ALARM_RED,
         )
     CompositionLocalProvider(LocalGardavoColors provides alarm) {
         MaterialTheme(colors = remember(alarm) { alarm.toMaterial(dark = true) }) {

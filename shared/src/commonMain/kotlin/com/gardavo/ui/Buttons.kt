@@ -52,7 +52,7 @@ internal fun IconActionButton(
 
 @Composable
 internal fun SettingsButton(onClick: () -> Unit) {
-    IconActionButton(icon = GearIcon, label = SETTINGS_LABEL, onClick = onClick)
+    IconActionButton(icon = gearIcon, label = SETTINGS_LABEL, onClick = onClick)
 }
 
 @Composable

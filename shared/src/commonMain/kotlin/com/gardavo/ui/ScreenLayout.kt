@@ -91,7 +91,7 @@ internal fun TitleRow(
 ) {
     Layout(
         contents = listOf(
-            { if (onBack != null) IconActionButton(icon = BackArrowIcon, label = BACK_LABEL, onClick = onBack) },
+            { if (onBack != null) IconActionButton(icon = backArrowIcon, label = BACK_LABEL, onClick = onBack) },
             { Text(text = title, style = style, modifier = Modifier.semantics { heading() }) },
             {
                 FlowRow(
