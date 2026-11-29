@@ -102,33 +102,35 @@ class ListenerTrust(
         onPaired: () -> Unit,
     ): HandshakeFailure? = synchronized(lock) {
         if (pairingProof == null) {
-            return@synchronized if (peer == remembered) {
+            if (peer == remembered) {
                 rememberedName = peerName
                 null
             } else {
                 HandshakeFailure.UNKNOWN_PEER
             }
-        }
-        expireIfDueLocked(nowMillis)
-        val active = openToken
-        if (active != null) {
-            if (!constantTimeEquals(active.proofFor(transcript), pairingProof)) {
-                return@synchronized HandshakeFailure.BAD_TOKEN
+        } else {
+            expireIfDueLocked(nowMillis)
+            val active = openToken
+            val expired = expiredToken
+            when {
+                active != null && constantTimeEquals(active.proofFor(transcript), pairingProof) -> {
+                    openToken = null
+                    expiredToken = null
+                    _pairingOpen.value = false
+                    _pairingExpired.value = false
+                    remembered = peer
+                    rememberedName = peerName
+                    onPaired()
+                    null
+                }
+
+                active != null -> HandshakeFailure.BAD_TOKEN
+
+                expired != null && constantTimeEquals(expired.proofFor(transcript), pairingProof) -> HandshakeFailure.EXPIRED_TOKEN
+
+                else -> HandshakeFailure.BAD_TOKEN
             }
-            openToken = null
-            expiredToken = null
-            _pairingOpen.value = false
-            _pairingExpired.value = false
-            remembered = peer
-            rememberedName = peerName
-            onPaired()
-            return@synchronized null
         }
-        val expired = expiredToken
-        if (expired != null && constantTimeEquals(expired.proofFor(transcript), pairingProof)) {
-            return@synchronized HandshakeFailure.EXPIRED_TOKEN
-        }
-        HandshakeFailure.BAD_TOKEN
     }
 
     private fun expireIfDueLocked(nowMillis: Long): Boolean {

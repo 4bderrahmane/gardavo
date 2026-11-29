@@ -51,18 +51,15 @@ class SessionCipher(
      * the receive counter.
      */
     fun open(frame: SealedFrame): Message? = synchronized(lock) {
-        if (frame.counter <= lastOpened) {
-            return@synchronized null
-        }
-        val message =
-            runCatching {
-                val plain = opener.decryptWithIvBlocking(nonceFor(frame.counter), frame.ciphertextAndTag.hexToByteArray())
-                decodeMessage(plain.decodeToString())
-            }.getOrNull() ?: return@synchronized null
-
-        lastOpened = frame.counter
+        val message = if (frame.counter > lastOpened) decryptOrNull(frame) else null
+        if (message != null) lastOpened = frame.counter
         message
     }
+
+    private fun decryptOrNull(frame: SealedFrame): Message? = runCatching {
+        val plain = opener.decryptWithIvBlocking(nonceFor(frame.counter), frame.ciphertextAndTag.hexToByteArray())
+        decodeMessage(plain.decodeToString())
+    }.getOrNull()
 
     override fun toString(): String = "SessionCipher(REDACTED)"
 

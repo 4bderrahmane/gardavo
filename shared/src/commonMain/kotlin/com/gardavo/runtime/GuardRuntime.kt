@@ -292,11 +292,8 @@ class GuardRuntime(
         if (role != Role.GUARDED) return
         runtimeScope.launch {
             eventMutex.withLock {
-                if (_guardedState.value == GuardedState.Idle) {
-                    return@withLock
-                }
-                val correct = pinVault.matches(candidate) ?: return@withLock
-                processGuardedEventLocked(GuardedEvent.PinEntered(correct = correct))
+                val correct = if (_guardedState.value == GuardedState.Idle) null else pinVault.matches(candidate)
+                if (correct != null) processGuardedEventLocked(GuardedEvent.PinEntered(correct = correct))
             }
         }
     }
