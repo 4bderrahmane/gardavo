@@ -18,7 +18,7 @@ object SirenSynthesizer {
         val output = ShortArray(totalSamples)
         var phase = 0.0
 
-        for (index in 0 until totalSamples) {
+        for (index in 0..<totalSamples) {
             val frequency = if (index < samplesPerHalf) LOW_TONE_HZ else HIGH_TONE_HZ
             val sample = (sin(phase) * AMPLITUDE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             output[index] = sample.toShort()

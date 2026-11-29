@@ -79,7 +79,7 @@ class QRCodeTest {
     @Test
     fun whenEveryMaskLeavesADecoyTheEncoderAvoidsDecoysOfAFindersSizeOrInLineWithOne() {
         for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
-            for (mask in 0 until 8) {
+            for (mask in 0..<8) {
                 val symbol = QRCode.encode(code, QRErrorCorrection.MEDIUM, mask)
                 assertTrue(finderDecoys(symbol.modules(), symbol.size).isNotEmpty(), "$code, mask $mask")
             }
@@ -176,8 +176,8 @@ class QRCodeTest {
         top: Int,
         side: Int,
     ) {
-        for (y in top until top + side) {
-            for (x in left until left + side) {
+        for (y in top..<top + side) {
+            for (x in left..<left + side) {
                 modules[y * size + x] = minOf(x - left, left + side - 1 - x, y - top, top + side - 1 - y) != 1
             }
         }

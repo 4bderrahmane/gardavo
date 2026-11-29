@@ -29,7 +29,7 @@ internal fun QRCodeImage(
         val modulesAcross = code.size + 2 * QRCode.QUIET_ZONE_MODULES
         val moduleSize = floor(size.minDimension / modulesAcross).coerceAtLeast(1f)
         val origin = floor((size.minDimension - code.size * moduleSize) / 2f)
-        for (y in 0 until code.size) {
+        for (y in 0..<code.size) {
             var x = 0
             while (x < code.size) {
                 if (!code.isDark(x, y)) {

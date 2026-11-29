@@ -30,7 +30,7 @@ class QRCodeReadBackTest {
 
         for (level in QRErrorCorrection.entries) {
             for (text in texts) {
-                for (mask in 0 until 8) {
+                for (mask in 0..<8) {
                     val ours = QRCode.encode(text, level, mask)
                     assertMatchesZxing(ours, text, level, "$level, mask $mask, ${text.length} characters")
                 }
@@ -98,11 +98,11 @@ class QRCodeReadBackTest {
     fun pairingCodesWithADecoyUnderEveryMaskAreFoundInImagesAtEverySizeAndTurn() {
         for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
             val earlier = QRCode.encode(code, QRErrorCorrection.MEDIUM, earlierMask)
-            assertTrue((0 until 4).any { quarterTurns -> runCatching { readFromImageOfWidth(earlier, 196, quarterTurns) }.isFailure })
+            assertTrue((0..<4).any { quarterTurns -> runCatching { readFromImageOfWidth(earlier, 196, quarterTurns) }.isFailure })
 
             val symbol = QRCode.encode(code)
             for (width in listOf(196, 245, 280, 392)) {
-                for (quarterTurns in 0 until 4) {
+                for (quarterTurns in 0..<4) {
                     assertEquals(code, readFromImageOfWidth(symbol, width, quarterTurns), "$code at $width px, $quarterTurns quarter turns")
                 }
             }
@@ -115,12 +115,12 @@ class QRCodeReadBackTest {
         var checked = 0
         while (checked < 40) {
             val code = randomPairingCode(random)
-            if ((0 until 8).any { mask -> QRCode.encode(code, QRErrorCorrection.MEDIUM, mask).decoys().isEmpty() }) continue
+            if ((0..<8).any { mask -> QRCode.encode(code, QRErrorCorrection.MEDIUM, mask).decoys().isEmpty() }) continue
             checked++
 
             val symbol = QRCode.encode(code)
             for (pixelsPerModule in IMAGE_SCALES) {
-                for (quarterTurns in 0 until 4) {
+                for (quarterTurns in 0..<4) {
                     val width = (symbol.size + 2 * QRCode.QUIET_ZONE_MODULES) * pixelsPerModule
                     assertEquals(
                         code,
@@ -164,7 +164,7 @@ class QRCodeReadBackTest {
         assertEquals(theirs.version.versionNumber, ours.version, label)
         val matrix = theirs.matrix
         val differing =
-            (0 until ours.size).sumOf { y -> (0 until ours.size).count { x -> (matrix.get(x, y).toInt() == 1) != ours.isDark(x, y) } }
+            (0..<ours.size).sumOf { y -> (0..<ours.size).count { x -> (matrix.get(x, y).toInt() == 1) != ours.isDark(x, y) } }
         assertTrue(differing == 0, "$label: $differing modules differ")
     }
 
@@ -178,15 +178,15 @@ class QRCodeReadBackTest {
     private fun QRCode.decoys(): Set<FinderDecoy> = finderDecoys(BooleanArray(size * size) { isDark(it % size, it / size) }, size)
 
     private fun QRCode.toBitMatrix(): BitMatrix = BitMatrix(size).also { matrix ->
-        for (y in 0 until size) {
-            for (x in 0 until size) {
+        for (y in 0..<size) {
+            for (x in 0..<size) {
                 if (isDark(x, y)) matrix.set(x, y)
             }
         }
     }
 
     private fun randomPairingCode(random: Random): String {
-        fun hex(bytes: Int) = (0 until bytes).joinToString("") { random.nextInt(256).toString(16).padStart(2, '0') }
+        fun hex(bytes: Int) = (0..<bytes).joinToString("") { random.nextInt(256).toString(16).padStart(2, '0') }
         val role = if (random.nextBoolean()) "G" else "W"
         val host = "192.168.${random.nextInt(256)}.${random.nextInt(1, 255)}"
         val name = listOf("ThinkPad", "Pixel 8", "Office Mac", "sdk_gphone64")[random.nextInt(4)].encodeToByteArray().toHexString()
@@ -195,10 +195,10 @@ class QRCodeReadBackTest {
     }
 
     private fun alphanumericText(length: Int): String =
-        (0 until length).map { ALPHANUMERIC_CHARACTERS[(it * 7 + 10) % ALPHANUMERIC_CHARACTERS.length] }.joinToString("")
+        (0..<length).map { ALPHANUMERIC_CHARACTERS[(it * 7 + 10) % ALPHANUMERIC_CHARACTERS.length] }.joinToString("")
 
     // Lower-case ASCII needs byte mode and reads the same in ISO-8859-1, ZXing's default, and UTF-8.
-    private fun lowerCaseText(length: Int): String = (0 until length).map { 'a' + (it * 5) % 26 }.joinToString("")
+    private fun lowerCaseText(length: Int): String = (0..<length).map { 'a' + (it * 5) % 26 }.joinToString("")
 
     private fun readFromImage(code: QRCode, pixelsPerModule: Int): String =
         readFromImageOfWidth(code, (code.size + 2 * QRCode.QUIET_ZONE_MODULES) * pixelsPerModule)

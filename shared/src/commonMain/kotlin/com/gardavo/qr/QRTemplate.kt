@@ -98,7 +98,7 @@ internal class QRTemplate(
         var right = size - 1
         while (right > 0) {
             if (right == VERTICAL_TIMING_COLUMN) right--
-            for (step in 0 until size) {
+            for (step in 0..<size) {
                 val y = if (upward) size - 1 - step else step
                 for (x in right downTo right - 1) {
                     val index = y * size + x
@@ -120,8 +120,8 @@ internal class QRTemplate(
         level: QRErrorCorrection,
     ): BooleanArray {
         val modules = placed.copyOf()
-        for (y in 0 until size) {
-            for (x in 0 until size) {
+        for (y in 0..<size) {
+            for (x in 0..<size) {
                 val index = y * size + x
                 if (!reserved[index] && maskInverts(mask, x, y)) modules[index] = !modules[index]
             }
@@ -132,7 +132,7 @@ internal class QRTemplate(
     }
 
     private fun drawTimingPatterns() {
-        for (index in 0 until size) {
+        for (index in 0..<size) {
             set(VERTICAL_TIMING_COLUMN, index, index % 2 == 0)
             set(index, VERTICAL_TIMING_COLUMN, index % 2 == 0)
         }
@@ -164,7 +164,7 @@ internal class QRTemplate(
             for (dx in -radius..radius) {
                 val x = centreX + dx
                 val y = centreY + dy
-                if (x in 0 until size && y in 0 until size) set(x, y, isDarkRing(max(abs(dx), abs(dy))))
+                if (x in 0..<size && y in 0..<size) set(x, y, isDarkRing(max(abs(dx), abs(dy))))
             }
         }
     }
@@ -172,7 +172,7 @@ internal class QRTemplate(
     // Top right holds bits 0 to 17 in rows 0 to 5; bottom left holds the same bits transposed.
     private fun drawVersionBits() {
         val bits = versionBits(version)
-        for (bit in 0 until VERSION_BIT_COUNT) {
+        for (bit in 0..<VERSION_BIT_COUNT) {
             val isDark = (bits ushr bit) and 1 == 1
             val across = size - 11 + bit % 3
             val down = bit / 3

@@ -10,7 +10,7 @@ internal object GaloisField {
 
     init {
         var value = 1
-        for (exponent in 0 until NONZERO_ELEMENTS) {
+        for (exponent in 0..<NONZERO_ELEMENTS) {
             powers[exponent] = value
             logarithms[value] = exponent
             value = value shl 1

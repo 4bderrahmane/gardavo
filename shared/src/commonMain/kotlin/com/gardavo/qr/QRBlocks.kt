@@ -103,7 +103,7 @@ internal fun addErrorCorrection(
             if (position < block.size) interleaved[index++] = block[position]
         }
     }
-    for (position in 0 until eccLength) {
+    for (position in 0..<eccLength) {
         for (block in eccBlocks) interleaved[index++] = block[position]
     }
     return interleaved

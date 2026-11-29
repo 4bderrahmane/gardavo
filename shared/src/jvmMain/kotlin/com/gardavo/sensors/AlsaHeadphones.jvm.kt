@@ -58,7 +58,7 @@ private fun readCardJackControls(alsa: AlsaLibrary, card: Int): List<JackControl
             "Cannot allocate the control list of card $card"
         }
         check(alsa.sndCtlElemList(ctl, list) >= 0) { "Cannot list the controls of card $card" }
-        return (0 until alsa.sndCtlElemListGetUsed(list)).mapNotNull { index ->
+        return (0..<alsa.sndCtlElemListGetUsed(list)).mapNotNull { index ->
             val name = alsa.sndCtlElemListGetName(list, index)?.takeIf { it.endsWith(JACK_SUFFIX) } ?: return@mapNotNull null
             alsa.sndCtlElemValueClear(value)
             alsa.sndCtlElemValueSetNumid(value, alsa.sndCtlElemListGetNumid(list, index))

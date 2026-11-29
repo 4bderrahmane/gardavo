@@ -17,12 +17,12 @@ private const val FINDER_LIGHT_SIDE = 4
  */
 internal fun maskPenalty(modules: BooleanArray, size: Int): Int {
     var score = 0
-    for (line in 0 until size) {
+    for (line in 0..<size) {
         score += linePenalty(size) { modules[line * size + it] }
         score += linePenalty(size) { modules[it * size + line] }
     }
-    for (y in 0 until size - 1) {
-        for (x in 0 until size - 1) {
+    for (y in 0..<size - 1) {
+        for (x in 0..<size - 1) {
             val colour = modules[y * size + x]
             if (colour == modules[y * size + x + 1] &&
                 colour == modules[(y + 1) * size + x] &&
@@ -42,7 +42,7 @@ private fun linePenalty(size: Int, isDark: (Int) -> Boolean): Int {
     var score = 0
     var runColour = isDark(0)
     var runLength = 1
-    for (index in 1 until size) {
+    for (index in 1..<size) {
         val colour = isDark(index)
         if (colour == runColour) {
             runLength++
@@ -55,7 +55,7 @@ private fun linePenalty(size: Int, isDark: (Int) -> Boolean): Int {
     if (runLength >= RUN_START) score += runLength - 2
 
     // A core counts once when four light modules lie on either side of it. The quiet zone counts as light.
-    val lightRun = { from: Int -> (from until from + FINDER_LIGHT_SIDE).none { it in 0 until size && isDark(it) } }
+    val lightRun = { from: Int -> (from..<from + FINDER_LIGHT_SIDE).none { it in 0..<size && isDark(it) } }
     for (start in 0..size - finderCore.size) {
         val isCore = finderCore.indices.all { isDark(start + it) == finderCore[it] }
         if (isCore && (lightRun(start - FINDER_LIGHT_SIDE) || lightRun(start + finderCore.size))) {

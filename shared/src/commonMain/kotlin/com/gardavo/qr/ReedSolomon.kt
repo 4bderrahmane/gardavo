@@ -23,7 +23,7 @@ internal fun reedSolomonRemainder(data: IntArray, generator: IntArray): IntArray
         val factor = codeword xor remainder[0]
         remainder.copyInto(remainder, destinationOffset = 0, startIndex = 1)
         remainder[degree - 1] = 0
-        for (index in 0 until degree) {
+        for (index in 0..<degree) {
             remainder[index] = remainder[index] xor GaloisField.multiply(generator[index + 1], factor)
         }
     }

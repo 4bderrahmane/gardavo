@@ -77,7 +77,7 @@ private fun PathBuilder.gearOutline() {
     val period = 360.0 / TEETH
     val start = pointAt(ROOT_RADIUS, -90.0 - ROOT_HALF_DEGREES)
     moveTo(start.first, start.second)
-    for (tooth in 0 until TEETH) {
+    for (tooth in 0..<TEETH) {
         val center = -90.0 + tooth * period
         val tipStart = pointAt(TIP_RADIUS, center - TIP_HALF_DEGREES)
         val tipEnd = pointAt(TIP_RADIUS, center + TIP_HALF_DEGREES)

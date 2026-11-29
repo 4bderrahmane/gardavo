@@ -74,13 +74,13 @@ private class Grid(
     private val modules: BooleanArray,
     private val size: Int,
 ) {
-    fun isDark(x: Int, y: Int): Boolean = x in 0 until size && y in 0 until size && modules[y * size + x]
+    fun isDark(x: Int, y: Int): Boolean = x in 0..<size && y in 0..<size && modules[y * size + x]
 
     fun transposed(): Grid = Grid(BooleanArray(size * size) { modules[(it % size) * size + it / size] }, size)
 
     /** Reports the centre of each decoy a scan along the rows finds, and whether the row read exactly 1:1:3:1:1. */
     fun findAlongRows(onDecoy: (x: Int, y: Int, exact: Boolean) -> Unit) {
-        for (y in 0 until size) {
+        for (y in 0..<size) {
             val runs = runsAcross(size) { x -> isDark(x, y) }
             for (first in 0..runs.size - FINDER_RUNS) {
                 if (!runs[first].dark) continue

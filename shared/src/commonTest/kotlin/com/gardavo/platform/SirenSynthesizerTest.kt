@@ -14,8 +14,7 @@ class SirenSynthesizerTest {
         assertEquals(samples.size * Short.SIZE_BYTES, pcmBytes.size)
         val midpoint = samples.size / 2
 
-        fun risingCrossings(from: Int, endExclusive: Int) =
-            (from until (endExclusive - 1)).count { samples[it] <= 0 && samples[it + 1] > 0 }
+        fun risingCrossings(from: Int, endExclusive: Int) = (from..<(endExclusive - 1)).count { samples[it] <= 0 && samples[it + 1] > 0 }
 
         // A quarter second contains about 220 cycles at 880 Hz and 330 at 1,320 Hz.
         assertTrue(risingCrossings(0, midpoint) in 219..221)

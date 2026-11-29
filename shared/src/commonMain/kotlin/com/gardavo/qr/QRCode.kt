@@ -56,7 +56,7 @@ class QRCode private constructor(
             errorCorrection: QRErrorCorrection,
             mask: Int?,
         ): QRCode {
-            require(mask == null || mask in 0 until MASK_COUNT) { "A mask is 0 to ${MASK_COUNT - 1}." }
+            require(mask == null || mask in 0..<MASK_COUNT) { "A mask is 0 to ${MASK_COUNT - 1}." }
             val segment = QRSegment.of(text)
             for (version in MIN_VERSION..MAX_VERSION) {
                 val template = QRTemplate(version)
@@ -78,7 +78,7 @@ class QRCode private constructor(
             val data = segment.toDataCodewords(template.version, capacity)
             val codewords = addErrorCorrection(data, template.totalCodewords, template.version, errorCorrection)
             val placed = template.placeCodewords(codewords)
-            val masks = requestedMask?.let { listOf(it) } ?: (0 until MASK_COUNT).toList()
+            val masks = requestedMask?.let { listOf(it) } ?: (0..<MASK_COUNT).toList()
             val chosen =
                 masks
                     .map { mask -> MaskedSymbol(mask, template.applyMask(placed, mask, errorCorrection), template.size) }

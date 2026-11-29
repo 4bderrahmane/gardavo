@@ -107,7 +107,7 @@ internal class BitBuffer {
         private set
 
     operator fun get(index: Int): Boolean {
-        require(index in 0 until size) { "Bit $index is outside the buffer." }
+        require(index in 0..<size) { "Bit $index is outside the buffer." }
         return bits[index]
     }
 
@@ -118,14 +118,14 @@ internal class BitBuffer {
     }
 
     fun append(other: BitBuffer) {
-        for (index in 0 until other.size) add(other.bits[index])
+        for (index in 0..<other.size) add(other.bits[index])
     }
 
     /** Packs whole bytes, most significant bit first. */
     fun toCodewords(): IntArray {
         require(size % Byte.SIZE_BITS == 0) { "The buffer does not end on a byte boundary." }
         return IntArray(size / Byte.SIZE_BITS) { byte ->
-            (0 until Byte.SIZE_BITS).fold(0) { value, bit ->
+            (0..<Byte.SIZE_BITS).fold(0) { value, bit ->
                 (value shl 1) or if (bits[byte * Byte.SIZE_BITS + bit]) 1 else 0
             }
         }

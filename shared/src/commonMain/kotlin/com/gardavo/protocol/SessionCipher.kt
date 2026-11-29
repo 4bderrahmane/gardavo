@@ -67,7 +67,7 @@ class SessionCipher(
     override fun toString(): String = "SessionCipher(REDACTED)"
 
     private fun nonceFor(counter: Long): ByteArray = ByteArray(NONCE_BYTES).also { nonce ->
-        for (index in 0 until COUNTER_BYTES) {
+        for (index in 0..<COUNTER_BYTES) {
             nonce[NONCE_BYTES - 1 - index] = ((counter ushr (index * BITS_PER_BYTE)) and BYTE_MASK.toLong()).toByte()
         }
     }
