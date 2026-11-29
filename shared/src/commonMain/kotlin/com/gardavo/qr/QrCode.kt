@@ -37,6 +37,16 @@ class QrCode private constructor(
 
         private const val MASK_COUNT = 8
 
+        // A decoy can stop a reader finding the symbol at all, so decoys come before the standard's penalty, and
+        // the two kinds that misled ZXing in rendered images come before the rest. See FinderDecoy.
+        private val EASIEST_TO_FIND: Comparator<MaskedSymbol> =
+            compareBy(
+                { symbol -> symbol.decoys.count { it.matchesFinderSize } },
+                { symbol -> symbol.decoys.count { it.linesUpWithFinder } },
+                { symbol -> symbol.decoys.size },
+                { symbol -> symbol.penalty },
+            )
+
         fun encode(text: String, errorCorrection: QrErrorCorrection = QrErrorCorrection.MEDIUM): QrCode =
             encode(text, errorCorrection, mask = null)
 
@@ -75,16 +85,6 @@ class QrCode private constructor(
                     .minWith(EASIEST_TO_FIND)
             return QrCode(template.version, errorCorrection, chosen.mask, chosen.modules)
         }
-
-        // A decoy can stop a reader finding the symbol at all, so decoys come before the standard's penalty, and
-        // the two kinds that misled ZXing in rendered images come before the rest. See FinderDecoy.
-        private val EASIEST_TO_FIND: Comparator<MaskedSymbol> =
-            compareBy(
-                { symbol -> symbol.decoys.count { it.matchesFinderSize } },
-                { symbol -> symbol.decoys.count { it.linesUpWithFinder } },
-                { symbol -> symbol.decoys.size },
-                { symbol -> symbol.penalty },
-            )
     }
 }
 

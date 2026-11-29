@@ -22,6 +22,8 @@ internal class DemoSession(
         }
     private val config = GuardConfig(countdownMillis = 3_000L, graceMillis = 8_000L, heartbeatMillis = 1_000L)
     private val siren = DemoSiren(output)
+    val guarded = runtime(Role.GUARDED, link.first, sensors)
+    val watcher = runtime(Role.WATCHER, link.second, SimulatedSensors())
 
     private fun runtime(
         role: Role,
@@ -35,9 +37,6 @@ internal class DemoSession(
         alarmPlayer = siren.playerFor(role),
         scope = scope,
     )
-
-    val guarded = runtime(Role.GUARDED, link.first, sensors)
-    val watcher = runtime(Role.WATCHER, link.second, SimulatedSensors())
 
     fun close() {
         guarded.close()

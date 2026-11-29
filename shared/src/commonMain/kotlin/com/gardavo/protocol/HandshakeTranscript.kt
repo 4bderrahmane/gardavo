@@ -12,6 +12,13 @@ internal object HandshakeTranscript {
 
     private val sha256: Hasher = CryptographyProvider.Default.get(SHA256).hasher()
 
+    private val Role.wireTag: Byte
+        get() =
+            when (this) {
+                Role.GUARDED -> 0x01
+                Role.WATCHER -> 0x02
+            }
+
     /** The listener signs both ephemeral keys, its identity, its role, and its name. */
     fun response(
         connectorKey: ByteArray,
@@ -55,11 +62,4 @@ internal object HandshakeTranscript {
     private fun nameDigest(name: String): ByteArray = sha256.hashBlocking(name.encodeToByteArray())
 
     private fun hash(vararg parts: ByteArray): ByteArray = sha256.hashBlocking(parts.fold(ByteArray(0)) { all, part -> all + part })
-
-    private val Role.wireTag: Byte
-        get() =
-            when (this) {
-                Role.GUARDED -> 0x01
-                Role.WATCHER -> 0x02
-            }
 }

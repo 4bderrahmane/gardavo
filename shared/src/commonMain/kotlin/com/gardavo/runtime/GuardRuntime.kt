@@ -85,10 +85,6 @@ class GuardRuntime(
     // Keep the last ID while idle so a reconnect can confirm which session ended.
     private var guardedSessionId: Long? = null
 
-    // Use wall-clock time as the ID and advance past the previous ID if the clock repeats or moves backwards
-    // during this runtime.
-    private fun nextSessionId(now: Long): Long = maxOf(now, (guardedSessionId ?: 0L) + 1L)
-
     private val observedSession = MutableStateFlow<WatchedSession?>(null)
 
     /** Remains available while a remote disarm awaits confirmation. */
@@ -385,6 +381,10 @@ class GuardRuntime(
             updateSessionLifecycle()
         }
     }
+
+    // Use wall-clock time as the ID and advance past the previous ID if the clock repeats or moves backwards
+    // during this runtime.
+    private fun nextSessionId(now: Long): Long = maxOf(now, (guardedSessionId ?: 0L) + 1L)
 
     private suspend fun processWatcherEventLocked(initialEvent: WatcherEvent) {
         pendingWatcherEvents.addLast(initialEvent)

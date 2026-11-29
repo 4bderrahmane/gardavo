@@ -64,31 +64,6 @@ class WebSocketClientTransport private constructor(
     initialPeerName: String? = null,
     private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
-    constructor(
-        host: String,
-        port: Int = PairingDetails.DEFAULT_PORT,
-        identity: DeviceIdentity,
-        expectation: PeerExpectation,
-        role: Role? = null,
-        autoReconnect: Boolean = true,
-        reconnectDelayMillis: Long = DEFAULT_RECONNECT_DELAY_MILLIS,
-        handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
-        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        deviceName: String = DEFAULT_DEVICE_NAME,
-        timeProvider: TimeProvider = SystemTimeProvider,
-    ) : this(
-        host,
-        port,
-        SocketPeer.Connector(identity, expectation, role, deviceName),
-        null,
-        autoReconnect,
-        reconnectDelayMillis,
-        handshakeTimeoutMillis,
-        scope,
-        initialPeerName = null,
-        timeProvider = timeProvider,
-    )
-
     private val clientScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     private val tlsClient = relay?.endpoint?.tls == true
     private val maxFrameBytes = if (relay != null) RELAY_MAX_FRAME_BYTES else null
@@ -152,6 +127,31 @@ class WebSocketClientTransport private constructor(
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    constructor(
+        host: String,
+        port: Int = PairingDetails.DEFAULT_PORT,
+        identity: DeviceIdentity,
+        expectation: PeerExpectation,
+        role: Role? = null,
+        autoReconnect: Boolean = true,
+        reconnectDelayMillis: Long = DEFAULT_RECONNECT_DELAY_MILLIS,
+        handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        deviceName: String = DEFAULT_DEVICE_NAME,
+        timeProvider: TimeProvider = SystemTimeProvider,
+    ) : this(
+        host,
+        port,
+        SocketPeer.Connector(identity, expectation, role, deviceName),
+        null,
+        autoReconnect,
+        reconnectDelayMillis,
+        handshakeTimeoutMillis,
+        scope,
+        initialPeerName = null,
+        timeProvider = timeProvider,
+    )
 
     fun connect() {
         if (connectionJob?.isActive == true) return
@@ -318,6 +318,8 @@ class WebSocketClientTransport private constructor(
         private const val RELAY_ACK_TIMEOUT = 10_000L
         private const val RELAY_LISTENER_TIMEOUT = 130_000L
         private const val RELAY_MAX_FRAME_BYTES = 64 * 1024
+        private const val DEFAULT_RECONNECT_DELAY_MILLIS = 300L
+        private const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 5_000L
 
         internal fun fromCode(
             details: PairingDetails,
@@ -357,9 +359,6 @@ class WebSocketClientTransport private constructor(
             initialPeerName = trust.knownPeerName,
             timeProvider = timeProvider,
         )
-
-        private const val DEFAULT_RECONNECT_DELAY_MILLIS = 300L
-        private const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 5_000L
     }
 }
 

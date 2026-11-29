@@ -26,12 +26,6 @@ class DesktopSensors internal constructor(
     private val usbReader: () -> Set<String>,
     private val headphonesReader: () -> Set<String>? = { null },
 ) : Sensors {
-    constructor() : this(
-        powerReader = { readExternalPower(defaultSystemInfo) },
-        usbReader = { readOshiUsbDevices(defaultSystemInfo) },
-        headphonesReader = ::readAlsaPluggedHeadphones,
-    )
-
     private val signals = SensorSignals()
     private val snapshotLock = Any()
 
@@ -77,6 +71,12 @@ class DesktopSensors internal constructor(
         }
 
     override val events: Flow<SensorEvent> = merge(signals.events, awtInput)
+
+    constructor() : this(
+        powerReader = { readExternalPower(defaultSystemInfo) },
+        usbReader = { readOshiUsbDevices(defaultSystemInfo) },
+        headphonesReader = ::readAlsaPluggedHeadphones,
+    )
 
     /** Reuses the last successful reading of each source on failure. An unreadable first USB list fails. */
     override suspend fun snapshot(): DeviceSnapshot = withContext(Dispatchers.IO) {

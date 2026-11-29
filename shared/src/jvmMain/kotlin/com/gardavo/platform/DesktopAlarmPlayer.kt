@@ -10,8 +10,6 @@ import kotlin.concurrent.thread
 class DesktopAlarmPlayer internal constructor(
     private val lineOpener: (AudioFormat, Int) -> SourceDataLine? = ::openDefaultLineOrNull,
 ) : AlarmPlayer {
-    constructor() : this(::openDefaultLineOrNull)
-
     private val pcmCycle: ByteArray by lazy { SirenSynthesizer.generateCyclePcm16Le() }
     private val running = AtomicBoolean(false)
 
@@ -29,6 +27,8 @@ class DesktopAlarmPlayer internal constructor(
 
     val isPlaying: Boolean
         get() = running.get()
+
+    constructor() : this(::openDefaultLineOrNull)
 
     @Synchronized
     override fun start() {

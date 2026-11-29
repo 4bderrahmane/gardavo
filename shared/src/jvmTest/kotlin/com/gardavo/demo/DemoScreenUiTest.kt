@@ -24,6 +24,11 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class DemoScreenUiTest {
+    private val pin =
+        kotlin.random.Random
+            .nextInt(1000, 10_000)
+            .toString()
+
     @Test
     fun eachSimulatedSensorOpensGraceAndAlertsTheWatcher() = runDesktopComposeUiTest(1100, 720) {
         val audio = RecordingPlayer()
@@ -140,9 +145,4 @@ class DemoScreenUiTest {
             stops++
         }
     }
-
-    private val pin =
-        kotlin.random.Random
-            .nextInt(1000, 10_000)
-            .toString()
 }

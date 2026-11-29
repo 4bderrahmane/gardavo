@@ -557,10 +557,6 @@ class RelayTransportTest {
         val negotiatedProtocols: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val port: Int = serverSocket.localPort
 
-        fun stallFor(millis: Long) {
-            stallUntilNanos.set(System.nanoTime() + millis * 1_000_000L)
-        }
-
         init {
             thread(isDaemon = true) {
                 while (!serverSocket.isClosed) {
@@ -583,6 +579,10 @@ class RelayTransportTest {
                     }
                 }
             }
+        }
+
+        fun stallFor(millis: Long) {
+            stallUntilNanos.set(System.nanoTime() + millis * 1_000_000L)
         }
 
         fun close() {
