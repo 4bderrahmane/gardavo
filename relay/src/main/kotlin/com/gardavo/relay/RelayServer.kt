@@ -5,6 +5,7 @@ import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.ChannelOverflow
@@ -93,52 +94,60 @@ fun Application.gardavoRelay(
         timeoutMillis = pingTimeoutMillis
     }
     routing {
-        webSocket("/relay/listen") {
-            val ticket =
-                OWNER_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
-                    ?: return@webSocket refuse()
-            val joinTicket = MessageDigest.getInstance("SHA-256").digest(ticket.hexToByteArray()).toHexString()
-            val room = Room()
-            // Only the holder of the owner ticket can present this preimage, so a reconnect replaces any stale
-            // half-open room immediately instead of waiting for keep-alive expiry.
-            val (registered, previous) =
-                synchronized(rooms) {
-                    val existing = rooms[joinTicket]
-                    if (existing == null && rooms.size >= MAX_ROOMS) return@synchronized false to null
-                    rooms[joinTicket] = room
-                    true to existing
-                }
-            if (!registered) return@webSocket refuse()
-            previous?.replaced?.complete(Unit)
+        webSocket("/relay/listen") { hostRoom(rooms, waitForGuestMillis) }
+        webSocket("/relay/join") { joinRoom(rooms) }
+    }
+}
 
-            try {
-                send(Frame.Text("WAITING"))
-                val guest =
-                    withTimeoutOrNull(waitForGuestMillis.milliseconds) {
-                        select<WebSocketSession?> {
-                            room.replaced.onAwait { null }
-                            room.guest.onAwait { it }
-                            incoming.onReceiveCatching { null }
-                        }
-                    } ?: return@webSocket
-                if (room.replaced.isCompleted) return@webSocket
-                send(Frame.Text("READY"))
-                guest.send(Frame.Text("READY"))
-                bridge(this, guest, room.replaced)
-            } finally {
-                synchronized(rooms) { rooms.remove(joinTicket, room) }
-                room.finished.complete(Unit)
+/** Opens a room for the owner ticket's holder and bridges it to the first guest that joins. */
+private suspend fun DefaultWebSocketServerSession.hostRoom(rooms: MutableMap<String, Room>, waitForGuestMillis: Long) {
+    val ticket =
+        OWNER_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
+            ?: return refuse()
+    val joinTicket = MessageDigest.getInstance("SHA-256").digest(ticket.hexToByteArray()).toHexString()
+    val room = Room()
+    // Only the holder of the owner ticket can present this preimage, so a reconnect replaces any stale
+    // half-open room immediately instead of waiting for keep-alive expiry.
+    val (registered, previous) =
+        synchronized(rooms) {
+            val existing = rooms[joinTicket]
+            if (existing == null && rooms.size >= MAX_ROOMS) {
+                false to null
+            } else {
+                rooms[joinTicket] = room
+                true to existing
             }
         }
-        webSocket("/relay/join") {
-            val ticket =
-                JOIN_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
-                    ?: return@webSocket refuse()
-            val room = synchronized(rooms) { rooms[ticket] }
-            if (room == null || !room.guest.complete(this)) return@webSocket refuse()
-            room.finished.await()
-        }
+    if (!registered) return refuse()
+    previous?.replaced?.complete(Unit)
+
+    try {
+        send(Frame.Text("WAITING"))
+        val guest =
+            withTimeoutOrNull(waitForGuestMillis.milliseconds) {
+                select<WebSocketSession?> {
+                    room.replaced.onAwait { null }
+                    room.guest.onAwait { it }
+                    incoming.onReceiveCatching { null }
+                }
+            } ?: return
+        if (room.replaced.isCompleted) return
+        send(Frame.Text("READY"))
+        guest.send(Frame.Text("READY"))
+        bridge(this, guest, room.replaced)
+    } finally {
+        synchronized(rooms) { rooms.remove(joinTicket, room) }
+        room.finished.complete(Unit)
     }
+}
+
+private suspend fun DefaultWebSocketServerSession.joinRoom(rooms: MutableMap<String, Room>) {
+    val ticket =
+        JOIN_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
+            ?: return refuse()
+    val room = synchronized(rooms) { rooms[ticket] }
+    if (room == null || !room.guest.complete(this)) return refuse()
+    room.finished.await()
 }
 
 private suspend fun WebSocketSession.refuse() {
