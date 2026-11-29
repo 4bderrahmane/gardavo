@@ -27,13 +27,13 @@ internal fun cleanHostName(raw: String?): String? {
             .trim()
     if (withoutLocalDomain.isEmpty()) return null
     val lower = withoutLocalDomain.lowercase()
-    if (lower == "localhost" || lower == "localhost.localdomain" || looksLikeIpLiteral(withoutLocalDomain)) {
+    if (lower == "localhost" || lower == "localhost.localdomain" || looksLikeIPLiteral(withoutLocalDomain)) {
         return null
     }
     return withoutLocalDomain
 }
 
-private fun looksLikeIpLiteral(value: String): Boolean =
+private fun looksLikeIPLiteral(value: String): Boolean =
     ':' in value || value.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 } }
 
 internal fun fallbackDesktopName(osName: String): String {

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class DesktopDeviceNameProviderTest {
     @Test
-    fun desktopProviderPrefersCleanHostNameThenEnvironmentThenOsFallback() {
+    fun desktopProviderPrefersCleanHostNameThenEnvironmentThenOSFallback() {
         val fromHost =
             DesktopDeviceNameProvider(
                 hostLookup = { "thinkpad.local" },
@@ -27,13 +27,13 @@ class DesktopDeviceNameProviderTest {
             )
         assertEquals("studio-box", fromEnvWhenLocalhost.deviceName())
 
-        val fallbackWhenIpLiteral =
+        val fallbackWhenIPLiteral =
             DesktopDeviceNameProvider(
                 hostLookup = { "127.0.1.1" },
                 environment = { "::1" },
                 osName = "Mac OS X",
             )
-        assertEquals("Mac", fallbackWhenIpLiteral.deviceName())
+        assertEquals("Mac", fallbackWhenIPLiteral.deviceName())
         assertEquals("Windows PC", fallbackDesktopName("Windows 11"))
         assertEquals("Linux computer", fallbackDesktopName("Linux"))
     }

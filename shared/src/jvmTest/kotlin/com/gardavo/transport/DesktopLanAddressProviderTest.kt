@@ -5,7 +5,7 @@ import kotlin.test.assertTrue
 
 class DesktopLanAddressProviderTest {
     @Test
-    fun desktopLanAddressProviderReturnsValidIpv4Address() {
+    fun desktopLanAddressProviderReturnsValidIPv4Address() {
         val address = DesktopLanAddressProvider().resolveLanAddress()
         val parts = address.split('.')
         assertTrue(parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 })

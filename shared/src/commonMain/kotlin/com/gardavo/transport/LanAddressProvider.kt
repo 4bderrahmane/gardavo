@@ -28,7 +28,7 @@ fun selectPreferredLanAddress(candidates: List<LanAddressCandidate>, fallback: S
         candidates.filter { candidate ->
             candidate.isUp &&
                 !candidate.isLoopback &&
-                isUsableIpv4Literal(candidate.address)
+                isUsableIPv4Literal(candidate.address)
         }
     return usable.minByOrNull(::candidatePriority)?.address ?: fallback
 }
@@ -54,7 +54,7 @@ private fun candidatePriority(candidate: LanAddressCandidate): Int {
     return interfaceScore + addressScore
 }
 
-private fun isUsableIpv4Literal(address: String): Boolean {
+private fun isUsableIPv4Literal(address: String): Boolean {
     val parts = address.split('.')
     if (parts.size != 4) return false
     val octets = parts.map { part -> part.toIntOrNull() ?: return false }
