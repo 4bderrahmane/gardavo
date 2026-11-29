@@ -13,12 +13,15 @@ import com.gardavo.platform.DesktopAlarmPlayer
 import com.gardavo.platform.DesktopDeviceNameProvider
 import com.gardavo.platform.DesktopSystemThemeSource
 import com.gardavo.protocol.DesktopIdentityStore
+import com.gardavo.resources.Res
+import com.gardavo.resources.gardavo_icon
 import com.gardavo.sensors.DesktopSensors
 import com.gardavo.session.AppSessionStore
 import com.gardavo.session.DesktopSettingsStore
 import com.gardavo.session.decodeSettings
 import com.gardavo.transport.DesktopLanAddressProvider
 import com.gardavo.ui.App
+import org.jetbrains.compose.resources.painterResource
 
 fun main(args: Array<String>) {
     application {
@@ -35,6 +38,7 @@ fun main(args: Array<String>) {
                 exitApplication()
             },
             title = if (inDemo) "Gardavo — Desktop demo" else "Gardavo",
+            icon = painterResource(Res.drawable.gardavo_icon),
             state = rememberWindowState(width = 1120.dp, height = 760.dp),
         ) {
             if (inDemo) {

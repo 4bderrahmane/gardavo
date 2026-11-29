@@ -107,10 +107,16 @@ compose.desktop {
 
             linux {
                 shortcut = true
+                // The window icon doubles as the Linux package icon, which must be a PNG.
+                iconFile.set(project.file("src/jvmMain/composeResources/drawable/gardavo_icon.png"))
+            }
+            macOS {
+                iconFile.set(project.file("packaging/gardavo.icns"))
             }
             windows {
                 menu = true
                 upgradeUuid = "4b2f3c72-84ad-4dc0-8b7d-7d99b03798b1"
+                iconFile.set(project.file("packaging/gardavo.ico"))
             }
         }
     }
