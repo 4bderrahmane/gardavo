@@ -13,7 +13,7 @@ private val PAD_CODEWORDS = intArrayOf(0xEC, 0x11)
 /** The 45 characters of alphanumeric mode, in the order of their values. */
 internal const val ALPHANUMERIC_CHARACTERS: String = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
 
-internal enum class QrMode(
+internal enum class QRMode(
     val indicator: Int,
     private val countBitsBySizeClass: IntArray,
 ) {
@@ -36,8 +36,8 @@ internal enum class QrMode(
  * ASCII starts with an ECI header naming UTF-8, because without one readers may assume ISO-8859-1, the
  * standard's default, and show garbled text. ASCII reads the same either way, so it needs no header.
  */
-internal class QrSegment private constructor(
-    val mode: QrMode,
+internal class QRSegment private constructor(
+    val mode: QRMode,
     val characterCount: Int,
     val data: BitBuffer,
     val declaresUtf8: Boolean = false,
@@ -73,13 +73,13 @@ internal class QrSegment private constructor(
     }
 
     companion object {
-        fun of(text: String): QrSegment = if (text.all { it in ALPHANUMERIC_CHARACTERS }) {
+        fun of(text: String): QRSegment = if (text.all { it in ALPHANUMERIC_CHARACTERS }) {
             alphanumeric(text)
         } else {
             bytes(text.encodeToByteArray(), declaresUtf8 = text.any { it.code > MAX_ASCII })
         }
 
-        private fun alphanumeric(text: String): QrSegment {
+        private fun alphanumeric(text: String): QRSegment {
             val data = BitBuffer()
             for (pair in text.chunked(2)) {
                 val first = ALPHANUMERIC_CHARACTERS.indexOf(pair[0])
@@ -89,13 +89,13 @@ internal class QrSegment private constructor(
                     data.append(first, ALPHANUMERIC_SINGLE_BITS)
                 }
             }
-            return QrSegment(QrMode.ALPHANUMERIC, text.length, data)
+            return QRSegment(QRMode.ALPHANUMERIC, text.length, data)
         }
 
-        private fun bytes(bytes: ByteArray, declaresUtf8: Boolean): QrSegment {
+        private fun bytes(bytes: ByteArray, declaresUtf8: Boolean): QRSegment {
             val data = BitBuffer()
             for (byte in bytes) data.append(byte.toInt() and 0xFF, Byte.SIZE_BITS)
-            return QrSegment(QrMode.BYTE, bytes.size, data, declaresUtf8)
+            return QRSegment(QRMode.BYTE, bytes.size, data, declaresUtf8)
         }
     }
 }

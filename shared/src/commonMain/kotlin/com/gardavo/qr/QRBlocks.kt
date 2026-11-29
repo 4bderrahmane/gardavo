@@ -49,26 +49,26 @@ private fun blockTable(vararg rows: String): IntArray = rows
     .flatMap { it.split(' ') }
     .map(String::toInt)
     .toIntArray()
-    .also { require(it.size == QrCode.MAX_VERSION) }
+    .also { require(it.size == QRCode.MAX_VERSION) }
 
-internal fun eccCodewordsPerBlock(version: Int, level: QrErrorCorrection): Int = when (level) {
-    QrErrorCorrection.LOW -> ECC_CODEWORDS_PER_BLOCK_LOW
-    QrErrorCorrection.MEDIUM -> ECC_CODEWORDS_PER_BLOCK_MEDIUM
-    QrErrorCorrection.QUARTILE -> ECC_CODEWORDS_PER_BLOCK_QUARTILE
-    QrErrorCorrection.HIGH -> ECC_CODEWORDS_PER_BLOCK_HIGH
+internal fun eccCodewordsPerBlock(version: Int, level: QRErrorCorrection): Int = when (level) {
+    QRErrorCorrection.LOW -> ECC_CODEWORDS_PER_BLOCK_LOW
+    QRErrorCorrection.MEDIUM -> ECC_CODEWORDS_PER_BLOCK_MEDIUM
+    QRErrorCorrection.QUARTILE -> ECC_CODEWORDS_PER_BLOCK_QUARTILE
+    QRErrorCorrection.HIGH -> ECC_CODEWORDS_PER_BLOCK_HIGH
 }[version - 1]
 
-internal fun blockCount(version: Int, level: QrErrorCorrection): Int = when (level) {
-    QrErrorCorrection.LOW -> BLOCK_COUNT_LOW
-    QrErrorCorrection.MEDIUM -> BLOCK_COUNT_MEDIUM
-    QrErrorCorrection.QUARTILE -> BLOCK_COUNT_QUARTILE
-    QrErrorCorrection.HIGH -> BLOCK_COUNT_HIGH
+internal fun blockCount(version: Int, level: QRErrorCorrection): Int = when (level) {
+    QRErrorCorrection.LOW -> BLOCK_COUNT_LOW
+    QRErrorCorrection.MEDIUM -> BLOCK_COUNT_MEDIUM
+    QRErrorCorrection.QUARTILE -> BLOCK_COUNT_QUARTILE
+    QRErrorCorrection.HIGH -> BLOCK_COUNT_HIGH
 }[version - 1]
 
 internal fun dataCodewordCount(
     totalCodewords: Int,
     version: Int,
-    level: QrErrorCorrection,
+    level: QRErrorCorrection,
 ): Int = totalCodewords - eccCodewordsPerBlock(version, level) * blockCount(version, level)
 
 /**
@@ -79,7 +79,7 @@ internal fun addErrorCorrection(
     data: IntArray,
     totalCodewords: Int,
     version: Int,
-    level: QrErrorCorrection,
+    level: QRErrorCorrection,
 ): IntArray {
     require(data.size == dataCodewordCount(totalCodewords, version, level)) { "The data does not fill the version." }
     val blocks = blockCount(version, level)

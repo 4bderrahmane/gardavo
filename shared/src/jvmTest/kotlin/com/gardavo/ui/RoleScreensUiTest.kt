@@ -131,7 +131,7 @@ class RoleScreensUiTest {
                 watch.click("Connect to relay")
                 watch.await("Waiting for the guarded device via")
                 assertTrue(firstCode != watchController.pairingDetails.value)
-                assertTrue(watch.showsQrCode())
+                assertTrue(watch.showsQRCode())
                 guard.click("Enter a pairing code")
                 guard.type(CODE_LABEL, assertNotNull(watchController.pairingDetails.value).toPairingCode())
                 guard.click("Connect")
@@ -197,13 +197,13 @@ class RoleScreensUiTest {
             watch.click("Connect")
             watch.await("Pairing code expired")
             guard.await("Rejected a device with an expired code")
-            assertFalse(guard.showsQrCode())
+            assertFalse(guard.showsQRCode())
             assertTrue(watch.shows("Pair with a code"))
             assertTrue(watch.shows("Retry"))
 
             guard.click("New code")
             guard.await("Listening on")
-            assertTrue(guard.showsQrCode())
+            assertTrue(guard.showsQRCode())
             val freshCode = assertNotNull(guardController.pairingDetails.value).toPairingCode()
             watch.type(CODE_LABEL, freshCode)
             watch.click("Connect")
@@ -218,7 +218,7 @@ class RoleScreensUiTest {
     fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() = runTwoDeviceUiTest { guard, watch, _, watchController ->
         watch.click("Watch the other device")
         watch.await("Listening on")
-        assertTrue(watch.showsQrCode())
+        assertTrue(watch.showsQRCode())
         val code = assertNotNull(watchController.pairingDetails.value).toPairingCode()
         assertFalse(watch.shows(code))
         watch.click("Show code")
@@ -232,7 +232,7 @@ class RoleScreensUiTest {
         watch.await("Waiting for the guard to arm")
         watch.await("Connected and verified")
         watch.await("Guard: ThinkPad")
-        assertFalse(watch.showsQrCode())
+        assertFalse(watch.showsQRCode())
 
         guard.chooseCountdown("3s")
         guard.type("Session PIN", "4826")
@@ -254,13 +254,13 @@ class RoleScreensUiTest {
         runTwoDeviceUiTest(timeProvider = { now }) { guard, watch, _, watchController ->
             watch.click("Watch the other device")
             watch.await("Listening on")
-            assertTrue(watch.showsQrCode())
+            assertTrue(watch.showsQRCode())
             val expiredCode = assertNotNull(watchController.pairingDetails.value).toPairingCode()
 
             now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
             watch.await("This pairing code has expired")
             assertTrue(watch.shows("Pairing code expired"))
-            assertFalse(watch.showsQrCode())
+            assertFalse(watch.showsQRCode())
 
             guard.click("Enter a pairing code")
             guard.type(CODE_LABEL, expiredCode)
@@ -270,7 +270,7 @@ class RoleScreensUiTest {
 
             watch.click("New code")
             watch.await("Listening on")
-            assertTrue(watch.showsQrCode())
+            assertTrue(watch.showsQRCode())
             val freshCode = assertNotNull(watchController.pairingDetails.value).toPairingCode()
             guard.click("Change code")
             guard.await("Pair with a code")
@@ -353,7 +353,7 @@ class RoleScreensUiTest {
     ) {
         guard.click("Guard this device")
         guard.await("Listening on")
-        assertTrue(guard.showsQrCode())
+        assertTrue(guard.showsQRCode())
         guard.click("Show code")
         val code = assertNotNull(guardController.pairingDetails.value).toPairingCode()
         guard.await(code)
@@ -446,7 +446,7 @@ class RoleScreensUiTest {
             test.waitUntilDoesNotExist(inPane(matcher), DEFAULT_WAIT_MILLIS)
         }
 
-        fun showsQrCode(): Boolean = test
+        fun showsQRCode(): Boolean = test
             .onAllNodes(inPane(hasContentDescription(PAIRING_QR_DESCRIPTION)))
             .fetchSemanticsNodes()
             .isNotEmpty()

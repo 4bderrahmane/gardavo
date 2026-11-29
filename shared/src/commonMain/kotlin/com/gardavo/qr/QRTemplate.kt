@@ -40,7 +40,7 @@ internal fun bchCode(data: Int, generator: Int): Int {
 }
 
 /** The 15 format bits that name the error correction level and the mask. */
-internal fun formatBits(level: QrErrorCorrection, mask: Int): Int =
+internal fun formatBits(level: QRErrorCorrection, mask: Int): Int =
     bchCode((level.formatBits shl 3) or mask, FORMAT_GENERATOR) xor FORMAT_XOR_MASK
 
 /** The 18 version bits that versions 7 and above carry twice. */
@@ -66,7 +66,7 @@ internal fun maskInverts(
  * The fixed parts of one version: the finder, timing and alignment patterns, the areas kept for the format
  * bits, the dark module, and the version bits. Every other module carries data.
  */
-internal class QrTemplate(
+internal class QRTemplate(
     val version: Int,
 ) {
     val size: Int = sizeOf(version)
@@ -75,7 +75,7 @@ internal class QrTemplate(
     private val dark = BooleanArray(size * size)
 
     init {
-        require(version in QrCode.MIN_VERSION..QrCode.MAX_VERSION) { "QR code versions run from 1 to 40." }
+        require(version in QRCode.MIN_VERSION..QRCode.MAX_VERSION) { "QR code versions run from 1 to 40." }
         drawTimingPatterns()
         drawFinderPattern(3, 3)
         drawFinderPattern(size - 4, 3)
@@ -117,7 +117,7 @@ internal class QrTemplate(
     fun applyMask(
         placed: BooleanArray,
         mask: Int,
-        level: QrErrorCorrection,
+        level: QRErrorCorrection,
     ): BooleanArray {
         val modules = placed.copyOf()
         for (y in 0 until size) {

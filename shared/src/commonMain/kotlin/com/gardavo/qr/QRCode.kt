@@ -1,7 +1,7 @@
 package com.gardavo.qr
 
 /** How much of a symbol can be damaged or hidden and still be read. */
-enum class QrErrorCorrection(
+enum class QRErrorCorrection(
     internal val formatBits: Int,
 ) {
     LOW(0b01),
@@ -16,9 +16,9 @@ enum class QrErrorCorrection(
  * easiest to find: one without finder decoys when there is one, and otherwise one whose decoys look least like a
  * real finder (see [FinderDecoy]).
  */
-class QrCode private constructor(
+class QRCode private constructor(
     val version: Int,
-    val errorCorrection: QrErrorCorrection,
+    val errorCorrection: QRErrorCorrection,
     val mask: Int,
     private val modules: BooleanArray,
 ) {
@@ -47,19 +47,19 @@ class QrCode private constructor(
                 { symbol -> symbol.penalty },
             )
 
-        fun encode(text: String, errorCorrection: QrErrorCorrection = QrErrorCorrection.MEDIUM): QrCode =
+        fun encode(text: String, errorCorrection: QRErrorCorrection = QRErrorCorrection.MEDIUM): QRCode =
             encode(text, errorCorrection, mask = null)
 
         /** Uses [mask] instead of choosing one, so tests can check that every mask reads back. */
         internal fun encode(
             text: String,
-            errorCorrection: QrErrorCorrection,
+            errorCorrection: QRErrorCorrection,
             mask: Int?,
-        ): QrCode {
+        ): QRCode {
             require(mask == null || mask in 0 until MASK_COUNT) { "A mask is 0 to ${MASK_COUNT - 1}." }
-            val segment = QrSegment.of(text)
+            val segment = QRSegment.of(text)
             for (version in MIN_VERSION..MAX_VERSION) {
-                val template = QrTemplate(version)
+                val template = QRTemplate(version)
                 val capacity = dataCodewordCount(template.totalCodewords, version, errorCorrection)
                 if (segment.fits(version, capacity)) {
                     return build(segment, template, errorCorrection, capacity, mask)
@@ -69,12 +69,12 @@ class QrCode private constructor(
         }
 
         private fun build(
-            segment: QrSegment,
-            template: QrTemplate,
-            errorCorrection: QrErrorCorrection,
+            segment: QRSegment,
+            template: QRTemplate,
+            errorCorrection: QRErrorCorrection,
             capacity: Int,
             requestedMask: Int?,
-        ): QrCode {
+        ): QRCode {
             val data = segment.toDataCodewords(template.version, capacity)
             val codewords = addErrorCorrection(data, template.totalCodewords, template.version, errorCorrection)
             val placed = template.placeCodewords(codewords)
@@ -83,7 +83,7 @@ class QrCode private constructor(
                 masks
                     .map { mask -> MaskedSymbol(mask, template.applyMask(placed, mask, errorCorrection), template.size) }
                     .minWith(EASIEST_TO_FIND)
-            return QrCode(template.version, errorCorrection, chosen.mask, chosen.modules)
+            return QRCode(template.version, errorCorrection, chosen.mask, chosen.modules)
         }
     }
 }

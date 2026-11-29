@@ -10,7 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.gardavo.qr.QrCode
+import com.gardavo.qr.QRCode
 import kotlin.math.floor
 
 /**
@@ -18,15 +18,15 @@ import kotlin.math.floor
  * light ground. Modules are snapped to whole pixels so that no seams appear between them.
  */
 @Composable
-internal fun QrCodeImage(
+internal fun QRCodeImage(
     text: String,
     contentDescription: String,
     modifier: Modifier = Modifier,
 ) {
-    val code = remember(text) { QrCode.encode(text) }
+    val code = remember(text) { QRCode.encode(text) }
     Canvas(modifier = modifier.aspectRatio(1f).semantics { this.contentDescription = contentDescription }) {
         drawRect(Color.White)
-        val modulesAcross = code.size + 2 * QrCode.QUIET_ZONE_MODULES
+        val modulesAcross = code.size + 2 * QRCode.QUIET_ZONE_MODULES
         val moduleSize = floor(size.minDimension / modulesAcross).coerceAtLeast(1f)
         val origin = floor((size.minDimension - code.size * moduleSize) / 2f)
         for (y in 0 until code.size) {

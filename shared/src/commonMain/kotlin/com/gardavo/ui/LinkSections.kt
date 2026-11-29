@@ -95,7 +95,7 @@ internal fun ListenerLinkSection(
                 "Scan this code with the ${peer.deviceName()}, or enter its text there. It admits only the first " +
                     "device that uses it, and expires after ${pairingLifetimeText(link.pairingCodeTtlMillis)}.",
             )
-            QrCodeImage(
+            QRCodeImage(
                 text = code,
                 contentDescription = PAIRING_QR_DESCRIPTION,
                 modifier = Modifier.widthIn(max = QR_MAX_WIDTH).fillMaxWidth().align(Alignment.CenterHorizontally),

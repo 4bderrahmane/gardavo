@@ -89,7 +89,7 @@ private fun CameraViewfinder(
         controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         controller.setImageAnalysisAnalyzer(
             analysisExecutor,
-            QrFrameAnalyzer { text ->
+            QRFrameAnalyzer { text ->
                 mainExecutor.execute {
                     if (!disposed && text != lastCode) {
                         lastCode = text
@@ -135,7 +135,7 @@ private fun CameraViewfinder(
 }
 
 /** Decodes a QR code from the Y plane of a YUV frame, which holds the brightness ZXing needs. */
-private class QrFrameAnalyzer(
+private class QRFrameAnalyzer(
     private val onCode: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {
     private val reader = QRCodeReader()

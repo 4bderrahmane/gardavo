@@ -7,20 +7,20 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class QrCodeTest {
+class QRCodeTest {
     @Test
     fun helloWorldAtVersionOneMediumGivesTheWorkedExampleCodewords() {
-        val data = QrSegment.of("HELLO WORLD").toDataCodewords(version = 1, capacityCodewords = 16)
+        val data = QRSegment.of("HELLO WORLD").toDataCodewords(version = 1, capacityCodewords = 16)
         val errorCorrection = reedSolomonRemainder(data, reedSolomonGenerator(10))
 
         assertContentEquals(intArrayOf(32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17), data)
         assertContentEquals(intArrayOf(196, 35, 39, 119, 235, 215, 231, 226, 93, 23), errorCorrection)
-        assertEquals(16, dataCodewordCount(26, 1, QrErrorCorrection.MEDIUM))
+        assertEquals(16, dataCodewordCount(26, 1, QRErrorCorrection.MEDIUM))
     }
 
     @Test
     fun nonAsciiTextDeclaresUtf8BeforeItsBytes() {
-        val data = QrSegment.of("é").toDataCodewords(version = 1, capacityCodewords = 16)
+        val data = QRSegment.of("é").toDataCodewords(version = 1, capacityCodewords = 16)
 
         // ECI 0111 and assignment 26, byte mode 0100, count 2, then the UTF-8 bytes C3 A9.
         assertContentEquals(intArrayOf(0x71, 0xA4, 0x02, 0xC3, 0xA9, 0x00), data.copyOf(6))
@@ -28,7 +28,7 @@ class QrCodeTest {
 
     @Test
     fun asciiByteTextNeedsNoEciHeader() {
-        val data = QrSegment.of("hello").toDataCodewords(version = 1, capacityCodewords = 16)
+        val data = QRSegment.of("hello").toDataCodewords(version = 1, capacityCodewords = 16)
 
         assertEquals(0b0100, data[0] shr 4)
     }
@@ -69,8 +69,8 @@ class QrCodeTest {
         val code =
             "GARDAVO:1:G:192.168.26.138:20929:022ABA8ABDC608F7D17F4EAA5BF348F14E352B091C9C411FC4FDD92236F916742E:" +
                 "9B5EBFE9760BBBAE84DD6C76DBDE388A"
-        val withDecoy = QrCode.encode(code, QrErrorCorrection.MEDIUM, mask = 1)
-        val chosen = QrCode.encode(code)
+        val withDecoy = QRCode.encode(code, QRErrorCorrection.MEDIUM, mask = 1)
+        val chosen = QRCode.encode(code)
 
         assertTrue(finderDecoys(withDecoy.modules(), withDecoy.size).any { it.x == 14 && it.y == 27 })
         assertEquals(emptySet(), finderDecoys(chosen.modules(), chosen.size))
@@ -80,13 +80,13 @@ class QrCodeTest {
     fun whenEveryMaskLeavesADecoyTheEncoderAvoidsDecoysOfAFindersSizeOrInLineWithOne() {
         for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
             for (mask in 0 until 8) {
-                val symbol = QrCode.encode(code, QrErrorCorrection.MEDIUM, mask)
+                val symbol = QRCode.encode(code, QRErrorCorrection.MEDIUM, mask)
                 assertTrue(finderDecoys(symbol.modules(), symbol.size).isNotEmpty(), "$code, mask $mask")
             }
-            val earlier = QrCode.encode(code, QrErrorCorrection.MEDIUM, earlierMask)
+            val earlier = QRCode.encode(code, QRErrorCorrection.MEDIUM, earlierMask)
             assertTrue(finderDecoys(earlier.modules(), earlier.size).any { it.matchesFinderSize }, "$code, mask $earlierMask")
 
-            val chosen = QrCode.encode(code)
+            val chosen = QRCode.encode(code)
             val decoys = finderDecoys(chosen.modules(), chosen.size)
             assertTrue(decoys.none { it.matchesFinderSize || it.linesUpWithFinder }, "$code, mask ${chosen.mask}: $decoys")
         }
@@ -94,12 +94,12 @@ class QrCodeTest {
 
     @Test
     fun formatBitsMatchTheStandardForEachLevel() {
-        assertEquals(0b111011111000100, formatBits(QrErrorCorrection.LOW, 0))
-        assertEquals(0b110011000101111, formatBits(QrErrorCorrection.LOW, 4))
-        assertEquals(0b101010000010010, formatBits(QrErrorCorrection.MEDIUM, 0))
-        assertEquals(0b011010101011111, formatBits(QrErrorCorrection.QUARTILE, 0))
-        assertEquals(0b001011010001001, formatBits(QrErrorCorrection.HIGH, 0))
-        assertEquals(0b000100000111011, formatBits(QrErrorCorrection.HIGH, 7))
+        assertEquals(0b111011111000100, formatBits(QRErrorCorrection.LOW, 0))
+        assertEquals(0b110011000101111, formatBits(QRErrorCorrection.LOW, 4))
+        assertEquals(0b101010000010010, formatBits(QRErrorCorrection.MEDIUM, 0))
+        assertEquals(0b011010101011111, formatBits(QRErrorCorrection.QUARTILE, 0))
+        assertEquals(0b001011010001001, formatBits(QRErrorCorrection.HIGH, 0))
+        assertEquals(0b000100000111011, formatBits(QRErrorCorrection.HIGH, 7))
     }
 
     @Test
@@ -124,29 +124,29 @@ class QrCodeTest {
         val expected = mapOf(1 to 26, 2 to 44, 6 to 172, 7 to 196, 10 to 346, 40 to 3706)
 
         for ((version, codewords) in expected) {
-            assertEquals(codewords, QrTemplate(version).totalCodewords, "version $version")
+            assertEquals(codewords, QRTemplate(version).totalCodewords, "version $version")
         }
     }
 
     @Test
     fun encoderPicksTheSmallestVersionThatHoldsTheText() {
-        assertEquals(1, QrCode.encode("HELLO WORLD").version)
-        assertEquals(21, QrCode.encode("HELLO WORLD").size)
-        assertEquals(2, QrCode.encode("hello world, in lower case").version)
+        assertEquals(1, QRCode.encode("HELLO WORLD").version)
+        assertEquals(21, QRCode.encode("HELLO WORLD").size)
+        assertEquals(2, QRCode.encode("hello world, in lower case").version)
 
         val longestPairingCode = "GARDAVO:1:W:255.255.255.255:65535:" + "A".repeat(66) + ":" + "B".repeat(32)
-        assertEquals(6, QrCode.encode(longestPairingCode).version)
-        assertEquals(40, QrCode.encode("x".repeat(2331)).version)
+        assertEquals(6, QRCode.encode(longestPairingCode).version)
+        assertEquals(40, QRCode.encode("x".repeat(2331)).version)
     }
 
     @Test
     fun textBeyondVersionFortyIsRefused() {
-        assertFailsWith<IllegalArgumentException> { QrCode.encode("x".repeat(2332)) }
+        assertFailsWith<IllegalArgumentException> { QRCode.encode("x".repeat(2332)) }
     }
 
     @Test
     fun finderPatternsSitInThreeCornersWithALightSeparator() {
-        val code = QrCode.encode("GARDAVO")
+        val code = QRCode.encode("GARDAVO")
         val last = code.size - 1
 
         for ((x, y) in listOf(0 to 0, last to 0, 0 to last)) {
@@ -159,7 +159,7 @@ class QrCodeTest {
         assertTrue(code.isDark(8, code.size - 8))
     }
 
-    private fun QrCode.modules(): BooleanArray = BooleanArray(size * size) { isDark(it % size, it / size) }
+    private fun QRCode.modules(): BooleanArray = BooleanArray(size * size) { isDark(it % size, it / size) }
 
     private fun drawFinder(
         modules: BooleanArray,

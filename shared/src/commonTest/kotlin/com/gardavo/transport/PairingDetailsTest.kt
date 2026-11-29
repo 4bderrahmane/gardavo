@@ -42,7 +42,7 @@ class PairingDetailsTest {
     }
 
     @Test
-    fun codeUsesOnlyQrAlphanumericCharactersAndPreservesDeviceNamesWithPunctuationAndUtf8() {
+    fun codeUsesOnlyQRAlphanumericCharactersAndPreservesDeviceNamesWithPunctuationAndUtf8() {
         val names =
             listOf(
                 "Pixel 8",

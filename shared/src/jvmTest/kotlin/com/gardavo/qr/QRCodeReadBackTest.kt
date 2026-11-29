@@ -23,15 +23,15 @@ import kotlin.test.assertTrue
  * Checks the common encoder against ZXing, an independent implementation that the Android scanner also
  * uses to decode.
  */
-class QrCodeReadBackTest {
+class QRCodeReadBackTest {
     @Test
     fun symbolsMatchZxingModuleForModuleForEveryLevelMaskAndMode() {
         val texts = listOf(1, 20, 60, 150, 400, 900).flatMap { listOf(alphanumericText(it), lowerCaseText(it)) }
 
-        for (level in QrErrorCorrection.entries) {
+        for (level in QRErrorCorrection.entries) {
             for (text in texts) {
                 for (mask in 0 until 8) {
-                    val ours = QrCode.encode(text, level, mask)
+                    val ours = QRCode.encode(text, level, mask)
                     assertMatchesZxing(ours, text, level, "$level, mask $mask, ${text.length} characters")
                 }
             }
@@ -50,9 +50,9 @@ class QrCodeReadBackTest {
                     listenerRole = Role.entries[index % 2],
                     listenerName = "Device $index",
                 ).toPairingCode()
-            val symbol = QrCode.encode(code)
+            val symbol = QRCode.encode(code)
 
-            assertMatchesZxing(symbol, code, QrErrorCorrection.MEDIUM, code)
+            assertMatchesZxing(symbol, code, QRErrorCorrection.MEDIUM, code)
             assertEquals(code, Decoder().decode(symbol.toBitMatrix()).text)
         }
     }
@@ -64,7 +64,7 @@ class QrCodeReadBackTest {
             assertEquals(code, PairingDetails.parseCode(code).toPairingCode())
 
             for (pixelsPerModule in listOf(3, 5, 8)) {
-                assertEquals(code, readFromImage(QrCode.encode(code), pixelsPerModule))
+                assertEquals(code, readFromImage(QRCode.encode(code), pixelsPerModule))
             }
         }
     }
@@ -74,7 +74,7 @@ class QrCodeReadBackTest {
         val random = Random(2026)
         repeat(250) {
             val code = randomPairingCode(random)
-            val symbol = QrCode.encode(code)
+            val symbol = QRCode.encode(code)
             for (pixelsPerModule in IMAGE_SCALES) {
                 assertEquals(code, readFromImage(symbol, pixelsPerModule), "$code at $pixelsPerModule px per module")
             }
@@ -86,21 +86,21 @@ class QrCodeReadBackTest {
         val code =
             "GARDAVO:1:G:192.168.26.138:20929:022ABA8ABDC608F7D17F4EAA5BF348F14E352B091C9C411FC4FDD92236F916742E:" +
                 "9B5EBFE9760BBBAE84DD6C76DBDE388A"
-        val withDecoy = QrCode.encode(code, QrErrorCorrection.MEDIUM, mask = 1)
+        val withDecoy = QRCode.encode(code, QRErrorCorrection.MEDIUM, mask = 1)
 
         assertTrue(runCatching { readFromImage(withDecoy, 6) }.isFailure)
         for (pixelsPerModule in IMAGE_SCALES) {
-            assertEquals(code, readFromImage(QrCode.encode(code), pixelsPerModule))
+            assertEquals(code, readFromImage(QRCode.encode(code), pixelsPerModule))
         }
     }
 
     @Test
     fun pairingCodesWithADecoyUnderEveryMaskAreFoundInImagesAtEverySizeAndTurn() {
         for ((code, earlierMask) in CODES_WITH_A_DECOY_UNDER_EVERY_MASK) {
-            val earlier = QrCode.encode(code, QrErrorCorrection.MEDIUM, earlierMask)
+            val earlier = QRCode.encode(code, QRErrorCorrection.MEDIUM, earlierMask)
             assertTrue((0 until 4).any { quarterTurns -> runCatching { readFromImageOfWidth(earlier, 196, quarterTurns) }.isFailure })
 
-            val symbol = QrCode.encode(code)
+            val symbol = QRCode.encode(code)
             for (width in listOf(196, 245, 280, 392)) {
                 for (quarterTurns in 0 until 4) {
                     assertEquals(code, readFromImageOfWidth(symbol, width, quarterTurns), "$code at $width px, $quarterTurns quarter turns")
@@ -115,13 +115,13 @@ class QrCodeReadBackTest {
         var checked = 0
         while (checked < 40) {
             val code = randomPairingCode(random)
-            if ((0 until 8).any { mask -> QrCode.encode(code, QrErrorCorrection.MEDIUM, mask).decoys().isEmpty() }) continue
+            if ((0 until 8).any { mask -> QRCode.encode(code, QRErrorCorrection.MEDIUM, mask).decoys().isEmpty() }) continue
             checked++
 
-            val symbol = QrCode.encode(code)
+            val symbol = QRCode.encode(code)
             for (pixelsPerModule in IMAGE_SCALES) {
                 for (quarterTurns in 0 until 4) {
-                    val width = (symbol.size + 2 * QrCode.QUIET_ZONE_MODULES) * pixelsPerModule
+                    val width = (symbol.size + 2 * QRCode.QUIET_ZONE_MODULES) * pixelsPerModule
                     assertEquals(
                         code,
                         readFromImageOfWidth(symbol, width, quarterTurns),
@@ -135,8 +135,8 @@ class QrCodeReadBackTest {
     @Test
     fun nonAsciiTextMatchesZxingWithUtf8AndReadsBackOnAReaderThatAssumesLatin1() {
         for (text in listOf("é", "Gardavo – sécurité", "日本語", "Привет", "naïve café 😀")) {
-            val symbol = QrCode.encode(text)
-            assertMatchesZxing(symbol, text, QrErrorCorrection.MEDIUM, text, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
+            val symbol = QRCode.encode(text)
+            assertMatchesZxing(symbol, text, QRErrorCorrection.MEDIUM, text, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
 
             val latin1Reader = mapOf(DecodeHintType.CHARACTER_SET to "ISO-8859-1")
             assertEquals(text, Decoder().decode(symbol.toBitMatrix(), latin1Reader).text)
@@ -146,17 +146,17 @@ class QrCodeReadBackTest {
     @Test
     fun theLargestVersionMatchesZxingAndDecodes() {
         val text = lowerCaseText(2331)
-        val symbol = QrCode.encode(text)
+        val symbol = QRCode.encode(text)
 
         assertEquals(40, symbol.version)
-        assertMatchesZxing(symbol, text, QrErrorCorrection.MEDIUM, "version 40")
+        assertMatchesZxing(symbol, text, QRErrorCorrection.MEDIUM, "version 40")
         assertEquals(text, Decoder().decode(symbol.toBitMatrix()).text)
     }
 
     private fun assertMatchesZxing(
-        ours: QrCode,
+        ours: QRCode,
         text: String,
-        level: QrErrorCorrection,
+        level: QRErrorCorrection,
         label: String,
         hints: Map<EncodeHintType, Any> = emptyMap(),
     ) {
@@ -168,16 +168,16 @@ class QrCodeReadBackTest {
         assertTrue(differing == 0, "$label: $differing modules differ")
     }
 
-    private fun QrErrorCorrection.toZxing(): ErrorCorrectionLevel = when (this) {
-        QrErrorCorrection.LOW -> ErrorCorrectionLevel.L
-        QrErrorCorrection.MEDIUM -> ErrorCorrectionLevel.M
-        QrErrorCorrection.QUARTILE -> ErrorCorrectionLevel.Q
-        QrErrorCorrection.HIGH -> ErrorCorrectionLevel.H
+    private fun QRErrorCorrection.toZxing(): ErrorCorrectionLevel = when (this) {
+        QRErrorCorrection.LOW -> ErrorCorrectionLevel.L
+        QRErrorCorrection.MEDIUM -> ErrorCorrectionLevel.M
+        QRErrorCorrection.QUARTILE -> ErrorCorrectionLevel.Q
+        QRErrorCorrection.HIGH -> ErrorCorrectionLevel.H
     }
 
-    private fun QrCode.decoys(): Set<FinderDecoy> = finderDecoys(BooleanArray(size * size) { isDark(it % size, it / size) }, size)
+    private fun QRCode.decoys(): Set<FinderDecoy> = finderDecoys(BooleanArray(size * size) { isDark(it % size, it / size) }, size)
 
-    private fun QrCode.toBitMatrix(): BitMatrix = BitMatrix(size).also { matrix ->
+    private fun QRCode.toBitMatrix(): BitMatrix = BitMatrix(size).also { matrix ->
         for (y in 0 until size) {
             for (x in 0 until size) {
                 if (isDark(x, y)) matrix.set(x, y)
@@ -200,18 +200,18 @@ class QrCodeReadBackTest {
     // Lower-case ASCII needs byte mode and reads the same in ISO-8859-1, ZXing's default, and UTF-8.
     private fun lowerCaseText(length: Int): String = (0 until length).map { 'a' + (it * 5) % 26 }.joinToString("")
 
-    private fun readFromImage(code: QrCode, pixelsPerModule: Int): String =
-        readFromImageOfWidth(code, (code.size + 2 * QrCode.QUIET_ZONE_MODULES) * pixelsPerModule)
+    private fun readFromImage(code: QRCode, pixelsPerModule: Int): String =
+        readFromImageOfWidth(code, (code.size + 2 * QRCode.QUIET_ZONE_MODULES) * pixelsPerModule)
 
-    // Lays the symbol out as QrCodeImage does: whole pixels per module, centred, the rest of the image light.
+    // Lays the symbol out as QRCodeImage does: whole pixels per module, centred, the rest of the image light.
     // Each quarter turn rotates the symbol clockwise, as a phone held sideways would see it.
     private fun readFromImageOfWidth(
-        code: QrCode,
+        code: QRCode,
         width: Int,
         quarterTurns: Int = 0,
     ): String {
         val last = code.size - 1
-        val pixelsPerModule = width / (code.size + 2 * QrCode.QUIET_ZONE_MODULES)
+        val pixelsPerModule = width / (code.size + 2 * QRCode.QUIET_ZONE_MODULES)
         val origin = (width - code.size * pixelsPerModule) / 2
         val pixels =
             IntArray(width * width) { index ->
