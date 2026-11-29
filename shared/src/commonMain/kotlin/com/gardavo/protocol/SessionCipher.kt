@@ -17,7 +17,8 @@ data class SealedFrame(
     /** Per-direction sequence number used to derive the nonce and reject replayed frames. */
     val counter: Long,
     /** Hexadecimal ciphertext followed by its GCM tag, carried in the JSON field `box`. */
-    @SerialName("box") val ciphertextAndTag: String,
+    @SerialName("box")
+    val ciphertextAndTag: String,
 )
 
 /**
