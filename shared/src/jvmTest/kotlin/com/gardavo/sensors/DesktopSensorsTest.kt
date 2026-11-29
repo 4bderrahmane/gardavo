@@ -74,7 +74,7 @@ class DesktopSensorsTest {
         try {
             val mains = supply(dir, "AC", "type" to "Mains", "online" to "1")
             val battery = supply(dir, "BAT0", "type" to "Battery", "status" to "Full")
-            supply(dir, "ucsi-source-psy-USBC000:001", "type" to "USB", "online" to "0")
+            supply(dir, "ucsi-source-psy-USBC000-001", "type" to "USB", "online" to "0")
             supply(dir, "hidpp_battery_0", "type" to "Battery", "scope" to "Device", "status" to "Discharging")
             assertEquals(true, readLinuxExternalPower(dir))
 
