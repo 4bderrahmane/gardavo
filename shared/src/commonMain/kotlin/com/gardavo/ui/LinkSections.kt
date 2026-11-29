@@ -1,7 +1,6 @@
 package com.gardavo.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -49,7 +48,6 @@ internal fun PeerLinkSection(
 }
 
 /** Shows this device's pairing code as a QR code and as text until a device has used it or it expires. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListenerLinkSection(
     peer: Role,
@@ -193,7 +191,6 @@ private fun RelayNetworkChoice(viaRelay: Boolean, onChangeNetwork: (RelayEndpoin
 }
 
 /** Shows the connection this device opened from a code it read, with a way to retry or read another. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ConnectorLinkSection(
     peer: Role,

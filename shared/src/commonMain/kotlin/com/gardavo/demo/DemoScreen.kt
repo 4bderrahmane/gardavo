@@ -2,7 +2,6 @@ package com.gardavo.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -83,7 +82,6 @@ private fun DemoPane(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DemoControls(session: DemoSession, onExitDemo: (() -> Unit)?) {
     val reading by session.sensors.currentReading.collectAsState()

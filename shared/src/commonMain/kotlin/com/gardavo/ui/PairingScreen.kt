@@ -3,7 +3,6 @@ package com.gardavo.ui
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +33,6 @@ import com.gardavo.protocol.HandshakeFailure
  * Before a code is read the role is open; afterwards [joiningAs] is the role the code gave this device, and
  * the screen shows the connection's progress until the link is up.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PairingScreen(
     codeScanner: CodeScanner = UnavailableCodeScanner,
