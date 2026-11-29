@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 
 /** Stores the identity unencrypted on disk and relies on filesystem permissions for privacy. */
@@ -55,8 +56,8 @@ class DesktopIdentityStore(
     private companion object {
         const val FILE_NAME = "identity.key"
         val POSIX: Boolean = "posix" in FileSystems.getDefault().supportedFileAttributeViews()
-        val ownerDirectoryPermissions = PosixFilePermissions.fromString("rwx------")
-        val ownerFilePermissions = PosixFilePermissions.fromString("rw-------")
+        val ownerDirectoryPermissions: Set<PosixFilePermission> = PosixFilePermissions.fromString("rwx------")
+        val ownerFilePermissions: Set<PosixFilePermission> = PosixFilePermissions.fromString("rw-------")
     }
 }
 

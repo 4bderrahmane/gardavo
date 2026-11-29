@@ -1,11 +1,12 @@
 package com.gardavo.session
 
 import android.content.Context
+import android.content.SharedPreferences
 
 class AndroidSettingsStore(
     context: Context,
 ) : SettingsStore {
-    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences: SharedPreferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     override fun read(): String? = preferences.getString(KEY, null)
 

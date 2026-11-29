@@ -547,12 +547,12 @@ class RelayTransportTest {
         sslContext: SSLContext,
         private val targetPort: Int,
     ) {
-        private val loopback = InetAddress.getLoopbackAddress()
+        private val loopback: InetAddress = InetAddress.getLoopbackAddress()
         private val serverSocket =
             (sslContext.serverSocketFactory.createServerSocket(0, 16, loopback) as SSLServerSocket).apply {
                 enabledProtocols = arrayOf("TLSv1.3")
             }
-        private val sockets = Collections.synchronizedList(mutableListOf<Socket>())
+        private val sockets: MutableList<Socket> = Collections.synchronizedList(mutableListOf())
         private val stallUntilNanos = AtomicLong(0L)
         val negotiatedProtocols: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val port: Int = serverSocket.localPort
@@ -609,7 +609,7 @@ class RelayTransportTest {
     private class Tls13RedirectServer(
         sslContext: SSLContext,
     ) {
-        private val loopback = InetAddress.getLoopbackAddress()
+        private val loopback: InetAddress = InetAddress.getLoopbackAddress()
         private val trap = ServerSocket(0, 8, loopback)
         private val serverSocket =
             (sslContext.serverSocketFactory.createServerSocket(0, 8, loopback) as SSLServerSocket).apply {

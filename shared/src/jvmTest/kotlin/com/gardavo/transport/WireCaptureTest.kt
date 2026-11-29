@@ -82,7 +82,7 @@ class WireCaptureTest {
     private class RecordingRelay(
         private val targetPort: Int,
     ) {
-        private val loopback = InetAddress.getLoopbackAddress()
+        private val loopback: InetAddress = InetAddress.getLoopbackAddress()
         private val accepting = ServerSocket(0, 1, loopback)
         private val recorded = ByteArrayOutputStream()
         private val sockets = mutableListOf<Socket>()

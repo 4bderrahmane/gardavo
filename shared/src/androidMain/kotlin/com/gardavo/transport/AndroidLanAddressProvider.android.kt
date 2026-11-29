@@ -6,7 +6,7 @@ import android.net.ConnectivityManager
 class AndroidLanAddressProvider(
     context: Context,
 ) : LanAddressProvider {
-    private val appContext = context.applicationContext
+    private val appContext: Context = context.applicationContext
 
     override fun resolveLanAddress(): String {
         val candidates =

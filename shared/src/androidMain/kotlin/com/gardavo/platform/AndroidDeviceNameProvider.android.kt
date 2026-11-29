@@ -8,7 +8,7 @@ import com.gardavo.protocol.normalizeDeviceName
 class AndroidDeviceNameProvider(
     context: Context,
 ) : DeviceNameProvider {
-    private val appContext = context.applicationContext
+    private val appContext: Context = context.applicationContext
 
     override fun deviceName(): String {
         val configured =
