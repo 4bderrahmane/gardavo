@@ -16,7 +16,7 @@ class DeviceIdentityTest {
 
         assertEquals(identities.size, identities.map { it.publicKey }.toSet().size)
         assertEquals(identities.size, identities.map { it.publicKey.fingerprint }.toSet().size)
-        identities.forEach { assertEquals(DevicePublicKey.ENCODED_SIZE_BYTES, it.publicKey.toByteArray().size) }
+        for (identity in identities) assertEquals(DevicePublicKey.ENCODED_SIZE_BYTES, identity.publicKey.toByteArray().size)
     }
 
     @Test

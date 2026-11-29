@@ -417,7 +417,7 @@ class HandshakeTest {
                 HandshakeMessage.Rejected(HandshakeFailure.EXPIRED_TOKEN),
             )
 
-        messages.forEach { assertEquals(it, decodeHandshakeMessage(encodeHandshakeMessage(it))) }
+        for (message in messages) assertEquals(message, decodeHandshakeMessage(encodeHandshakeMessage(message)))
         assertTrue(encodeHandshakeMessage(messages.first()).startsWith("""{"type":"hello","""))
     }
 

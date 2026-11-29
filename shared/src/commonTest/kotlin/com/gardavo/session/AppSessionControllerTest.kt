@@ -340,7 +340,7 @@ class AppSessionControllerTest {
             assertTrue(readOnlyDevice.updateSettings(changed))
             assertEquals(changed, readOnlyDevice.config.value)
         } finally {
-            controllers.forEach { it.close() }
+            for (controller in controllers) controller.close()
         }
     }
 
@@ -372,7 +372,7 @@ class AppSessionControllerTest {
                 assertNull(brokenDevice.deviceFingerprint.value)
             }
         } finally {
-            controllers.forEach { it.close() }
+            for (controller in controllers) controller.close()
         }
     }
 

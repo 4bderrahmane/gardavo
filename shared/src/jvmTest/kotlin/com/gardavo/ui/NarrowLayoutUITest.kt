@@ -78,7 +78,7 @@ class NarrowLayoutUITest {
                 for (label in listOf("System", "Light", "Dark", "3s", "20s", "30s")) {
                     val nodes = onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes()
                     assertTrue(nodes.isNotEmpty(), label)
-                    nodes.forEach { assertEquals(1, it.lineCount(), "$label at $fontScale") }
+                    for (node in nodes) assertEquals(1, node.lineCount(), "$label at $fontScale")
                 }
             }
         }

@@ -206,7 +206,7 @@ class WebSocketServerTransport(
             }
         }
         if (failed.isNotEmpty()) {
-            sessionMutex.withLock { failed.forEach { forgetLocked(it) } }
+            sessionMutex.withLock { for (socket in failed) forgetLocked(socket) }
         }
     }
 

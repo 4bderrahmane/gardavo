@@ -20,7 +20,7 @@ class WireFormatTest {
                 }
             }
 
-        messages.forEach { message -> assertEquals(message, decodeMessage(encodeMessage(message))) }
+        for (message in messages) assertEquals(message, decodeMessage(encodeMessage(message)))
 
         val frame = SealedFrame(counter = 9L, ciphertextAndTag = "00ff")
         assertEquals("""{"counter":9,"box":"00ff"}""", encodeSealedFrame(frame))

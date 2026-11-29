@@ -28,7 +28,7 @@ class SessionCipherTest {
 
         assertEquals(trigger, watch.open(decodeSealedFrame(wire)))
         assertEquals(1L, frame.counter)
-        listOf("Trigger", "POWER_CHANGED", "sessionId", "reason").forEach { assertFalse(it in wire, it) }
+        for (field in listOf("Trigger", "POWER_CHANGED", "sessionId", "reason")) assertFalse(field in wire, field)
         assertNotEquals(frame.ciphertextAndTag, guard.seal(trigger).ciphertextAndTag)
     }
 

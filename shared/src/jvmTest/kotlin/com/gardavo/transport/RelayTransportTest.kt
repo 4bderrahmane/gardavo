@@ -587,7 +587,7 @@ class RelayTransportTest {
 
         fun close() {
             runCatching { serverSocket.close() }
-            synchronized(sockets) { sockets.forEach { runCatching { it.close() } } }
+            synchronized(sockets) { for (socket in sockets) runCatching { socket.close() } }
         }
 
         private fun pump(input: InputStream, output: OutputStream) {

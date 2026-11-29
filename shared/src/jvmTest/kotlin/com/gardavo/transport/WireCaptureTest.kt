@@ -68,7 +68,7 @@ class WireCaptureTest {
                 val captured = relay.fromListener()
                 assertTrue("\"type\":\"response\"" in captured, "the key exchange should be visible to the relay")
                 assertEquals(sent.size, Regex("\"box\":\"[0-9a-f]+\"").findAll(captured).count())
-                listOf("Arming", "Arm\"", "Heartbeat", "Trigger", "POWER_CHANGED", "sessionId", "reason").forEach { word ->
+                for (word in listOf("Arming", "Arm\"", "Heartbeat", "Trigger", "POWER_CHANGED", "sessionId", "reason")) {
                     assertFalse(word in captured, "'$word' must not be readable on the wire")
                 }
             } finally {
@@ -104,7 +104,7 @@ class WireCaptureTest {
         fun fromListener(): String = synchronized(recorded) { recorded.toString(Charsets.ISO_8859_1) }
 
         fun close() {
-            synchronized(sockets) { sockets.forEach { runCatching { it.close() } } }
+            synchronized(sockets) { for (socket in sockets) runCatching { socket.close() } }
             runCatching { accepting.close() }
         }
 

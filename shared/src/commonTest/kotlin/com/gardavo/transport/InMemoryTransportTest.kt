@@ -101,6 +101,6 @@ class InMemoryTransportTest {
     }
 
     private suspend fun awaitSecured(vararg endpoints: Transport) {
-        endpoints.forEach { endpoint -> endpoint.secured.first { it } }
+        for (endpoint in endpoints) endpoint.secured.first { it }
     }
 }
