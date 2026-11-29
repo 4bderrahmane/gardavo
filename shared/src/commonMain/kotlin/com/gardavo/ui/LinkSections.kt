@@ -102,31 +102,37 @@ internal fun ListenerLinkSection(
     Section(title = peer.deviceTitle()) {
         StatusLine(text = status, tone = tone)
 
-        if (showCode) {
-            val code = details.toPairingCode()
-            Hint(
-                "Scan this code with the ${peer.deviceName()}, or enter its text there. It admits only the first " +
-                    "device that uses it, and expires after ${pairingLifetimeText(link.pairingCodeTtlMillis)}.",
-            )
-            QRCodeImage(
-                text = code,
-                contentDescription = PAIRING_QR_DESCRIPTION,
-                modifier = Modifier.widthIn(max = QR_MAX_WIDTH).fillMaxWidth().align(Alignment.CenterHorizontally),
-            )
-            SelectionContainer {
-                Text(text = if (revealCode) code else details.toMaskedCode(), style = CODE_TEXT_STYLE)
+        when {
+            showCode -> {
+                val code = details.toPairingCode()
+                Hint(
+                    "Scan this code with the ${peer.deviceName()}, or enter its text there. It admits only the first " +
+                        "device that uses it, and expires after ${pairingLifetimeText(link.pairingCodeTtlMillis)}.",
+                )
+                QRCodeImage(
+                    text = code,
+                    contentDescription = PAIRING_QR_DESCRIPTION,
+                    modifier = Modifier.widthIn(max = QR_MAX_WIDTH).fillMaxWidth().align(Alignment.CenterHorizontally),
+                )
+                SelectionContainer {
+                    Text(text = if (revealCode) code else details.toMaskedCode(), style = CODE_TEXT_STYLE)
+                }
+                if (!viaRelay && details.host == PairingDetails.DEFAULT_HOST) {
+                    ErrorText("No network address was found, so only a device on this machine can connect.")
+                }
             }
-            if (!viaRelay && details.host == PairingDetails.DEFAULT_HOST) {
-                ErrorText("No network address was found, so only a device on this machine can connect.")
+
+            details != null && link.pairingCodeExpired && !peerConnected -> {
+                Hint("This pairing code has expired. Press New code to show a fresh one.")
             }
-        } else if (details != null && link.pairingCodeExpired && !peerConnected) {
-            Hint("This pairing code has expired. Press New code to show a fresh one.")
-        } else if (details != null && !link.pairingCodeOpen && !peerConnected) {
-            val usedBy = pairedName?.let { " by $it" }.orEmpty()
-            Hint(
-                "The code has been used$usedBy. The paired ${peer.deviceName()} reconnects on its own. A new code " +
-                    "forgets it and pairs another device.",
-            )
+
+            details != null && !link.pairingCodeOpen && !peerConnected -> {
+                val usedBy = pairedName?.let { " by $it" }.orEmpty()
+                Hint(
+                    "The code has been used$usedBy. The paired ${peer.deviceName()} reconnects on its own. A new code " +
+                        "forgets it and pairs another device.",
+                )
+            }
         }
 
         if (details != null && link.serverReady) {

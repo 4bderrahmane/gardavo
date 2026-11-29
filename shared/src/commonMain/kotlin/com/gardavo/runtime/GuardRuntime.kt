@@ -491,14 +491,12 @@ class GuardRuntime(
         currentAlarm: TriggerReason?,
         sessionEnded: Boolean,
     ) {
-        when {
-            currentAlarm != null && previousAlarm == null -> {
-                val text = "Alarm triggered: ${currentAlarm.description()}"
-                _lastNotification.value = text
-                notificationSink.notify(text)
-            }
-
-            sessionEnded -> _lastNotification.value = null
+        if (currentAlarm != null && previousAlarm == null) {
+            val text = "Alarm triggered: ${currentAlarm.description()}"
+            _lastNotification.value = text
+            notificationSink.notify(text)
+        } else if (sessionEnded) {
+            _lastNotification.value = null
         }
     }
 

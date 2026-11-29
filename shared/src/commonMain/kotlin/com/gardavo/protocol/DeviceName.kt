@@ -69,13 +69,15 @@ private fun hasUnpairedSurrogate(text: String): Boolean {
     var index = 0
     while (index < text.length) {
         val ch = text[index]
-        if (ch.isHighSurrogate()) {
-            if (index + 1 >= text.length || !text[index + 1].isLowSurrogate()) return true
-            index += 2
-        } else if (ch.isLowSurrogate()) {
-            return true
-        } else {
-            index += 1
+        when {
+            ch.isHighSurrogate() -> {
+                if (index + 1 >= text.length || !text[index + 1].isLowSurrogate()) return true
+                index += 2
+            }
+
+            ch.isLowSurrogate() -> return true
+
+            else -> index += 1
         }
     }
     return false

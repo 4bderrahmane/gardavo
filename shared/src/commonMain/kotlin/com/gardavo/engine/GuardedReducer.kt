@@ -91,12 +91,10 @@ fun reduceGuarded(
                         onExternalPower = baseline.onExternalPower ?: current.onExternalPower,
                         pluggedHeadphones = baseline.pluggedHeadphones ?: current.pluggedHeadphones,
                     )
-                if (reason != null) {
-                    startGraceWindow(reason, now, config)
-                } else if (completed != baseline) {
-                    Transition(state.copy(snapshot = completed))
-                } else {
-                    Transition(state)
+                when {
+                    reason != null -> startGraceWindow(reason, now, config)
+                    completed != baseline -> Transition(state.copy(snapshot = completed))
+                    else -> Transition(state)
                 }
             }
 
