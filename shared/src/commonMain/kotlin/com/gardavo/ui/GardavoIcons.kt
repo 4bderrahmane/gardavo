@@ -20,7 +20,8 @@ internal val GearIcon: ImageVector by lazy {
             defaultHeight = 24.dp,
             viewportWidth = VIEWPORT,
             viewportHeight = VIEWPORT,
-        ).path(
+        )
+        .path(
             fill = null,
             stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.6f,
@@ -29,7 +30,8 @@ internal val GearIcon: ImageVector by lazy {
         ) {
             gearOutline()
             circle(radius = HUB_RADIUS)
-        }.build()
+        }
+        .build()
 }
 
 /** A shaft with an open head pointing left, stroked like the gear so the two sit together. */
@@ -41,7 +43,8 @@ internal val BackArrowIcon: ImageVector by lazy {
             defaultHeight = 24.dp,
             viewportWidth = VIEWPORT,
             viewportHeight = VIEWPORT,
-        ).path(
+        )
+        .path(
             fill = null,
             stroke = SolidColor(Color.Black),
             strokeLineWidth = 1.6f,
@@ -53,7 +56,8 @@ internal val BackArrowIcon: ImageVector by lazy {
             moveTo(ARROW_TIP_X + ARROW_HEAD, CENTER - ARROW_HEAD)
             lineTo(ARROW_TIP_X, CENTER)
             lineTo(ARROW_TIP_X + ARROW_HEAD, CENTER + ARROW_HEAD)
-        }.build()
+        }
+        .build()
 }
 
 private const val VIEWPORT = 24f

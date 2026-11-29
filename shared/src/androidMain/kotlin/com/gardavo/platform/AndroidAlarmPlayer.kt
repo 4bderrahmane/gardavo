@@ -23,14 +23,16 @@ class AndroidAlarmPlayer : AlarmPlayer {
                             .setUsage(AudioAttributes.USAGE_ALARM)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build(),
-                    ).setAudioFormat(
+                    )
+                    .setAudioFormat(
                         AudioFormat
                             .Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                             .setSampleRate(SirenSynthesizer.SAMPLE_RATE_HZ)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build(),
-                    ).setTransferMode(AudioTrack.MODE_STATIC)
+                    )
+                    .setTransferMode(AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(pcmCycle.size)
                     .build()
                     .apply {

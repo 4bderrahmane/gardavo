@@ -85,7 +85,8 @@ internal class ExchangeKeys private constructor(
                 outputSize = DERIVED_KEY_BYTES.bytes,
                 salt = HKDF_SALT,
                 info = label.encodeToByteArray() + transcript,
-            ).deriveSecretToByteArrayBlocking(sharedSecret)
+            )
+            .deriveSecretToByteArrayBlocking(sharedSecret)
     }
 }
 

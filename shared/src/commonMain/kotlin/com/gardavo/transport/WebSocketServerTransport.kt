@@ -85,7 +85,8 @@ class WebSocketServerTransport(
                     } else {
                         throw error
                     }
-                }.getOrThrow()
+                }
+                .getOrThrow()
         server = created
         boundPort =
             created.engine

@@ -476,7 +476,8 @@ class AppSessionController(
                             _serverReady.value = true
                         }
                     if (!currentListener) server.close()
-                }.onFailure { error ->
+                }
+                .onFailure { error ->
                     updateListener(trust) {
                         _setupError.value = error.message ?: "Unable to start local pairing listener."
                     }

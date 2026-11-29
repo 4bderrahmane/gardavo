@@ -10,11 +10,8 @@ class DesktopDeviceNameProvider(
 ) : DeviceNameProvider {
     override fun deviceName(): String {
         val candidate =
-            sequenceOf(
-                hostLookup(),
-                environment("HOSTNAME"),
-                environment("COMPUTERNAME"),
-            ).mapNotNull(::cleanHostName)
+            sequenceOf(hostLookup(), environment("HOSTNAME"), environment("COMPUTERNAME"))
+                .mapNotNull(::cleanHostName)
                 .firstOrNull()
         return normalizeDeviceName(candidate.orEmpty(), fallback = fallbackDesktopName(osName))
     }

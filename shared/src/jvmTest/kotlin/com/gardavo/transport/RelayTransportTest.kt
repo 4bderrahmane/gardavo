@@ -497,10 +497,11 @@ class RelayTransportTest {
                     } else {
                         "keytool"
                     },
-                ).toString()
+                )
+                .toString()
         try {
-            val process =
-                ProcessBuilder(
+            val command =
+                listOf(
                     keytool,
                     "-genkeypair",
                     "-alias",
@@ -523,7 +524,8 @@ class RelayTransportTest {
                     "PKCS12",
                     "-storepass",
                     String(password),
-                ).redirectErrorStream(true).start()
+                )
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             check(process.waitFor() == 0) { "keytool failed: $output" }
 
