@@ -180,11 +180,14 @@ private fun RelayNetworkChoice(viaRelay: Boolean, onChangeNetwork: (RelayEndpoin
                 modifier = Modifier.fillMaxWidth(),
             )
             error?.let { ErrorText(it) }
-            SecondaryButton("Connect to relay", onClick = {
-                runCatching { RelayEndpoint.parse(address) }
-                    .onSuccess(onChangeNetwork)
-                    .onFailure { error = it.message }
-            })
+            SecondaryButton(
+                text = "Connect to relay",
+                onClick = {
+                    runCatching { RelayEndpoint.parse(address) }
+                        .onSuccess(onChangeNetwork)
+                        .onFailure { error = it.message }
+                },
+            )
         }
     }
 }
