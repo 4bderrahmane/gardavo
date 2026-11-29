@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class NarrowLayoutUiTest {
+class NarrowLayoutUITest {
     @Test
     fun headerActionsMoveAboveATitleThatWouldNotFitBesideThemOnAPhone() = runAtWidth(PHONE_WIDTH) {
         setScaledContent { SetUpHeader(withBack = false, title = WATCH_TITLE) }

@@ -45,9 +45,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-class RoleScreensUiTest {
+class RoleScreensUITest {
     @Test
-    fun homeScreensShowADifferentDeviceIdOnEachDevice() = runTwoDeviceUiTest { guard, watch, guardController, watchController ->
+    fun homeScreensShowADifferentDeviceIdOnEachDevice() = runTwoDeviceUITest { guard, watch, guardController, watchController ->
         guard.await("Device ID: ")
         watch.await("Device ID: ")
 
@@ -59,7 +59,7 @@ class RoleScreensUiTest {
     }
 
     @Test
-    fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() = runTwoDeviceUiTest { guard, watch, guardController, _ ->
+    fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() = runTwoDeviceUITest { guard, watch, guardController, _ ->
         pair(guard, watch, guardController)
 
         watch.click("Start heartbeat timer")
@@ -113,7 +113,7 @@ class RoleScreensUiTest {
                         .single()
                         .port
                 }
-            runTwoDeviceUiTest { guard, watch, _, watchController ->
+            runTwoDeviceUITest { guard, watch, _, watchController ->
                 watch.click("Watch the other device")
                 watch.click("Use Internet relay")
                 watch.type("Relay address", "ws://relay.example.org")
@@ -163,7 +163,7 @@ class RoleScreensUiTest {
     @Test
     fun malformedCodeWrongOrExpiredTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() {
         var now = 1_000L
-        runTwoDeviceUiTest(timeProvider = { now }) { guard, watch, guardController, _ ->
+        runTwoDeviceUITest(timeProvider = { now }) { guard, watch, guardController, _ ->
             guard.click("Guard this device")
             guard.await("Listening on")
             val pairing = assertNotNull(guardController.pairingDetails.value)
@@ -215,7 +215,7 @@ class RoleScreensUiTest {
     }
 
     @Test
-    fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() = runTwoDeviceUiTest { guard, watch, _, watchController ->
+    fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() = runTwoDeviceUITest { guard, watch, _, watchController ->
         watch.click("Watch the other device")
         watch.await("Listening on")
         assertTrue(watch.showsQRCode())
@@ -251,7 +251,7 @@ class RoleScreensUiTest {
     @Test
     fun watcherCodeExpiresOnItsOwnAndOnlyANewCodePairsTheGuard() {
         var now = 1_000L
-        runTwoDeviceUiTest(timeProvider = { now }) { guard, watch, _, watchController ->
+        runTwoDeviceUITest(timeProvider = { now }) { guard, watch, _, watchController ->
             watch.click("Watch the other device")
             watch.await("Listening on")
             assertTrue(watch.showsQRCode())
@@ -283,7 +283,7 @@ class RoleScreensUiTest {
 
     @Test
     fun watcherShowsDisconnectedLinkThenLinkLostAlarmWhenTheGuardedDeviceVanishes() =
-        runTwoDeviceUiTest { guard, watch, guardController, _ ->
+        runTwoDeviceUITest { guard, watch, guardController, _ ->
             pair(guard, watch, guardController)
             guard.chooseCountdown("3s")
             guard.type("Session PIN", "4826")
@@ -302,7 +302,7 @@ class RoleScreensUiTest {
 
     @Test
     fun settingsPageChangesThemeTimingsTriggersAndLinkLossAndCanRestoreDefaults() =
-        runTwoDeviceUiTest { guard, watch, guardController, watchController ->
+        runTwoDeviceUITest { guard, watch, guardController, watchController ->
             guard.click("Settings")
             guard.clickIn(THEME_LABEL, "Dark")
             assertEquals(Appearance.DARK, guardController.appearance.value)
@@ -367,7 +367,7 @@ class RoleScreensUiTest {
         guard.awaitGone(hasContentDescription(PAIRING_QR_DESCRIPTION))
     }
 
-    private fun runTwoDeviceUiTest(
+    private fun runTwoDeviceUITest(
         timeProvider: TimeProvider = SystemTimeProvider,
         block: ComposeUiTest.(
             guard: Pane,

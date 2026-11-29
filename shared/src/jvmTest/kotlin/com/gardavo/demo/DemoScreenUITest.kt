@@ -23,7 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class DemoScreenUiTest {
+class DemoScreenUITest {
     private val pin =
         kotlin.random.Random
             .nextInt(1000, 10_000)

@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
-class SystemBackUiTest {
+class SystemBackUITest {
     @Test
     fun backOnTheHomeScreenIsLeftToThePlatform() = runAppWithBack { back, _ ->
         await(GUARD_OPTION)

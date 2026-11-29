@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class SystemThemeUiTest {
+class SystemThemeUITest {
     @Test
     fun systemAppearanceFollowsTheReportedPreferenceUntilTheOwnerOverridesIt() = runDesktopComposeUiTest {
         val systemTheme = FakeSystemTheme(prefersDark = true)

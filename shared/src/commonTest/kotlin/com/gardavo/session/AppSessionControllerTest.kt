@@ -30,8 +30,8 @@ class AppSessionControllerTest {
     @Test
     fun guardShowsACodeAndTheDeviceThatReadsItBecomesTheWatcher() {
         runBlocking {
-            val guardedAlarm = RecordingUiAlarmPlayer()
-            val watcherAlarm = RecordingUiAlarmPlayer()
+            val guardedAlarm = RecordingUIAlarmPlayer()
+            val watcherAlarm = RecordingUIAlarmPlayer()
             val guardedController =
                 AppSessionController(
                     sensors = SimulatedSensors().apply { setPower(true) },
@@ -121,14 +121,14 @@ class AppSessionControllerTest {
             val watcherController =
                 AppSessionController(
                     sensors = SimulatedSensors(),
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     requestedServerPort = 0,
                 )
             val guardedController =
                 AppSessionController(
                     sensors = SimulatedSensors().apply { setPower(true) },
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                 )
 
@@ -195,14 +195,14 @@ class AppSessionControllerTest {
             val guardedController =
                 AppSessionController(
                     sensors = SimulatedSensors().apply { setPower(true) },
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     requestedServerPort = 0,
                 )
             val watcherController =
                 AppSessionController(
                     sensors = SimulatedSensors(),
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                 )
 
@@ -256,7 +256,7 @@ class AppSessionControllerTest {
 
         fun attach(sensors: SimulatedSensors) = AppSessionStore.getOrCreate(
             sensors = sensors,
-            alarmPlayer = RecordingUiAlarmPlayer(),
+            alarmPlayer = RecordingUIAlarmPlayer(),
             keepAlive = NoOpSessionKeepAlive,
             lanAddressProvider = { "127.0.0.1" },
         )
@@ -300,7 +300,7 @@ class AppSessionControllerTest {
     fun settingsAreLoadedAtStartupSavedOnEachChangeAndReportedWhenTheyCannotBeSaved() {
         fun launch(store: SettingsStore) = AppSessionController(
             sensors = SimulatedSensors(),
-            alarmPlayer = RecordingUiAlarmPlayer(),
+            alarmPlayer = RecordingUIAlarmPlayer(),
             settingsStore = store,
         )
 
@@ -348,7 +348,7 @@ class AppSessionControllerTest {
     fun controllerPublishesTheStoredDeviceFingerprintAndReportsAStoreThatCannotSave() = runBlocking {
         fun launch(store: IdentityStore) = AppSessionController(
             sensors = SimulatedSensors(),
-            alarmPlayer = RecordingUiAlarmPlayer(),
+            alarmPlayer = RecordingUIAlarmPlayer(),
             identityStore = store,
         )
 
@@ -383,7 +383,7 @@ class AppSessionControllerTest {
             val guardedController =
                 AppSessionController(
                     sensors = SimulatedSensors().apply { setPower(true) },
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     timeProvider = { now },
                     requestedServerPort = 0,
@@ -392,7 +392,7 @@ class AppSessionControllerTest {
             val watcherController =
                 AppSessionController(
                     sensors = SimulatedSensors(),
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     timeProvider = { now },
                     deviceNameProvider = { "Pixel 8" },
@@ -450,7 +450,7 @@ class AppSessionControllerTest {
             val controller =
                 AppSessionController(
                     sensors = SimulatedSensors().apply { setPower(true) },
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     timeProvider = { now },
                     requestedServerPort = 0,
@@ -480,7 +480,7 @@ class AppSessionControllerTest {
         runBlocking {
             var lookups = 0
             val guardedSensors = SimulatedSensors().apply { setPower(true) }
-            val guardedAlarm = RecordingUiAlarmPlayer()
+            val guardedAlarm = RecordingUIAlarmPlayer()
             val guardedController =
                 AppSessionController(
                     sensors = guardedSensors,
@@ -495,7 +495,7 @@ class AppSessionControllerTest {
             val watcherController =
                 AppSessionController(
                     sensors = SimulatedSensors(),
-                    alarmPlayer = RecordingUiAlarmPlayer(),
+                    alarmPlayer = RecordingUIAlarmPlayer(),
                     lanAddressProvider = { "127.0.0.1" },
                     deviceNameProvider = { "Pixel 8" },
                 )
@@ -547,7 +547,7 @@ class AppSessionControllerTest {
         override fun write(encodedSettings: String): Unit = throw IllegalStateException("Storage is read-only.")
     }
 
-    private class RecordingUiAlarmPlayer : AlarmPlayer {
+    private class RecordingUIAlarmPlayer : AlarmPlayer {
         var stopCount: Int = 0
             private set
 
