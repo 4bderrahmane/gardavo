@@ -371,7 +371,7 @@ class HandshakeTest {
         assertEquals(HandshakeFailure.MALFORMED, listener().receive(hello.copy(ephemeralKey = "zz"), NOW).failure())
         assertEquals(
             HandshakeFailure.MALFORMED,
-            listener().receive(hello.copy(ephemeralKey = "04" + hello.ephemeralKey.drop(2)), NOW).failure(),
+            listener().receive(hello.copy(ephemeralKey = "04${hello.ephemeralKey.drop(2)}"), NOW).failure(),
         )
         assertEquals(
             HandshakeFailure.UNEXPECTED_MESSAGE,

@@ -134,7 +134,7 @@ class QRCodeTest {
         assertEquals(21, QRCode.encode("HELLO WORLD").size)
         assertEquals(2, QRCode.encode("hello world, in lower case").version)
 
-        val longestPairingCode = "GARDAVO:1:W:255.255.255.255:65535:" + "A".repeat(66) + ":" + "B".repeat(32)
+        val longestPairingCode = "GARDAVO:1:W:255.255.255.255:65535:${"A".repeat(66)}:${"B".repeat(32)}"
         assertEquals(6, QRCode.encode(longestPairingCode).version)
         assertEquals(40, QRCode.encode("x".repeat(2331)).version)
     }

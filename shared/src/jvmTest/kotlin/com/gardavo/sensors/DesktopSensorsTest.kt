@@ -121,7 +121,7 @@ class DesktopSensorsTest {
     ): File {
         val supply = File(dir, name).apply { mkdirs() }
         for ((attribute, value) in attributes) {
-            File(supply, attribute).writeText(value + "\n")
+            File(supply, attribute).writeText("$value\n")
         }
         return supply
     }

@@ -79,7 +79,7 @@ private const val JACK_SUFFIX = " Jack"
 
 private val alsa: AlsaLibrary? by lazy {
     if (!Platform.isLinux()) return@lazy null
-    val snakeCase = FunctionMapper { _, method -> method.name.replace(Regex("[A-Z]")) { "_" + it.value.lowercase() } }
+    val snakeCase = FunctionMapper { _, method -> method.name.replace(Regex("[A-Z]")) { "_${it.value.lowercase()}" } }
     runCatching {
         Native.load("libasound.so.2", AlsaLibrary::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to snakeCase))
     }.getOrNull()

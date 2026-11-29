@@ -105,7 +105,7 @@ internal fun describeTriggers(triggers: Set<TriggerReason>): String {
                 TriggerReason.LINK_LOST -> null
             }?.takeIf { reason in triggers }
         }
-    return if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+    return if (names.size <= 1) names.joinToString() else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
 }
 
 private const val NOT_WATCHED = "Not watched"
