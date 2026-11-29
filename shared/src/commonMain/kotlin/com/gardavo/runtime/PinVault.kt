@@ -2,7 +2,6 @@ package com.gardavo.runtime
 
 import com.gardavo.protocol.SessionKey
 import com.gardavo.protocol.constantTimeEquals
-import kotlinx.coroutines.sync.Mutex
 import org.kotlincrypto.macs.hmac.sha2.HmacSHA256
 
 /**

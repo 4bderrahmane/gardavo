@@ -121,7 +121,7 @@ class SystemBackUITest {
         var screen by mutableIntStateOf(0)
         back.setContent {
             when (screen) {
-                0 -> GracePinScreen(GuardedState.Suspicious(TriggerReason.MOTION, deadline = 10_000L), 0L, GuardConfig(), {})
+                0 -> GracePinScreen(GuardedState.Suspicious(TriggerReason.MOTION, deadline = 10_000L), 0L, GuardConfig()) {}
                 1 -> AlarmScreen(role = Role.GUARDED, reason = TriggerReason.MOTION)
                 else -> AlarmScreen(role = Role.WATCHER, reason = TriggerReason.LINK_LOST)
             }

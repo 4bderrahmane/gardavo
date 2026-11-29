@@ -164,7 +164,7 @@ class GuardRuntimeRemoteDisarmTest {
             sensors = SimulatedSensors(),
             transport = transport,
             alarmPlayer = RecordingAlarmPlayer(),
-            timeProvider = TimeProvider { testScheduler.currentTime },
+            timeProvider = { testScheduler.currentTime },
             scope = backgroundScope,
         )
 

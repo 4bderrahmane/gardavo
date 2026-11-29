@@ -99,7 +99,7 @@ class DevicePublicKey private constructor(
 
     fun encodeToHex(): String = encoded.toHexString()
 
-    override fun equals(other: Any?): Boolean = (other is DevicePublicKey) && encoded.contentEquals(other.encoded)
+    override fun equals(other: Any?): Boolean = other is DevicePublicKey && encoded.contentEquals(other.encoded)
 
     override fun hashCode(): Int = encoded.contentHashCode()
 
