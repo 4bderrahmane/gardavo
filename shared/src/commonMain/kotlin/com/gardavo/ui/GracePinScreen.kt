@@ -51,7 +51,7 @@ fun GracePinScreen(
     ScreenColumn(centered = true) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = "Trigger detected", style = MaterialTheme.typography.h4)
-            Hint(state.reason.description())
+            Hint(state.reason.description)
         }
         CountdownDisplay(
             remainingMillis = remainingMillis,

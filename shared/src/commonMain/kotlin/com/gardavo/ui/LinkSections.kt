@@ -89,24 +89,24 @@ internal fun ListenerLinkSection(
             peerConnected && peerVerified -> verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
             peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Rejected a device with an expired code" to Tone.DANGER
             peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
-            peerConnected -> "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
+            peerConnected -> "Verifying the ${peer.deviceName}…" to Tone.NEUTRAL
             viaRelay && !link.serverReady -> "Connecting to the relay…" to Tone.NEUTRAL
-            details?.relay != null && link.pairingCodeOpen -> "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
+            details?.relay != null && link.pairingCodeOpen -> "Waiting for the ${peer.deviceName} via ${details.host}" to Tone.NEUTRAL
             details != null && !link.serverReady -> "Starting the listener…" to Tone.NEUTRAL
             details != null && link.pairingCodeOpen -> "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
             details != null && link.pairingCodeExpired -> "Pairing code expired" to Tone.WARNING
-            details != null -> "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
-            else -> "No ${peer.deviceName()} connected" to Tone.WARNING
+            details != null -> "Paired. Waiting for the ${peer.deviceName} to reconnect…" to Tone.WARNING
+            else -> "No ${peer.deviceName} connected" to Tone.WARNING
         }
 
-    Section(title = peer.deviceTitle()) {
+    Section(title = peer.deviceTitle) {
         StatusLine(text = status, tone = tone)
 
         when {
             showCode -> {
                 val code = details.toPairingCode()
                 Hint(
-                    "Scan this code with the ${peer.deviceName()}, or enter its text there. It admits only the first " +
+                    "Scan this code with the ${peer.deviceName}, or enter its text there. It admits only the first " +
                         "device that uses it, and expires after ${pairingLifetimeText(link.pairingCodeTtlMillis)}.",
                 )
                 QRCodeImage(
@@ -129,7 +129,7 @@ internal fun ListenerLinkSection(
             details != null && !link.pairingCodeOpen && !peerConnected -> {
                 val usedBy = pairedName?.let { " by $it" }.orEmpty()
                 Hint(
-                    "The code has been used$usedBy. The paired ${peer.deviceName()} reconnects on its own. A new code " +
+                    "The code has been used$usedBy. The paired ${peer.deviceName} reconnects on its own. A new code " +
                         "forgets it and pairs another device.",
                 )
             }
@@ -230,13 +230,13 @@ internal fun ConnectorLinkSection(
             peerConnected && peerVerified -> verifiedPeerStatus(peer, peerName) to Tone.SUCCESS
             peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Pairing code expired" to Tone.DANGER
             peerAuthFailed -> "Authentication failed" to Tone.DANGER
-            unreachable -> "Cannot reach the ${peer.deviceName()}" to Tone.DANGER
+            unreachable -> "Cannot reach the ${peer.deviceName}" to Tone.DANGER
             peerConnected -> (if (peerName != null) "Exchanging keys with $peerName…" else "Exchanging keys…") to Tone.NEUTRAL
             address != null -> (if (peerName != null) "Connecting to $peerName ($address)…" else "Connecting to $address…") to Tone.NEUTRAL
             else -> "Not connected" to Tone.WARNING
         }
 
-    Section(title = peer.deviceTitle()) {
+    Section(title = peer.deviceTitle) {
         StatusLine(text = status, tone = tone)
         if (peerAuthFailed) {
             ErrorText(authenticationFailedText(peer, peerName, securityFailure))
@@ -258,11 +258,11 @@ private fun PeerStatusSection(
     peerConnected: Boolean,
     peerVerified: Boolean,
 ) {
-    Section(title = peer.deviceTitle()) {
+    Section(title = peer.deviceTitle) {
         if (peerConnected && peerVerified) {
-            StatusLine("${peer.deviceTitle()} verified. The link is encrypted.", Tone.SUCCESS)
+            StatusLine("${peer.deviceTitle} verified. The link is encrypted.", Tone.SUCCESS)
         } else {
-            StatusLine("No ${peer.deviceName()} connected", Tone.WARNING)
+            StatusLine("No ${peer.deviceName} connected", Tone.WARNING)
         }
     }
 }
@@ -276,9 +276,9 @@ internal fun pairingLifetimeText(ttlMillis: Long): String {
 }
 
 internal fun verifiedPeerStatus(peer: Role, peerName: String?): String = if (peerName != null) {
-    "${peer.deviceTitle()} verified: $peerName. The link is encrypted."
+    "${peer.deviceTitle} verified: $peerName. The link is encrypted."
 } else {
-    "${peer.deviceTitle()} verified. The link is encrypted."
+    "${peer.deviceTitle} verified. The link is encrypted."
 }
 
 internal fun authenticationFailedText(
@@ -286,7 +286,7 @@ internal fun authenticationFailedText(
     peerName: String? = null,
     failure: HandshakeFailure? = null,
 ): String {
-    val namedPeer = peerName?.let { "${peer.deviceName()} ($it)" } ?: peer.deviceName()
+    val namedPeer = peerName?.let { "${peer.deviceName} ($it)" } ?: peer.deviceName
     return if (failure == HandshakeFailure.EXPIRED_TOKEN) {
         "Pairing code expired: the $namedPeer refused this code because its time limit passed. " +
             "Show a new code there and read it again."
@@ -299,7 +299,7 @@ internal fun authenticationFailedText(
 internal fun unreachableHint(peer: Role, viaRelay: Boolean): String = if (viaRelay) {
     "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
 } else {
-    "Check that the ${peer.deviceName()} still shows its code and that both devices share a network. This " +
+    "Check that the ${peer.deviceName} still shows its code and that both devices share a network. This " +
         "device keeps retrying."
 }
 

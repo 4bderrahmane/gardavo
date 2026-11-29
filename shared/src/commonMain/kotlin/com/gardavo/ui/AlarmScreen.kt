@@ -35,7 +35,7 @@ fun AlarmScreen(
         ScreenColumn(centered = true) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = ALARM_TITLE, style = MaterialTheme.typography.h3)
-                Text(text = reason.description(), style = MaterialTheme.typography.body1)
+                Text(text = reason.description, style = MaterialTheme.typography.body1)
                 if (!audioAvailable) Hint("No audio output on this device. The alarm is visual only.")
             }
             when (role) {

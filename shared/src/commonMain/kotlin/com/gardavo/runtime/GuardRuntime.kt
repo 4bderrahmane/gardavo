@@ -116,6 +116,9 @@ class GuardRuntime(
     /** Latest runtime clock reading for screen deadlines, in epoch milliseconds. */
     val currentTimeMillis: StateFlow<Long> = _currentTimeMillis.asStateFlow()
 
+    val hasPinConfigured: Boolean
+        get() = pinVault.isConfigured
+
     init {
         peer.start(
             scope = runtimeScope,
@@ -223,8 +226,6 @@ class GuardRuntime(
             return idle
         }
     }
-
-    fun hasPinConfigured(): Boolean = pinVault.isConfigured
 
     /** Arms an idle guard with [pin]. A second request cannot replace the PIN already in use. */
     fun requestArm(pin: String) {
@@ -492,7 +493,7 @@ class GuardRuntime(
         sessionEnded: Boolean,
     ) {
         if (currentAlarm != null && previousAlarm == null) {
-            val text = "Alarm triggered: ${currentAlarm.description()}"
+            val text = "Alarm triggered: ${currentAlarm.description}"
             _lastNotification.value = text
             notificationSink.notify(text)
         } else if (sessionEnded) {

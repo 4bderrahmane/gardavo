@@ -48,7 +48,7 @@ data class PairingDetails(
     private fun formatCode(masked: Boolean): String = buildList {
         add(CODE_PREFIX)
         add(if (relay == null) CODE_VERSION else RELAY_VERSION)
-        add(listenerRole.codeLetter())
+        add(listenerRole.codeLetter)
         relayEndpoint?.let { add(it.scheme) }
         add(host.trim())
         add(port.toString())
@@ -104,7 +104,7 @@ data class PairingDetails(
             val viaRelay = parts[1] == RELAY_VERSION
             require(parts[1] == CODE_VERSION || viaRelay) { "This pairing code comes from a different version of Gardavo." }
             val listenerRole =
-                requireNotNull(Role.entries.firstOrNull { it.codeLetter().equals(parts[2], ignoreCase = true) }) {
+                requireNotNull(Role.entries.firstOrNull { it.codeLetter.equals(parts[2], ignoreCase = true) }) {
                     "The pairing code names an unknown role."
                 }
             // Host names and IPv6 hexadecimal ignore case; the code carries them in upper case.
@@ -144,9 +144,10 @@ data class PairingDetails(
 
         fun parseCodeResult(code: String): Result<PairingDetails> = runCatching { parseCode(code) }
 
-        private fun Role.codeLetter(): String = when (this) {
-            Role.GUARDED -> "G"
-            Role.WATCHER -> "W"
-        }
+        private val Role.codeLetter: String
+            get() = when (this) {
+                Role.GUARDED -> "G"
+                Role.WATCHER -> "W"
+            }
     }
 }

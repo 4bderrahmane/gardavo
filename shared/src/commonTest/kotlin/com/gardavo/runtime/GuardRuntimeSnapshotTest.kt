@@ -114,7 +114,7 @@ class GuardRuntimeSnapshotTest {
         assertFalse(guardedAlarm.playing)
         assertFalse(guarded.armedScreenVisible.value)
         assertFalse(guarded.sessionActive.value)
-        assertFalse(guarded.hasPinConfigured())
+        assertFalse(guarded.hasPinConfigured)
         assertFalse(keepAlive.active)
     }
 

@@ -47,7 +47,7 @@ class DemoScreenUITest {
             if (reason == TriggerReason.HEADPHONES_CHANGED) await("Plugged in")
             click(control)
             await("Trigger detected")
-            waitUntilNodeCount(hasText(reason.description()), 2, timeoutMillis = 15_000L)
+            waitUntilNodeCount(hasText(reason.description), 2, timeoutMillis = 15_000L)
             if (reason == TriggerReason.POWER_CHANGED) {
                 type("Disarm PIN", pin)
                 click("Disarm")
@@ -70,7 +70,7 @@ class DemoScreenUITest {
         setContent { DemoScreen(audio) }
         arm()
         click("Cut link")
-        await(TriggerReason.LINK_LOST.description())
+        await(TriggerReason.LINK_LOST.description)
         await("This device is armed")
         click("Silence and request disarm")
         await("Disarm not confirmed")

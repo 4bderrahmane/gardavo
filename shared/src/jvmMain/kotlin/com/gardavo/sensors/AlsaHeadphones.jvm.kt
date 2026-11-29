@@ -19,13 +19,13 @@ internal data class JackControl(
  * stand for fixed connections and always read as plugged, so they are left out.
  */
 internal fun pluggedHeadphonesFrom(jacks: List<JackControl>): Set<String>? {
-    val headphoneJacks = jacks.filter { it.isHeadphoneJack() }
+    val headphoneJacks = jacks.filter { it.isHeadphoneJack }
     if (headphoneJacks.isEmpty()) return null
     return headphoneJacks.filter { it.plugged }.mapTo(linkedSetOf()) { "card ${it.card}: ${it.name}" }
 }
 
-private fun JackControl.isHeadphoneJack(): Boolean =
-    name.endsWith(JACK_SUFFIX) && "Phantom" !in name && ("Headphone" in name || "Headset" in name)
+private val JackControl.isHeadphoneJack: Boolean
+    get() = name.endsWith(JACK_SUFFIX) && "Phantom" !in name && ("Headphone" in name || "Headset" in name)
 
 /** Reads the wired headphone jacks of every sound card. Null when the system has no ALSA library or no such jack. */
 internal fun readAlsaPluggedHeadphones(): Set<String>? = alsa?.let { pluggedHeadphonesFrom(readJackControls(it)) }

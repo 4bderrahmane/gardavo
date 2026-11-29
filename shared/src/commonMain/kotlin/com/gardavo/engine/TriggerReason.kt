@@ -17,12 +17,13 @@ enum class TriggerReason {
     LINK_LOST,
     ;
 
-    fun description(): String = when (this) {
-        POWER_CHANGED -> "Charger plugged in or unplugged"
-        DEVICE_CHANGED -> "Attached peripheral changed"
-        HEADPHONES_CHANGED -> "Headphones plugged in or unplugged"
-        INPUT -> "Interaction detected on the armed device"
-        MOTION -> "Device movement detected"
-        LINK_LOST -> "Connection lost (missed heartbeats)"
-    }
+    val description: String
+        get() = when (this) {
+            POWER_CHANGED -> "Charger plugged in or unplugged"
+            DEVICE_CHANGED -> "Attached peripheral changed"
+            HEADPHONES_CHANGED -> "Headphones plugged in or unplugged"
+            INPUT -> "Interaction detected on the armed device"
+            MOTION -> "Device movement detected"
+            LINK_LOST -> "Connection lost (missed heartbeats)"
+        }
 }
