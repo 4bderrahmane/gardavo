@@ -12,8 +12,7 @@ class SavedSettingsTest {
     fun savedSettingsRoundTripTheEditableFieldsAndTheAppearance() {
         val settings =
             StoredSettings(
-                config =
-                GuardConfig(
+                config = GuardConfig(
                     countdownMillis = 3_000L,
                     graceMillis = 15_000L,
                     missedHeartbeatThreshold = 10,

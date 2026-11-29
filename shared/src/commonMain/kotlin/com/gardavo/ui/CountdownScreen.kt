@@ -32,8 +32,7 @@ fun CountdownScreen(
         CountdownDisplay(
             remainingMillis = remainingMillis,
             progress = progress,
-            caption =
-            if (state.snapshotRequested) {
+            caption = if (state.snapshotRequested) {
                 "Recording the power and USB baseline…"
             } else {
                 "Step away from the device."

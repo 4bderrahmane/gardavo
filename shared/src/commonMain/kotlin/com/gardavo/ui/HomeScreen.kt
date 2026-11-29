@@ -37,15 +37,13 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             RoleOption(
                 title = "Guard this device",
-                description =
-                "Leave it here. It shows a code for the watcher to scan, then watches power, USB, input, " +
+                description = "Leave it here. It shows a code for the watcher to scan, then watches power, USB, input, " +
                     "and motion.",
                 onClick = onGuard,
             )
             RoleOption(
                 title = "Watch the other device",
-                description =
-                "Keep it with you. It shows a code for the device to guard to scan, then raises the alarm " +
+                description = "Keep it with you. It shows a code for the device to guard to scan, then raises the alarm " +
                     "if the guard is disturbed or goes silent.",
                 onClick = onWatch,
             )
@@ -80,8 +78,7 @@ private fun RoleOption(
 ) {
     val shape = MaterialTheme.shapes.medium
     Row(
-        modifier =
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .border(1.dp, GardavoTheme.colors.border, shape)

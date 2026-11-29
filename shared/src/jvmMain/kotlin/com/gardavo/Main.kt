@@ -47,8 +47,7 @@ fun main(args: Array<String>) {
                     // Read each time the demo opens, so it uses the theme last chosen in the settings.
                     appearance = remember { decodeSettings(settingsStore.read()).appearance },
                     systemTheme = systemTheme,
-                    onExitDemo =
-                    if (startedInDemo) {
+                    onExitDemo = if (startedInDemo) {
                         null
                     } else {
                         {

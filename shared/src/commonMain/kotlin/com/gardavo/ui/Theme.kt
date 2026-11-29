@@ -184,8 +184,7 @@ fun GardavoTheme(
             Surface(modifier = modifier, color = palette.background, contentColor = palette.text) {
                 // Edge-to-edge Android windows can overlap the system bars, cutout, and keyboard.
                 Box(
-                    modifier =
-                    Modifier
+                    modifier = Modifier
                         .fillMaxSize()
                         .background(palette.background)
                         .windowInsetsPadding(WindowInsets.safeDrawing),

@@ -85,8 +85,7 @@ class ListenerHandshake(
         stage = Stage.DONE
         ephemeral = null
         return HandshakeStep.Complete(
-            result =
-            HandshakeResult(
+            result = HandshakeResult(
                 peerIdentity = peer,
                 peerName = finish.deviceName,
                 localRole = role,

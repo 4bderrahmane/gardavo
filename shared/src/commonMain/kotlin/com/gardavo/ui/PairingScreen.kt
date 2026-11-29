@@ -120,8 +120,7 @@ fun PairingScreen(
                             scanning = false
                             scannerProblem = reason
                         },
-                        modifier =
-                        Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(MaterialTheme.shapes.medium)

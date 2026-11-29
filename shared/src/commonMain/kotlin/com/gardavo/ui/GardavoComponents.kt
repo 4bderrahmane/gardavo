@@ -98,8 +98,7 @@ internal fun ScreenColumn(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val minHeight = if (constraints.hasBoundedHeight) maxHeight else 0.dp
         Column(
-            modifier =
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = minHeight)
@@ -153,8 +152,7 @@ internal fun TitleRow(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Layout(
-        contents =
-        listOf(
+        contents = listOf(
             { if (onBack != null) IconActionButton(icon = BackArrowIcon, label = BACK_LABEL, onClick = onBack) },
             { Text(text = title, style = style, modifier = Modifier.semantics { heading() }) },
             {
@@ -214,8 +212,7 @@ internal fun IconActionButton(
     val colors = GardavoTheme.colors
     val shape = MaterialTheme.shapes.small
     Box(
-        modifier =
-        modifier
+        modifier = modifier
             .minimumInteractiveComponentSize()
             .size(40.dp)
             .clip(shape)
@@ -239,8 +236,7 @@ internal fun Section(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier =
-        modifier
+        modifier = modifier
             .fillMaxWidth()
             .border(1.dp, GardavoTheme.colors.border, MaterialTheme.shapes.medium)
             .padding(20.dp),
@@ -287,8 +283,7 @@ internal fun StatusLine(text: String, tone: Tone) {
 internal fun StatusDot(tone: Tone) {
     val color = if (tone == Tone.NEUTRAL) GardavoTheme.colors.textMuted else tone.color()
     Spacer(
-        modifier =
-        Modifier
+        modifier = Modifier
             .size(7.dp)
             .clip(CircleShape)
             .background(color),
@@ -310,8 +305,7 @@ internal fun PrimaryButton(
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.small,
         elevation = ButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-        colors =
-        ButtonDefaults.buttonColors(
+        colors = ButtonDefaults.buttonColors(
             backgroundColor = tone.color(),
             contentColor = if (tone == Tone.NEUTRAL) colors.background else colors.onDanger,
             disabledBackgroundColor = colors.border,
@@ -336,8 +330,7 @@ internal fun SecondaryButton(
         modifier = modifier.heightIn(min = 40.dp),
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, colors.border),
-        colors =
-        ButtonDefaults.outlinedButtonColors(
+        colors = ButtonDefaults.outlinedButtonColors(
             backgroundColor = Color.Transparent,
             contentColor = colors.text,
             disabledContentColor = colors.textMuted,
@@ -417,8 +410,7 @@ internal fun <T> ChoiceRow(
             for (choice in choices) {
                 val isSelected = choice == selected
                 Box(
-                    modifier =
-                    Modifier
+                    modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .heightIn(min = 40.dp)
                         .clip(shape)
@@ -485,8 +477,7 @@ internal fun ToggleRow(
 ) {
     val colors = GardavoTheme.colors
     Row(
-        modifier =
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
@@ -505,8 +496,7 @@ internal fun ToggleRow(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors =
-            SwitchDefaults.colors(
+            colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.text,
                 checkedTrackColor = colors.text,
                 uncheckedThumbColor = colors.textMuted,

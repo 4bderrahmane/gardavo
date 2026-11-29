@@ -194,8 +194,7 @@ private fun startGraceWindow(
 
 private fun disarmGuarded(): Transition<GuardedState> = Transition(
     state = GuardedState.Idle,
-    effects =
-    listOf(
+    effects = listOf(
         Effect.StopSiren,
         Effect.HideArmedScreen,
         Effect.PublishGuardedState,
