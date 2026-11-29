@@ -1,3 +1,7 @@
+```
+
+```
+
 # Gardavo
 
 Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren. If the guarded device goes silent, the watcher raises the alarm anyway.
@@ -46,21 +50,23 @@ flowchart LR
     C -- "trigger and its reason" --> F
 ```
 
-| Role | What it does |
-|---|---|
+
+| Role        | What it does                                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Guarded** | The device you leave behind. After a countdown it records a baseline of its charger, USB devices, and wired headphones, then watches for changes, input, and motion. |
-| **Watcher** | The device you keep with you. It receives a heartbeat every 2 seconds and raises the alarm when a trigger arrives or the heartbeats stop. |
+| **Watcher** | The device you keep with you. It receives a heartbeat every 2 seconds and raises the alarm when a trigger arrives or the heartbeats stop.                            |
 
 Either device can take either role. On the guarded device, **Cancel** stops the countdown and the PIN disarms an active guard, grace window, or alarm; once the guard is armed, the watcher can also disarm it remotely.
 
-| Trigger | Raised when |
-|---|---|
-| `POWER_CHANGED` | The charger is plugged in or unplugged. |
-| `DEVICE_CHANGED` | A USB device is attached or removed. |
+
+| Trigger              | Raised when                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `POWER_CHANGED`      | The charger is plugged in or unplugged.                                                                |
+| `DEVICE_CHANGED`     | A USB device is attached or removed.                                                                   |
 | `HEADPHONES_CHANGED` | Wired headphones, or a USB headset on Android, are plugged in or unplugged. Read on Linux and Android. |
-| `INPUT` | Someone taps, clicks, or types in the armed Gardavo window or screen. |
-| `MOTION` | The guarded phone is moved. |
-| `LINK_LOST` | The watcher misses three heartbeats (6 seconds by default). |
+| `INPUT`              | Someone taps, clicks, or types in the armed Gardavo window or screen.                                  |
+| `MOTION`             | The guarded phone is moved.                                                                            |
+| `LINK_LOST`          | The watcher misses three heartbeats (6 seconds by default).                                            |
 
 ### Pairing and security
 
@@ -76,13 +82,14 @@ The gear at the top right opens per-device settings for the arming countdown, PI
 
 ## Requirements
 
-| Need | Notes |
-|---|---|
-| Linux | **Desktop only.** Tested on Ubuntu. macOS and Windows are untested. |
-| JDK 17 or newer | Runs Gradle. Gradle downloads the JDK 25 toolchain the build uses. You do not need to install Gradle. |
-| Android SDK Platform 37 | **Android only.** [Android Studio](https://developer.android.com/studio) is the easiest way to get it. |
-| Android 8.0 (API 26) or newer | **Android only.** A physical device or an emulator. |
-| Same Wi-Fi or LAN | **Pairing two devices directly.** The device that shows the code listens on TCP port 8947, or on a free port it puts in the code. Its firewall must allow the connection. |
+
+| Need                          | Notes                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux                         | **Desktop only.** Tested on Ubuntu. macOS and Windows are untested.                                                                                                       |
+| JDK 17 or newer               | Runs Gradle. Gradle downloads the JDK 25 toolchain the build uses. You do not need to install Gradle.                                                                     |
+| Android SDK Platform 37       | **Android only.** [Android Studio](https://developer.android.com/studio) is the easiest way to get it.                                                                    |
+| Android 8.0 (API 26) or newer | **Android only.** A physical device or an emulator.                                                                                                                       |
+| Same Wi-Fi or LAN             | **Pairing two devices directly.** The device that shows the code listens on TCP port 8947, or on a free port it puts in the code. Its firewall must allow the connection. |
 
 ## Run on desktop
 
@@ -104,7 +111,6 @@ To build a `.deb` package, run `./gradlew :shared:packageDistributionForCurrentO
    ```bash
    adb devices
    ```
-
 3. Build, install, and start the app:
 
    ```bash
@@ -164,21 +170,21 @@ If pairing fails, the screen states why. On a LAN, also check that no firewall b
    ```bash
    caddy reverse-proxy --from relay.example.org --to 127.0.0.1:8080
    ```
-
 3. On the device showing the code, pick a role, press **Use Internet relay**, enter `wss://relay.example.org` with your hostname, and press **Connect to relay**. For two windows on the relay host, enter `ws://127.0.0.1:8080` instead.
 4. Scan or paste the code on the other device, then arm as above.
 
 ## Current status
 
-| Area | State |
-|---|---|
-| Shared session & encrypted link | Working, tested. Signed key exchange on every connection, AES-256-GCM, replay protection, and automated UI tests driving both roles end to end. |
-| QR pairing | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop. |
-| Desktop (Ubuntu) | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried). |
-| Android (physical phone) | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. Doze has not been measured. |
-| Laptop and phone together | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss. |
-| Internet relay | Working. Tested locally and verified between an Ubuntu laptop and a physical Android phone; not verified across Wi-Fi and cellular networks. |
-| Installers & other OSes | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers. |
+
+| Area                            | State                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shared session & encrypted link | Working, tested. Signed key exchange on every connection, AES-256-GCM, replay protection, and automated UI tests driving both roles end to end.                          |
+| QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                      |
+| Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                |
+| Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. Doze has not been measured.                            |
+| Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                     |
+| Internet relay                  | Working. Tested locally and verified between an Ubuntu laptop and a physical Android phone; not verified across Wi-Fi and cellular networks.                             |
+| Installers & other OSes         | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers. |
 
 Other limits: the desktop sees input only inside the Gardavo window, Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.
 
