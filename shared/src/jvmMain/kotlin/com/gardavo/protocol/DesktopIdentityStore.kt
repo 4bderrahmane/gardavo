@@ -75,9 +75,7 @@ fun desktopConfigDirectory(
             if (appData != null) Paths.get(appData, "Gardavo") else Paths.get(userHome, "AppData", "Roaming", "Gardavo")
         }
 
-        "mac" in os -> {
-            Paths.get(userHome, "Library", "Application Support", "Gardavo")
-        }
+        "mac" in os -> Paths.get(userHome, "Library", "Application Support", "Gardavo")
 
         else -> {
             val xdg = environment("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }

@@ -48,17 +48,9 @@ fun ArmedScreen(
         }
     val (watcher, watcherTone) =
         when {
-            peerConnected && peerVerified -> {
-                (if (watcherName != null) "Connected ($watcherName)" else "Connected") to Tone.SUCCESS
-            }
-
-            peerConnected -> {
-                "Verifying…" to Tone.NEUTRAL
-            }
-
-            else -> {
-                "Not connected" to Tone.WARNING
-            }
+            peerConnected && peerVerified -> (if (watcherName != null) "Connected ($watcherName)" else "Connected") to Tone.SUCCESS
+            peerConnected -> "Verifying…" to Tone.NEUTRAL
+            else -> "Not connected" to Tone.WARNING
         }
 
     // Back counts as touching the screen, so it opens the PIN prompt instead of leaving the app.

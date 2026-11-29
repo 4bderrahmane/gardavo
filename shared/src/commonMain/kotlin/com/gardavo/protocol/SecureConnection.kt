@@ -55,9 +55,7 @@ internal class SecureConnection private constructor(
                 ?: return fail(HandshakeFailure.MALFORMED, HandshakeMessage.Rejected(HandshakeFailure.MALFORMED))
         val step = listener?.receive(message, nowMillis) ?: checkNotNull(connector).receive(message)
         return when (step) {
-            is HandshakeStep.Send -> {
-                Inbound.Exchange(encodeHandshakeMessage(step.message), secured = null)
-            }
+            is HandshakeStep.Send -> Inbound.Exchange(encodeHandshakeMessage(step.message), secured = null)
 
             is HandshakeStep.Complete -> {
                 cipher = SessionCipher(step.result.sendKey, step.result.receiveKey)
@@ -65,9 +63,7 @@ internal class SecureConnection private constructor(
                 Inbound.Exchange(step.reply?.let(::encodeHandshakeMessage), secured = step.result)
             }
 
-            is HandshakeStep.Failed -> {
-                fail(step.reason, step.reply)
-            }
+            is HandshakeStep.Failed -> fail(step.reason, step.reply)
         }
     }
 

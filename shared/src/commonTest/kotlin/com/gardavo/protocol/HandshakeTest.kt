@@ -332,9 +332,7 @@ class HandshakeTest {
                 toConnector = { message -> message.also { if (it is HandshakeMessage.Response) response = it } },
                 toListener = { message ->
                     when (message) {
-                        is HandshakeMessage.Hello -> {
-                            message.also { hello = it }
-                        }
+                        is HandshakeMessage.Hello -> message.also { hello = it }
 
                         is HandshakeMessage.Finish -> {
                             val transcript =
@@ -354,9 +352,7 @@ class HandshakeTest {
                             )
                         }
 
-                        else -> {
-                            message
-                        }
+                        else -> message
                     }
                 },
             )

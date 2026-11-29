@@ -26,9 +26,7 @@ fun reduceWatcher(
         when (event) {
             WatcherEvent.ArmReceived,
             WatcherEvent.HeartbeatReceived,
-            -> {
-                Transition(WatcherState.Watching(lastHeartbeatAt = now))
-            }
+            -> Transition(WatcherState.Watching(lastHeartbeatAt = now))
 
             WatcherEvent.Tick -> {
                 if (now - state.lastHeartbeatAt >= config.linkLossMillis) {
@@ -62,9 +60,7 @@ fun reduceWatcher(
                 )
             }
 
-            WatcherEvent.WatchStarted -> {
-                Transition(state)
-            }
+            WatcherEvent.WatchStarted -> Transition(state)
         }
     }
 
@@ -89,9 +85,7 @@ fun reduceWatcher(
             WatcherEvent.ArmReceived,
             WatcherEvent.HeartbeatReceived,
             is WatcherEvent.TriggerReceived,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 }

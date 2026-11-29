@@ -22,9 +22,7 @@ fun reduceGuarded(
             is GuardedEvent.TriggerDetected,
             is GuardedEvent.PinEntered,
             GuardedEvent.DisarmReceived,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 
@@ -49,23 +47,15 @@ fun reduceGuarded(
                 }
             }
 
-            GuardedEvent.SnapshotFailed -> {
-                Transition(state.copy(snapshotRequested = false))
-            }
+            GuardedEvent.SnapshotFailed -> Transition(state.copy(snapshotRequested = false))
 
-            is GuardedEvent.PinEntered -> {
-                if (event.correct) disarmGuarded() else Transition(state)
-            }
+            is GuardedEvent.PinEntered -> if (event.correct) disarmGuarded() else Transition(state)
 
-            GuardedEvent.DisarmReceived -> {
-                disarmGuarded()
-            }
+            GuardedEvent.DisarmReceived -> disarmGuarded()
 
             GuardedEvent.ArmRequested,
             is GuardedEvent.TriggerDetected,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 
@@ -114,19 +104,13 @@ fun reduceGuarded(
                 if (event.reason in config.triggers) startGraceWindow(event.reason, now, config) else Transition(state)
             }
 
-            is GuardedEvent.PinEntered -> {
-                if (event.correct) disarmGuarded() else Transition(state)
-            }
+            is GuardedEvent.PinEntered -> if (event.correct) disarmGuarded() else Transition(state)
 
-            GuardedEvent.DisarmReceived -> {
-                disarmGuarded()
-            }
+            GuardedEvent.DisarmReceived -> disarmGuarded()
 
             GuardedEvent.SnapshotFailed,
             GuardedEvent.ArmRequested,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 
@@ -143,42 +127,30 @@ fun reduceGuarded(
                 }
             }
 
-            is GuardedEvent.PinEntered -> {
-                if (event.correct) disarmGuarded() else Transition(state)
-            }
+            is GuardedEvent.PinEntered -> if (event.correct) disarmGuarded() else Transition(state)
 
-            GuardedEvent.DisarmReceived -> {
-                disarmGuarded()
-            }
+            GuardedEvent.DisarmReceived -> disarmGuarded()
 
             GuardedEvent.ArmRequested,
             GuardedEvent.SnapshotFailed,
             is GuardedEvent.SnapshotTaken,
             is GuardedEvent.TriggerDetected,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 
     is GuardedState.Alarm -> {
         when (event) {
-            is GuardedEvent.PinEntered -> {
-                if (event.correct) disarmGuarded() else Transition(state)
-            }
+            is GuardedEvent.PinEntered -> if (event.correct) disarmGuarded() else Transition(state)
 
-            GuardedEvent.DisarmReceived -> {
-                disarmGuarded()
-            }
+            GuardedEvent.DisarmReceived -> disarmGuarded()
 
             GuardedEvent.ArmRequested,
             GuardedEvent.Tick,
             GuardedEvent.SnapshotFailed,
             is GuardedEvent.SnapshotTaken,
             is GuardedEvent.TriggerDetected,
-            -> {
-                Transition(state)
-            }
+            -> Transition(state)
         }
     }
 }

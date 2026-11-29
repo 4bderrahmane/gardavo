@@ -90,9 +90,7 @@ fun WatchingScreen(
                 )
             }
 
-            is WatcherState.Alarm -> {
-                ErrorText("The alarm is on: ${state.reason.description()}")
-            }
+            is WatcherState.Alarm -> ErrorText("The alarm is on: ${state.reason.description()}")
         }
     }
 }

@@ -78,13 +78,9 @@ fun PairingScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
-                codeError != null -> {
-                    ErrorText("Code error: $codeError")
-                }
+                codeError != null -> ErrorText("Code error: $codeError")
 
-                peer != null && peerAuthFailed -> {
-                    ErrorText(authenticationFailedText(peer, peerName, securityFailure))
-                }
+                peer != null && peerAuthFailed -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
 
                 peer != null && unreachable -> {
                     ErrorText("Connection error: $connectionError")

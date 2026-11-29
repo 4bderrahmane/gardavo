@@ -148,9 +148,7 @@ class GuardRuntime(
                 }
             }
 
-            Message.Heartbeat -> {
-                sendGuardedStateLocked()
-            }
+            Message.Heartbeat -> sendGuardedStateLocked()
 
             is Message.Arming, is Message.Arm, is Message.Trigger -> {}
         }
@@ -158,13 +156,9 @@ class GuardRuntime(
 
     private suspend fun receiveGuardedMessageLocked(message: Message) {
         when (message) {
-            Message.Heartbeat -> {
-                processWatcherEventLocked(WatcherEvent.HeartbeatReceived)
-            }
+            Message.Heartbeat -> processWatcherEventLocked(WatcherEvent.HeartbeatReceived)
 
-            is Message.Arming -> {
-                observeSessionLocked(message.sessionId, armed = false)
-            }
+            is Message.Arming -> observeSessionLocked(message.sessionId, armed = false)
 
             is Message.Arm -> {
                 observeSessionLocked(message.sessionId, armed = true)
@@ -421,34 +415,22 @@ class GuardRuntime(
                     )
                 }
 
-                Effect.PublishGuardedState -> {
-                    sendGuardedStateLocked()
-                }
+                Effect.PublishGuardedState -> sendGuardedStateLocked()
 
-                Effect.SendHeartbeat -> {
-                    peer.send(Message.Heartbeat)
-                }
+                Effect.SendHeartbeat -> peer.send(Message.Heartbeat)
 
-                Effect.RequestRemoteDisarm -> {
-                    observedSession.value?.id?.let { peer.send(Message.Disarm(it)) }
-                }
+                Effect.RequestRemoteDisarm -> observedSession.value?.id?.let { peer.send(Message.Disarm(it)) }
 
                 Effect.StartSiren -> {
                     alarmPlayer.start()
                     _audioAvailable.value = alarmPlayer.audioAvailable
                 }
 
-                Effect.StopSiren -> {
-                    alarmPlayer.stop()
-                }
+                Effect.StopSiren -> alarmPlayer.stop()
 
-                Effect.ShowArmedScreen -> {
-                    _armedScreenVisible.value = true
-                }
+                Effect.ShowArmedScreen -> _armedScreenVisible.value = true
 
-                Effect.HideArmedScreen -> {
-                    _armedScreenVisible.value = false
-                }
+                Effect.HideArmedScreen -> _armedScreenVisible.value = false
 
                 is Effect.Notify -> {
                     _lastNotification.value = effect.text
@@ -514,9 +496,7 @@ class GuardRuntime(
                 notificationSink.notify(text)
             }
 
-            sessionEnded -> {
-                _lastNotification.value = null
-            }
+            sessionEnded -> _lastNotification.value = null
         }
     }
 
@@ -559,9 +539,7 @@ class GuardRuntime(
                             }
                         }
 
-                        Role.WATCHER -> {
-                            dispatchWatcher(WatcherEvent.Tick)
-                        }
+                        Role.WATCHER -> dispatchWatcher(WatcherEvent.Tick)
                     }
                 }
             }

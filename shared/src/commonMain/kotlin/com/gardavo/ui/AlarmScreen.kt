@@ -85,9 +85,7 @@ private fun WatcherAlarmActions(
 ) {
     val (explanation, action) =
         when {
-            !canDisarmPeer -> {
-                "The manual heartbeat timer ran out before the guard announced a session." to "Silence"
-            }
+            !canDisarmPeer -> "The manual heartbeat timer ran out before the guard announced a session." to "Silence"
 
             peerConnected -> {
                 "This silences the watcher and sends an encrypted disarm request to the guard." to

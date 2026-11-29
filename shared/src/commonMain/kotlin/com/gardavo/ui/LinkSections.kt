@@ -44,9 +44,7 @@ internal fun PeerLinkSection(
             ConnectorLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, securityFailure, connectionError)
         }
 
-        null -> {
-            PeerStatusSection(peer, peerConnected, peerVerified)
-        }
+        null -> PeerStatusSection(peer, peerConnected, peerVerified)
     }
 }
 
@@ -73,57 +71,19 @@ internal fun ListenerLinkSection(
 
     val (status, tone) =
         when {
-            relayFailure != null -> {
-                "Relay unavailable. Retrying…" to Tone.DANGER
-            }
-
-            listenerFailed -> {
-                "Listener failed to start" to Tone.DANGER
-            }
-
-            peerConnected && peerVerified -> {
-                verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
-            }
-
-            peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> {
-                "Rejected a device with an expired code" to Tone.DANGER
-            }
-
-            peerAuthFailed -> {
-                "Rejected a device with a wrong or used code" to Tone.DANGER
-            }
-
-            peerConnected -> {
-                "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
-            }
-
-            viaRelay && !link.serverReady -> {
-                "Connecting to the relay…" to Tone.NEUTRAL
-            }
-
-            details?.relay != null && link.pairingCodeOpen -> {
-                "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
-            }
-
-            details != null && !link.serverReady -> {
-                "Starting the listener…" to Tone.NEUTRAL
-            }
-
-            details != null && link.pairingCodeOpen -> {
-                "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
-            }
-
-            details != null && link.pairingCodeExpired -> {
-                "Pairing code expired" to Tone.WARNING
-            }
-
-            details != null -> {
-                "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
-            }
-
-            else -> {
-                "No ${peer.deviceName()} connected" to Tone.WARNING
-            }
+            relayFailure != null -> "Relay unavailable. Retrying…" to Tone.DANGER
+            listenerFailed -> "Listener failed to start" to Tone.DANGER
+            peerConnected && peerVerified -> verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
+            peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Rejected a device with an expired code" to Tone.DANGER
+            peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
+            peerConnected -> "Verifying the ${peer.deviceName()}…" to Tone.NEUTRAL
+            viaRelay && !link.serverReady -> "Connecting to the relay…" to Tone.NEUTRAL
+            details?.relay != null && link.pairingCodeOpen -> "Waiting for the ${peer.deviceName()} via ${details.host}" to Tone.NEUTRAL
+            details != null && !link.serverReady -> "Starting the listener…" to Tone.NEUTRAL
+            details != null && link.pairingCodeOpen -> "Listening on ${details.host}:${details.port}" to Tone.NEUTRAL
+            details != null && link.pairingCodeExpired -> "Pairing code expired" to Tone.WARNING
+            details != null -> "Paired. Waiting for the ${peer.deviceName()} to reconnect…" to Tone.WARNING
+            else -> "No ${peer.deviceName()} connected" to Tone.WARNING
         }
 
     Section(title = peer.deviceTitle()) {
@@ -201,13 +161,9 @@ private fun RelayNetworkChoice(viaRelay: Boolean, onChangeNetwork: (RelayEndpoin
     var address by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     when {
-        viaRelay -> {
-            SecondaryButton("Use local network", onClick = { onChangeNetwork(null) })
-        }
+        viaRelay -> SecondaryButton("Use local network", onClick = { onChangeNetwork(null) })
 
-        !editing -> {
-            SecondaryButton("Use Internet relay", onClick = { editing = true })
-        }
+        !editing -> SecondaryButton("Use Internet relay", onClick = { editing = true })
 
         else -> {
             OutlinedTextField(
