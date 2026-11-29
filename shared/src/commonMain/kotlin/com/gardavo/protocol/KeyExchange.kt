@@ -55,7 +55,7 @@ internal class ExchangeKeys private constructor(
         private const val CONFIRMATION_KEY_LABEL = "confirmation"
         private const val CONNECTOR_LABEL = "connector"
         private const val LISTENER_LABEL = "listener"
-        private val HKDF_SALT: ByteArray = HANDSHAKE_DOMAIN.encodeToByteArray()
+        private val hkdfSalt: ByteArray = HANDSHAKE_DOMAIN.encodeToByteArray()
 
         /** Clears [sharedSecret] once the keys are derived. */
         fun derive(sharedSecret: ByteArray, transcript: ByteArray): ExchangeKeys = try {
@@ -83,7 +83,7 @@ internal class ExchangeKeys private constructor(
             .secretDerivation(
                 digest = SHA256,
                 outputSize = DERIVED_KEY_BYTES.bytes,
-                salt = HKDF_SALT,
+                salt = hkdfSalt,
                 info = label.encodeToByteArray() + transcript,
             )
             .deriveSecretToByteArrayBlocking(sharedSecret)

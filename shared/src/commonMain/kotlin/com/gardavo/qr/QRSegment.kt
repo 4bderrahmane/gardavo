@@ -8,7 +8,7 @@ private const val MAX_ASCII = 0x7F
 private const val TERMINATOR_BITS = 4
 private const val ALPHANUMERIC_PAIR_BITS = 11
 private const val ALPHANUMERIC_SINGLE_BITS = 6
-private val PAD_CODEWORDS = intArrayOf(0xEC, 0x11)
+private val padCodewords = intArrayOf(0xEC, 0x11)
 
 /** The 45 characters of alphanumeric mode, in the order of their values. */
 internal const val ALPHANUMERIC_CHARACTERS: String = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
@@ -66,7 +66,7 @@ internal class QRSegment private constructor(
         bits.append(0, (Byte.SIZE_BITS - bits.size % Byte.SIZE_BITS) % Byte.SIZE_BITS)
         var padIndex = 0
         while (bits.size < capacityBits) {
-            bits.append(PAD_CODEWORDS[padIndex % PAD_CODEWORDS.size], Byte.SIZE_BITS)
+            bits.append(padCodewords[padIndex % padCodewords.size], Byte.SIZE_BITS)
             padIndex++
         }
         return bits.toCodewords()

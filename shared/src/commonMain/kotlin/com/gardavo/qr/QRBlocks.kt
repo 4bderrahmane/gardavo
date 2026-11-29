@@ -3,43 +3,43 @@ package com.gardavo.qr
 // The block structure of each version and level, as tabulated in the QR code standard. Each table lists
 // versions 1 to 20 on its first row and 21 to 40 on its second.
 
-private val ECC_CODEWORDS_PER_BLOCK_LOW =
+private val eccCodewordsPerBlockLow =
     blockTable(
         "7 10 15 20 26 18 20 24 30 18 20 24 26 30 22 24 28 30 28 28",
         "28 28 30 30 26 28 30 30 30 30 30 30 30 30 30 30 30 30 30 30",
     )
-private val ECC_CODEWORDS_PER_BLOCK_MEDIUM =
+private val eccCodewordsPerBlockMedium =
     blockTable(
         "10 16 26 18 24 16 18 22 22 26 30 22 22 24 24 28 28 26 26 26",
         "26 28 28 28 28 28 28 28 28 28 28 28 28 28 28 28 28 28 28 28",
     )
-private val ECC_CODEWORDS_PER_BLOCK_QUARTILE =
+private val eccCodewordsPerBlockQuartile =
     blockTable(
         "13 22 18 26 18 24 18 22 20 24 28 26 24 20 30 24 28 28 26 30",
         "28 30 30 30 30 28 30 30 30 30 30 30 30 30 30 30 30 30 30 30",
     )
-private val ECC_CODEWORDS_PER_BLOCK_HIGH =
+private val eccCodewordsPerBlockHigh =
     blockTable(
         "17 28 22 16 22 28 26 26 24 28 24 28 22 24 24 30 28 28 26 28",
         "30 24 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30",
     )
 
-private val BLOCK_COUNT_LOW =
+private val blockCountLow =
     blockTable(
         "1 1 1 1 1 2 2 2 2 4 4 4 4 4 6 6 6 6 7 8",
         "8 9 9 10 12 12 12 13 14 15 16 17 18 19 19 20 21 22 24 25",
     )
-private val BLOCK_COUNT_MEDIUM =
+private val blockCountMedium =
     blockTable(
         "1 1 1 2 2 4 4 4 5 5 5 8 9 9 10 10 11 13 14 16",
         "17 17 18 20 21 23 25 26 28 29 31 33 35 37 38 40 43 45 47 49",
     )
-private val BLOCK_COUNT_QUARTILE =
+private val blockCountQuartile =
     blockTable(
         "1 1 2 2 4 4 6 6 8 8 8 10 12 16 12 17 16 18 21 20",
         "23 23 25 27 29 34 34 35 38 40 43 45 48 51 53 56 59 62 65 68",
     )
-private val BLOCK_COUNT_HIGH =
+private val blockCountHigh =
     blockTable(
         "1 1 2 4 4 4 5 6 8 8 11 11 16 16 18 16 19 21 25 25",
         "25 34 30 32 35 37 40 42 45 48 51 54 57 60 63 66 70 74 77 81",
@@ -52,17 +52,17 @@ private fun blockTable(vararg rows: String): IntArray = rows
     .also { require(it.size == QRCode.MAX_VERSION) }
 
 internal fun eccCodewordsPerBlock(version: Int, level: QRErrorCorrection): Int = when (level) {
-    QRErrorCorrection.LOW -> ECC_CODEWORDS_PER_BLOCK_LOW
-    QRErrorCorrection.MEDIUM -> ECC_CODEWORDS_PER_BLOCK_MEDIUM
-    QRErrorCorrection.QUARTILE -> ECC_CODEWORDS_PER_BLOCK_QUARTILE
-    QRErrorCorrection.HIGH -> ECC_CODEWORDS_PER_BLOCK_HIGH
+    QRErrorCorrection.LOW -> eccCodewordsPerBlockLow
+    QRErrorCorrection.MEDIUM -> eccCodewordsPerBlockMedium
+    QRErrorCorrection.QUARTILE -> eccCodewordsPerBlockQuartile
+    QRErrorCorrection.HIGH -> eccCodewordsPerBlockHigh
 }[version - 1]
 
 internal fun blockCount(version: Int, level: QRErrorCorrection): Int = when (level) {
-    QRErrorCorrection.LOW -> BLOCK_COUNT_LOW
-    QRErrorCorrection.MEDIUM -> BLOCK_COUNT_MEDIUM
-    QRErrorCorrection.QUARTILE -> BLOCK_COUNT_QUARTILE
-    QRErrorCorrection.HIGH -> BLOCK_COUNT_HIGH
+    QRErrorCorrection.LOW -> blockCountLow
+    QRErrorCorrection.MEDIUM -> blockCountMedium
+    QRErrorCorrection.QUARTILE -> blockCountQuartile
+    QRErrorCorrection.HIGH -> blockCountHigh
 }[version - 1]
 
 internal fun dataCodewordCount(

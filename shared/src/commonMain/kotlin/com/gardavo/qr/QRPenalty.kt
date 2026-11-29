@@ -8,7 +8,7 @@ private const val FINDER_LIKE_PENALTY = 40
 private const val BALANCE_PENALTY = 10
 
 // Dark, light, three dark, light, dark: the 1:1:3:1:1 core of a finder pattern.
-private val FINDER_CORE = booleanArrayOf(true, false, true, true, true, false, true)
+private val finderCore = booleanArrayOf(true, false, true, true, true, false, true)
 private const val FINDER_LIGHT_SIDE = 4
 
 /**
@@ -56,9 +56,9 @@ private fun linePenalty(size: Int, isDark: (Int) -> Boolean): Int {
 
     // A core counts once when four light modules lie on either side of it. The quiet zone counts as light.
     val lightRun = { from: Int -> (from until from + FINDER_LIGHT_SIDE).none { it in 0 until size && isDark(it) } }
-    for (start in 0..size - FINDER_CORE.size) {
-        val isCore = FINDER_CORE.indices.all { isDark(start + it) == FINDER_CORE[it] }
-        if (isCore && (lightRun(start - FINDER_LIGHT_SIDE) || lightRun(start + FINDER_CORE.size))) {
+    for (start in 0..size - finderCore.size) {
+        val isCore = finderCore.indices.all { isDark(start + it) == finderCore[it] }
+        if (isCore && (lightRun(start - FINDER_LIGHT_SIDE) || lightRun(start + finderCore.size))) {
             score += FINDER_LIKE_PENALTY
         }
     }

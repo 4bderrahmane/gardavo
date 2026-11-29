@@ -39,7 +39,7 @@ class QRCode private constructor(
 
         // A decoy can stop a reader finding the symbol at all, so decoys come before the standard's penalty, and
         // the two kinds that misled ZXing in rendered images come before the rest. See FinderDecoy.
-        private val EASIEST_TO_FIND: Comparator<MaskedSymbol> =
+        private val easiestToFind: Comparator<MaskedSymbol> =
             compareBy(
                 { symbol -> symbol.decoys.count { it.matchesFinderSize } },
                 { symbol -> symbol.decoys.count { it.linesUpWithFinder } },
@@ -82,7 +82,7 @@ class QRCode private constructor(
             val chosen =
                 masks
                     .map { mask -> MaskedSymbol(mask, template.applyMask(placed, mask, errorCorrection), template.size) }
-                    .minWith(EASIEST_TO_FIND)
+                    .minWith(easiestToFind)
             return QRCode(template.version, errorCorrection, chosen.mask, chosen.modules)
         }
     }

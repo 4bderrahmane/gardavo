@@ -19,14 +19,14 @@ class DesktopIdentityStore(
     @Synchronized
     override fun write(encodedIdentity: ByteArray) {
         if (POSIX) {
-            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(OWNER_DIRECTORY))
+            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerDirectoryPermissions))
         } else {
             Files.createDirectories(directory)
         }
         val temporary = directory.resolve("$FILE_NAME.tmp")
         Files.deleteIfExists(temporary)
         if (POSIX) {
-            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(OWNER_FILE))
+            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(ownerFilePermissions))
         } else {
             Files.createFile(temporary)
             restrictToOwner(temporary)
@@ -55,8 +55,8 @@ class DesktopIdentityStore(
     private companion object {
         const val FILE_NAME = "identity.key"
         val POSIX: Boolean = "posix" in FileSystems.getDefault().supportedFileAttributeViews()
-        val OWNER_DIRECTORY = PosixFilePermissions.fromString("rwx------")
-        val OWNER_FILE = PosixFilePermissions.fromString("rw-------")
+        val ownerDirectoryPermissions = PosixFilePermissions.fromString("rwx------")
+        val ownerFilePermissions = PosixFilePermissions.fromString("rw-------")
     }
 }
 

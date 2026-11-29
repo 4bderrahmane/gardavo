@@ -31,7 +31,7 @@ class DeviceIdentity private constructor(
         internal const val SIGNATURE_BYTES: Int = 64
         private const val PRIVATE_SCALAR_BYTES: Int = 32
         private const val STORED_SIZE_BYTES: Int = DevicePublicKey.ENCODED_SIZE_BYTES + PRIVATE_SCALAR_BYTES
-        private val PROBE: ByteArray = "gardavo-identity-check".encodeToByteArray()
+        private val probe: ByteArray = "gardavo-identity-check".encodeToByteArray()
 
         fun generate(): DeviceIdentity {
             val keyPair = ecdsa.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
@@ -48,7 +48,7 @@ class DeviceIdentity private constructor(
                         ecdsa
                             .privateKeyDecoder(EC.Curve.P256)
                             .decodeFromByteArrayBlocking(EC.PrivateKey.Format.RAW, secret)
-                    DeviceIdentity(privateKey, publicKey).takeIf { it.publicKey.verify(PROBE, it.sign(PROBE)) }
+                    DeviceIdentity(privateKey, publicKey).takeIf { it.publicKey.verify(probe, it.sign(probe)) }
                 }.getOrNull()
             } finally {
                 secret.fill(0)
