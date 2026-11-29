@@ -49,7 +49,7 @@ data class RelayRoute(
 }
 
 internal class RelayRoomKeys {
-    private val secret = ByteArray(16).also { CryptoRand.Default.nextBytes(it) }
+    private val secret = ByteArray(16).also { CryptoRand.nextBytes(it) }
     val ownerTicket = secret.toHexString()
     val joinTicket =
         CryptographyProvider.Default

@@ -54,7 +54,7 @@ class SessionKey(
             require(sizeBytes >= MIN_SECRET_BYTES) { "Session keys require at least 128 bits." }
             val randomBytes = ByteArray(sizeBytes)
             try {
-                CryptoRand.Default.nextBytes(randomBytes)
+                CryptoRand.nextBytes(randomBytes)
                 return SessionKey(randomBytes)
             } finally {
                 randomBytes.fill(0)

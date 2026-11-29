@@ -23,7 +23,7 @@ class PairingToken private constructor(
     companion object {
         const val SIZE_BYTES: Int = 16
 
-        fun generate(): PairingToken = PairingToken(ByteArray(SIZE_BYTES).also { CryptoRand.Default.nextBytes(it) })
+        fun generate(): PairingToken = PairingToken(ByteArray(SIZE_BYTES).also { CryptoRand.nextBytes(it) })
 
         fun fromHex(hex: String): PairingToken = PairingToken(
             requireNotNull(hexOrNull(hex, SIZE_BYTES)) { "A pairing token is $SIZE_BYTES bytes of hexadecimal." },
