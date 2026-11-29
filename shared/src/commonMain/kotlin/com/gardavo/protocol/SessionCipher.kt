@@ -50,20 +50,18 @@ class SessionCipher(
      * Returns null for an invalid, replayed, or out-of-order frame. Only a successfully opened frame advances
      * the receive counter.
      */
-    fun open(frame: SealedFrame): Message? {
-        return synchronized(lock) {
-            if (frame.counter <= lastOpened) {
-                return@synchronized null
-            }
-            val message =
-                runCatching {
-                    val plain = opener.decryptWithIvBlocking(nonceFor(frame.counter), frame.ciphertextAndTag.hexToByteArray())
-                    decodeMessage(plain.decodeToString())
-                }.getOrNull() ?: return@synchronized null
-
-            lastOpened = frame.counter
-            message
+    fun open(frame: SealedFrame): Message? = synchronized(lock) {
+        if (frame.counter <= lastOpened) {
+            return@synchronized null
         }
+        val message =
+            runCatching {
+                val plain = opener.decryptWithIvBlocking(nonceFor(frame.counter), frame.ciphertextAndTag.hexToByteArray())
+                decodeMessage(plain.decodeToString())
+            }.getOrNull() ?: return@synchronized null
+
+        lastOpened = frame.counter
+        message
     }
 
     override fun toString(): String = "SessionCipher(REDACTED)"
