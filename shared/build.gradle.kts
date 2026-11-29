@@ -95,7 +95,7 @@ compose.resources {
 
 compose.desktop {
     application {
-        mainClass = "com.gardavo.MainKt"
+        mainClass = "com.gardavo.Main_jvmKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.Msi)
