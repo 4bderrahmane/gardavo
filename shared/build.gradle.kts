@@ -103,7 +103,9 @@ compose.desktop {
             packageVersion = libs.versions.gardavo.get()
             description = "Two-device anti-theft guard"
             vendor = "Gardavo"
-            includeAllModules = true
+            // Added to Compose's defaults, as suggestRuntimeModules reports. Not includeAllModules: Temurin 24
+            // and later ship without jmods, and their jlink refuses to bundle jdk.jlink, which that would add.
+            modules("java.instrument", "java.management", "jdk.unsupported")
 
             linux {
                 shortcut = true
