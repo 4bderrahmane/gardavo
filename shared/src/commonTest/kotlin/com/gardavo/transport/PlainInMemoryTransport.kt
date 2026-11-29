@@ -14,14 +14,14 @@ fun inMemoryTransportPair(): InMemoryTransportPair {
     val toSecond = Channel<Message>(Channel.BUFFERED)
     val linkOpen = MutableStateFlow(true)
     return InMemoryTransportPair(
-        first = InMemoryTransport(toFirst, toSecond, linkOpen),
-        second = InMemoryTransport(toSecond, toFirst, linkOpen),
+        first = PlainInMemoryTransport(toFirst, toSecond, linkOpen),
+        second = PlainInMemoryTransport(toSecond, toFirst, linkOpen),
         linkOpen = linkOpen,
         generation = MutableStateFlow(0),
     )
 }
 
-private class InMemoryTransport(
+private class PlainInMemoryTransport(
     inbox: Channel<Message>,
     private val outbox: Channel<Message>,
     private val linkOpen: MutableStateFlow<Boolean>,
