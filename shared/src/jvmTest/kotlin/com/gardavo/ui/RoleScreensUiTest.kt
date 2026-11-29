@@ -426,6 +426,18 @@ class RoleScreensUiTest {
             .fetchSemanticsNodes()
             .isNotEmpty()
 
+        fun shows(
+            rowLabel: String,
+            text: String,
+            selected: Boolean,
+        ): Boolean {
+            val choice = hasText(text) and hasAnyAncestor(hasTestTag(rowLabel))
+            return test
+                .onAllNodes(inPane(if (selected) choice and isSelected() else choice))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
         fun await(text: String, timeoutMillis: Long = DEFAULT_WAIT_MILLIS) {
             test.waitUntilAtLeastOneExists(inPane(labelled(text, substring = true)), timeoutMillis)
         }
@@ -451,18 +463,6 @@ class RoleScreensUiTest {
             test.waitUntilAtLeastOneExists(inPane(matcher), DEFAULT_WAIT_MILLIS)
             reveal(matcher)
             test.onNode(inPane(matcher)).performClick()
-        }
-
-        fun shows(
-            rowLabel: String,
-            text: String,
-            selected: Boolean,
-        ): Boolean {
-            val choice = hasText(text) and hasAnyAncestor(hasTestTag(rowLabel))
-            return test
-                .onAllNodes(inPane(if (selected) choice and isSelected() else choice))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
         }
 
         fun chooseCountdown(text: String) {
