@@ -5,14 +5,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 /** Delivers events to current collectors. Re-arming starts with no past input. */
 internal class SensorSignals {
-    private val signals = MutableSharedFlow<SensorEvent>(extraBufferCapacity = 16)
-    val events = signals.asSharedFlow()
+    private val _events = MutableSharedFlow<SensorEvent>(extraBufferCapacity = 16)
+    val events = _events.asSharedFlow()
 
     fun reportInput() {
-        signals.tryEmit(SensorEvent.InputDetected)
+        _events.tryEmit(SensorEvent.InputDetected)
     }
 
     suspend fun emit(event: SensorEvent) {
-        signals.emit(event)
+        _events.emit(event)
     }
 }

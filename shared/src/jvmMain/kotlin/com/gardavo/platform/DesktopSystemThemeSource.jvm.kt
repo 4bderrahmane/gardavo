@@ -17,8 +17,8 @@ import kotlin.concurrent.thread
 class DesktopSystemThemeSource :
     SystemThemeSource,
     AutoCloseable {
-    private val state = MutableStateFlow<Boolean?>(null)
-    override val prefersDark: StateFlow<Boolean?> = state.asStateFlow()
+    private val _prefersDark = MutableStateFlow<Boolean?>(null)
+    override val prefersDark: StateFlow<Boolean?> = _prefersDark.asStateFlow()
 
     @Volatile
     private var closed = false
@@ -40,10 +40,10 @@ class DesktopSystemThemeSource :
     private fun follow() {
         // Watching starts before the first read, so a change between the two is not missed.
         val process = startMonitor() ?: return
-        state.value = readColorScheme()
+        _prefersDark.value = readColorScheme()
         try {
             process.inputStream.bufferedReader().forEachLine { line ->
-                parseColorSchemeChange(line)?.let { state.value = it }
+                parseColorSchemeChange(line)?.let { _prefersDark.value = it }
             }
         } catch (_: IOException) {
             // close() destroyed the monitor while it was being read.
