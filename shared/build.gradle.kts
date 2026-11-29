@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.gardavo"
-version = "1.0-SNAPSHOT"
+version = libs.versions.gardavo.get()
 
 kotlin {
     jvmToolchain(25)
@@ -100,7 +100,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "Gardavo"
-            packageVersion = "1.0.0"
+            packageVersion = libs.versions.gardavo.get()
             description = "Two-device anti-theft guard"
             vendor = "Gardavo"
             includeAllModules = true
