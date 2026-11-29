@@ -81,8 +81,8 @@ internal class QRTemplate(
         drawFinderPattern(size - 4, 3)
         drawFinderPattern(3, size - 4)
         drawAlignmentPatterns()
-        forEachFormatModule { _, x, y -> set(x, y, false) }
-        set(8, size - 8, true)
+        forEachFormatModule { _, x, y -> set(x, y, isDark = false) }
+        set(8, size - 8, isDark = true)
         if (version >= FIRST_VERSION_WITH_VERSION_BITS) drawVersionBits()
     }
 

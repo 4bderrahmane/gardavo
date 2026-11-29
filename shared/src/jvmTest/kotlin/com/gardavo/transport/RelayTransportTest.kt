@@ -82,7 +82,7 @@ class RelayTransportTest {
                 identity.publicKey,
                 trust.openPairing(SystemTimeProvider.nowMillis()),
                 role,
-                RelayRoute(false, keys.joinTicket),
+                RelayRoute(tls = false, joinTicket = keys.joinTicket),
             )
         val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
         val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
@@ -153,7 +153,7 @@ class RelayTransportTest {
                 identity.publicKey,
                 trust.openPairing(SystemTimeProvider.nowMillis()),
                 role,
-                RelayRoute(false, keys.joinTicket),
+                RelayRoute(tls = false, joinTicket = keys.joinTicket),
             )
         val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
         val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
@@ -206,7 +206,7 @@ class RelayTransportTest {
                 identity.publicKey,
                 trust.openPairing(SystemTimeProvider.nowMillis()),
                 role,
-                RelayRoute(false, keys.joinTicket),
+                RelayRoute(tls = false, joinTicket = keys.joinTicket),
             )
         val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
         val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
@@ -284,7 +284,7 @@ class RelayTransportTest {
                 identity.publicKey,
                 trust.openPairing(SystemTimeProvider.nowMillis()),
                 role,
-                RelayRoute(false, keys.joinTicket),
+                RelayRoute(tls = false, joinTicket = keys.joinTicket),
             )
         val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
         val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)

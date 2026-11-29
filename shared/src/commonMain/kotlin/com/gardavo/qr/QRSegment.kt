@@ -95,7 +95,7 @@ internal class QRSegment private constructor(
         private fun bytes(bytes: ByteArray, declaresUtf8: Boolean): QRSegment {
             val data = BitBuffer()
             for (byte in bytes) data.append(byte.toInt() and 0xFF, Byte.SIZE_BITS)
-            return QRSegment(QRMode.BYTE, bytes.size, data, declaresUtf8)
+            return QRSegment(QRMode.BYTE, bytes.size, data, declaresUtf8 = declaresUtf8)
         }
     }
 }

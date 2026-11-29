@@ -36,14 +36,29 @@ internal fun PeerLinkSection(
 ) {
     when (link?.side) {
         LinkSide.LISTENER -> {
-            ListenerLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, securityFailure)
+            ListenerLinkSection(
+                peer = peer,
+                link = link,
+                peerConnected = peerConnected,
+                peerVerified = peerVerified,
+                peerAuthFailed = peerAuthFailed,
+                securityFailure = securityFailure,
+            )
         }
 
         LinkSide.CONNECTOR -> {
-            ConnectorLinkSection(peer, link, peerConnected, peerVerified, peerAuthFailed, securityFailure, connectionError)
+            ConnectorLinkSection(
+                peer = peer,
+                link = link,
+                peerConnected = peerConnected,
+                peerVerified = peerVerified,
+                peerAuthFailed = peerAuthFailed,
+                securityFailure = securityFailure,
+                connectionError = connectionError,
+            )
         }
 
-        null -> PeerStatusSection(peer, peerConnected, peerVerified)
+        null -> PeerStatusSection(peer, peerConnected = peerConnected, peerVerified = peerVerified)
     }
 }
 
@@ -140,7 +155,7 @@ internal fun ListenerLinkSection(
         }
 
         if (link.onChangeNetwork != null && (link.pairingCodeOpen || link.pairingCodeExpired)) {
-            RelayNetworkChoice(viaRelay, link.onChangeNetwork)
+            RelayNetworkChoice(viaRelay = viaRelay, onChangeNetwork = link.onChangeNetwork)
         }
         // A restart would replace the room and the pairing token, so a relay failure only reports and keeps retrying.
         if (relayFailure != null) {
@@ -221,7 +236,7 @@ internal fun ConnectorLinkSection(
             ErrorText(authenticationFailedText(peer, peerName, securityFailure))
         } else if (unreachable) {
             ErrorText("Connection error: $connectionError")
-            Hint(unreachableHint(peer, link.pairingDetails?.relay != null))
+            Hint(unreachableHint(peer, viaRelay = link.pairingDetails?.relay != null))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (peerAuthFailed || unreachable) SecondaryButton(text = "Retry", onClick = link.onRetryConnection)

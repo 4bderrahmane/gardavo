@@ -375,7 +375,11 @@ class GuardRuntime(
                 pinVault.endSession()
             }
             executeEffects(transition.effects)
-            updateAlarmNotification(previous.alarmReason, transition.state.alarmReason, sessionEnded)
+            updateAlarmNotification(
+                previousAlarm = previous.alarmReason,
+                currentAlarm = transition.state.alarmReason,
+                sessionEnded = sessionEnded,
+            )
             updateSessionLifecycle()
         }
     }

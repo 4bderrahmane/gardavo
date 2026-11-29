@@ -59,7 +59,11 @@ class PairingDetailsTest {
             assertEquals(lan, PairingDetails.parseCode(lanCode))
             assertEquals(lan, PairingDetails.parseCode(lanCode.lowercase()))
 
-            val relay = lan.copy(host = "relay.example.org", port = 443, relay = RelayRoute(true, RelayRoomKeys().joinTicket))
+            val relay = lan.copy(
+                host = "relay.example.org",
+                port = 443,
+                relay = RelayRoute(tls = true, joinTicket = RelayRoomKeys().joinTicket),
+            )
             val relayCode = relay.toPairingCode()
             assertTrue(relayCode.all { it in ALPHANUMERIC_CHARACTERS }, relayCode)
             assertEquals(relay, PairingDetails.parseCode(relayCode.lowercase()))
@@ -95,7 +99,11 @@ class PairingDetailsTest {
     @Test
     fun relayCodesRoundTripWithoutRevealingTheRoomOwnerTicketOrMaskingTheServerAddress() {
         val keys = RelayRoomKeys()
-        val created = details(Role.WATCHER).copy(host = "relay.example.org", port = 443, relay = RelayRoute(true, keys.joinTicket))
+        val created = details(Role.WATCHER).copy(
+            host = "relay.example.org",
+            port = 443,
+            relay = RelayRoute(tls = true, joinTicket = keys.joinTicket),
+        )
         val code = created.toPairingCode()
         assertEquals(created, PairingDetails.parseCode(code.lowercase()))
         assertEquals(RelayEndpoint.parse("wss://relay.example.org"), created.relayEndpoint)
