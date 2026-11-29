@@ -55,7 +55,7 @@ private fun linePenalty(size: Int, isDark: (Int) -> Boolean): Int {
     if (runLength >= RUN_START) score += runLength - 2
 
     // A core counts once when four light modules lie on either side of it. The quiet zone counts as light.
-    val lightRun = { from: Int -> (from..<from + FINDER_LIGHT_SIDE).none { it in 0..<size && isDark(it) } }
+    val lightRun = { from: Int -> (from..<from + FINDER_LIGHT_SIDE).none { index -> index in 0..<size && isDark(index) } }
     for (start in 0..size - finderCore.size) {
         val isCore = finderCore.indices.all { isDark(start + it) == finderCore[it] }
         if (isCore && (lightRun(start - FINDER_LIGHT_SIDE) || lightRun(start + finderCore.size))) {

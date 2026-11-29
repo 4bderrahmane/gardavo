@@ -329,10 +329,10 @@ class HandshakeTest {
             exchange(
                 knownConnector(phone),
                 ListenerHandshake(laptop, Role.GUARDED, trust),
-                toConnector = { message -> message.also { if (it is HandshakeMessage.Response) response = it } },
+                toConnector = { message -> message.also { captured -> if (captured is HandshakeMessage.Response) response = captured } },
                 toListener = { message ->
                     when (message) {
-                        is HandshakeMessage.Hello -> message.also { hello = it }
+                        is HandshakeMessage.Hello -> message.also { captured -> hello = captured }
 
                         is HandshakeMessage.Finish -> {
                             val transcript =

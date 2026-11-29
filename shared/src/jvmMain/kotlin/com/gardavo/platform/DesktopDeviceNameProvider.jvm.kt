@@ -34,7 +34,7 @@ internal fun cleanHostName(raw: String?): String? {
 }
 
 private fun looksLikeIPLiteral(value: String): Boolean =
-    ':' in value || value.split('.').let { parts -> parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 } }
+    ':' in value || value.split('.').let { parts -> parts.size == 4 && parts.all { part -> part.toIntOrNull() in 0..255 } }
 
 internal fun fallbackDesktopName(osName: String): String {
     val os = osName.lowercase()

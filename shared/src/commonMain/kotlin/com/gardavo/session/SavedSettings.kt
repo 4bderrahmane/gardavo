@@ -62,7 +62,7 @@ internal fun encodeSettings(settings: StoredSettings): String = settingsJson.enc
  */
 internal fun decodeSettings(encoded: String?, defaults: GuardConfig = GuardConfig()): StoredSettings {
     val saved =
-        encoded?.let { runCatching { settingsJson.decodeFromString(SavedSettings.serializer(), it) }.getOrNull() }
+        encoded?.let { text -> runCatching { settingsJson.decodeFromString(SavedSettings.serializer(), text) }.getOrNull() }
             ?: return StoredSettings(config = defaults)
     val restored =
         defaults.copy(

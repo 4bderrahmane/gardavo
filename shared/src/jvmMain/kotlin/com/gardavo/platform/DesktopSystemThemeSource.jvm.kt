@@ -43,7 +43,7 @@ class DesktopSystemThemeSource :
         _prefersDark.value = readColorScheme()
         try {
             process.inputStream.bufferedReader().forEachLine { line ->
-                parseColorSchemeChange(line)?.let { _prefersDark.value = it }
+                parseColorSchemeChange(line)?.let { isDark -> _prefersDark.value = isDark }
             }
         } catch (_: IOException) {
             // close() destroyed the monitor while it was being read.

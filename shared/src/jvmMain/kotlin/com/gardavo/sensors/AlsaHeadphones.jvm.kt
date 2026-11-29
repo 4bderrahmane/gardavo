@@ -59,7 +59,9 @@ private fun readCardJackControls(alsa: AlsaLibrary, card: Int): List<JackControl
         }
         check(alsa.sndCtlElemList(ctl, list) >= 0) { "Cannot list the controls of card $card" }
         return (0..<alsa.sndCtlElemListGetUsed(list)).mapNotNull { index ->
-            val name = alsa.sndCtlElemListGetName(list, index)?.takeIf { it.endsWith(JACK_SUFFIX) } ?: return@mapNotNull null
+            val name =
+                alsa.sndCtlElemListGetName(list, index)?.takeIf { controlName -> controlName.endsWith(JACK_SUFFIX) }
+                    ?: return@mapNotNull null
             alsa.sndCtlElemValueClear(value)
             alsa.sndCtlElemValueSetNumid(value, alsa.sndCtlElemListGetNumid(list, index))
             check(alsa.sndCtlElemRead(ctl, value) >= 0) { "Cannot read $name on card $card" }
@@ -79,7 +81,7 @@ private const val JACK_SUFFIX = " Jack"
 
 private val alsa: AlsaLibrary? by lazy {
     if (!Platform.isLinux()) return@lazy null
-    val snakeCase = FunctionMapper { _, method -> method.name.replace(Regex("[A-Z]")) { "_${it.value.lowercase()}" } }
+    val snakeCase = FunctionMapper { _, method -> method.name.replace(Regex("[A-Z]")) { match -> "_${match.value.lowercase()}" } }
     runCatching {
         Native.load("libasound.so.2", AlsaLibrary::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to snakeCase))
     }.getOrNull()

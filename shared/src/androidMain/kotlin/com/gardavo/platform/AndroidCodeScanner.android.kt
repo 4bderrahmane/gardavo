@@ -103,7 +103,7 @@ private fun CameraViewfinder(
                 if (disposed) return@addListener
                 val selector =
                     listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
-                        .firstOrNull { runCatching { controller.hasCamera(it) }.getOrDefault(false) }
+                        .firstOrNull { cameraSelector -> runCatching { controller.hasCamera(cameraSelector) }.getOrDefault(false) }
                 if (selector == null) {
                     latestOnUnavailable("No camera is available. Enter the code as text instead.")
                 } else {

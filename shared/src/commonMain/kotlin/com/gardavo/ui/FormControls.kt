@@ -146,7 +146,7 @@ private fun EvenGrid(
             measurables
                 .map { it.measure(Constraints(minWidth = cellWidth, maxWidth = cellWidth)) }
                 .chunked(columns)
-        val rowHeights = rows.map { row -> row.maxOf { it.height } }
+        val rowHeights = rows.map { row -> row.maxOf { placeable -> placeable.height } }
 
         layout(width, rowHeights.sum() + gap * (rows.size - 1)) {
             var y = 0

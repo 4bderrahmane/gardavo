@@ -24,7 +24,8 @@ class DesktopSettingsStoreTest {
         firstLaunch.write(encodeSettings(settings))
 
         assertEquals(settings, decodeSettings(DesktopSettingsStore(directory).read()))
-        assertEquals(listOf("settings.json"), Files.list(directory).use { files -> files.map { it.fileName.toString() }.toList() })
+        val fileNames = Files.list(directory).use { files -> files.map { path -> path.fileName.toString() }.toList() }
+        assertEquals(listOf("settings.json"), fileNames)
     }
 
     @Test

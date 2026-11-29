@@ -41,8 +41,8 @@ class QRCode private constructor(
         // the two kinds that misled ZXing in rendered images come before the rest. See FinderDecoy.
         private val easiestToFind: Comparator<MaskedSymbol> =
             compareBy(
-                { symbol -> symbol.decoys.count { it.matchesFinderSize } },
-                { symbol -> symbol.decoys.count { it.linesUpWithFinder } },
+                { symbol -> symbol.decoys.count { decoy -> decoy.matchesFinderSize } },
+                { symbol -> symbol.decoys.count { decoy -> decoy.linesUpWithFinder } },
                 { symbol -> symbol.decoys.size },
                 { symbol -> symbol.penalty },
             )
