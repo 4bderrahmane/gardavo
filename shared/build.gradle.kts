@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -95,6 +96,23 @@ compose.resources {
 compose.desktop {
     application {
         mainClass = "com.gardavo.MainKt"
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.Msi)
+            packageName = "Gardavo"
+            packageVersion = "1.0.0"
+            description = "Two-device anti-theft guard"
+            vendor = "Gardavo"
+            includeAllModules = true
+
+            linux {
+                shortcut = true
+            }
+            windows {
+                menu = true
+                upgradeUuid = "4b2f3c72-84ad-4dc0-8b7d-7d99b03798b1"
+            }
+        }
     }
 }
 
