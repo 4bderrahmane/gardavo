@@ -293,12 +293,11 @@ class HandshakeTest {
     fun tamperedSignatureConfirmationOrIdentityIsRefused() {
         val trust = ListenerTrust(knownPeer = phone.publicKey)
 
-        fun tamperFinish(change: (HandshakeMessage.Finish) -> HandshakeMessage.Finish) =
-            exchange(
-                knownConnector(phone),
-                ListenerHandshake(laptop, Role.GUARDED, trust),
-                toListener = { if (it is HandshakeMessage.Finish) change(it) else it },
-            )
+        fun tamperFinish(change: (HandshakeMessage.Finish) -> HandshakeMessage.Finish) = exchange(
+            knownConnector(phone),
+            ListenerHandshake(laptop, Role.GUARDED, trust),
+            toListener = { if (it is HandshakeMessage.Finish) change(it) else it },
+        )
 
         val badSignature = tamperFinish { it.copy(signature = it.signature.flipFirstHexDigit()) }
         assertEquals(HandshakeFailure.BAD_SIGNATURE, badSignature.listener.failure())
@@ -444,10 +443,8 @@ class HandshakeTest {
         deviceName: String = DEFAULT_DEVICE_NAME,
     ) = ConnectorHandshake(device, PeerExpectation.FirstPairing(laptop.publicKey, token), deviceName = deviceName)
 
-    private fun knownConnector(
-        device: DeviceIdentity,
-        deviceName: String = DEFAULT_DEVICE_NAME,
-    ) = ConnectorHandshake(device, PeerExpectation.KnownPeer(laptop.publicKey), deviceName = deviceName)
+    private fun knownConnector(device: DeviceIdentity, deviceName: String = DEFAULT_DEVICE_NAME) =
+        ConnectorHandshake(device, PeerExpectation.KnownPeer(laptop.publicKey), deviceName = deviceName)
 
     private fun freshExchangeKey(): String = EphemeralKey.generate().publicBytes.toHexString()
 
@@ -481,12 +478,11 @@ class HandshakeTest {
 
     private fun overTheWire(message: HandshakeMessage): HandshakeMessage = decodeHandshakeMessage(encodeHandshakeMessage(message))
 
-    private fun HandshakeStep.nextMessage(): HandshakeMessage? =
-        when (this) {
-            is HandshakeStep.Send -> message
-            is HandshakeStep.Complete -> reply
-            is HandshakeStep.Failed -> reply
-        }
+    private fun HandshakeStep.nextMessage(): HandshakeMessage? = when (this) {
+        is HandshakeStep.Send -> message
+        is HandshakeStep.Complete -> reply
+        is HandshakeStep.Failed -> reply
+    }
 
     private fun HandshakeStep.result(): HandshakeResult = assertIs<HandshakeStep.Complete>(this).result
 

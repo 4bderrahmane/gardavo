@@ -18,10 +18,7 @@ class PairingDetailsTest {
     private val key = DeviceIdentity.generate().publicKey
     private val token = PairingToken.generate()
 
-    private fun details(
-        role: Role,
-        name: String = "ThinkPad",
-    ) = PairingDetails(
+    private fun details(role: Role, name: String = "ThinkPad") = PairingDetails(
         host = "192.168.1.25",
         port = 8947,
         listenerKey = key,

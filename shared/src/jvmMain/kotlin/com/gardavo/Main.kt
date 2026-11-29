@@ -48,14 +48,14 @@ fun main(args: Array<String>) {
                     appearance = remember { decodeSettings(settingsStore.read()).appearance },
                     systemTheme = systemTheme,
                     onExitDemo =
-                        if (startedInDemo) {
-                            null
-                        } else {
-                            {
-                                alarmPlayer.stop()
-                                inDemo = false
-                            }
-                        },
+                    if (startedInDemo) {
+                        null
+                    } else {
+                        {
+                            alarmPlayer.stop()
+                            inDemo = false
+                        }
+                    },
                 )
             } else {
                 App(

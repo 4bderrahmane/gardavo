@@ -14,27 +14,26 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class SystemThemeUiTest {
     @Test
-    fun systemAppearanceFollowsTheReportedPreferenceUntilTheOwnerOverridesIt() =
-        runDesktopComposeUiTest {
-            val systemTheme = FakeSystemTheme(prefersDark = true)
-            val bars = RecordingSystemBars()
-            val controller = AppSessionController(sensors = SimulatedSensors(), alarmPlayer = NoOpAlarmPlayer)
-            try {
-                setContent { App(controller = controller, systemBars = bars, systemTheme = systemTheme) }
-                waitUntil { bars.darkTheme == true }
+    fun systemAppearanceFollowsTheReportedPreferenceUntilTheOwnerOverridesIt() = runDesktopComposeUiTest {
+        val systemTheme = FakeSystemTheme(prefersDark = true)
+        val bars = RecordingSystemBars()
+        val controller = AppSessionController(sensors = SimulatedSensors(), alarmPlayer = NoOpAlarmPlayer)
+        try {
+            setContent { App(controller = controller, systemBars = bars, systemTheme = systemTheme) }
+            waitUntil { bars.darkTheme == true }
 
-                systemTheme.prefersDark.value = false
-                waitUntil { bars.darkTheme == false }
+            systemTheme.prefersDark.value = false
+            waitUntil { bars.darkTheme == false }
 
-                systemTheme.prefersDark.value = true
-                waitUntil { bars.darkTheme == true }
+            systemTheme.prefersDark.value = true
+            waitUntil { bars.darkTheme == true }
 
-                controller.updateAppearance(Appearance.LIGHT)
-                waitUntil { bars.darkTheme == false }
-            } finally {
-                controller.close()
-            }
+            controller.updateAppearance(Appearance.LIGHT)
+            waitUntil { bars.darkTheme == false }
+        } finally {
+            controller.close()
         }
+    }
 
     private class FakeSystemTheme(
         prefersDark: Boolean?,

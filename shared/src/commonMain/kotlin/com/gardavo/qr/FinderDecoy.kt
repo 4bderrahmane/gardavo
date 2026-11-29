@@ -42,10 +42,7 @@ internal data class FinderDecoy(
  * here, which errs towards flagging a pattern a reader would reject. Cells beyond the symbol count as light,
  * as the quiet zone is.
  */
-internal fun finderDecoys(
-    modules: BooleanArray,
-    size: Int,
-): Set<FinderDecoy> {
+internal fun finderDecoys(modules: BooleanArray, size: Int): Set<FinderDecoy> {
     val grid = Grid(modules, size)
     val foundAtFinderSize = mutableMapOf<Pair<Int, Int>, Boolean>()
     grid.findAlongRows { x, y, exact -> foundAtFinderSize[x to y] = foundAtFinderSize[x to y] == true || exact }
@@ -77,10 +74,7 @@ private class Grid(
     private val modules: BooleanArray,
     private val size: Int,
 ) {
-    fun isDark(
-        x: Int,
-        y: Int,
-    ): Boolean = x in 0 until size && y in 0 until size && modules[y * size + x]
+    fun isDark(x: Int, y: Int): Boolean = x in 0 until size && y in 0 until size && modules[y * size + x]
 
     fun transposed(): Grid = Grid(BooleanArray(size * size) { modules[(it % size) * size + it / size] }, size)
 
@@ -162,18 +156,12 @@ private class Grid(
 }
 
 // A run of even length is centred on a module boundary, so a reader may sample the cell on either side.
-private fun centreCells(
-    start: Int,
-    length: Int,
-): List<Int> {
+private fun centreCells(start: Int, length: Int): List<Int> {
     val half = start + length / 2
     return if (length % 2 == 1) listOf(half) else listOf(half - 1, half)
 }
 
-private fun runsAcross(
-    size: Int,
-    isDark: (Int) -> Boolean,
-): List<Run> {
+private fun runsAcross(size: Int, isDark: (Int) -> Boolean): List<Run> {
     val runs = mutableListOf<Run>()
     var start = 0
     for (index in 1..size) {

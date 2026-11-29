@@ -45,34 +45,25 @@ private val BLOCK_COUNT_HIGH =
         "25 34 30 32 35 37 40 42 45 48 51 54 57 60 63 66 70 74 77 81",
     )
 
-private fun blockTable(vararg rows: String): IntArray =
-    rows
-        .flatMap { it.split(' ') }
-        .map(String::toInt)
-        .toIntArray()
-        .also { require(it.size == QrCode.MAX_VERSION) }
+private fun blockTable(vararg rows: String): IntArray = rows
+    .flatMap { it.split(' ') }
+    .map(String::toInt)
+    .toIntArray()
+    .also { require(it.size == QrCode.MAX_VERSION) }
 
-internal fun eccCodewordsPerBlock(
-    version: Int,
-    level: QrErrorCorrection,
-): Int =
-    when (level) {
-        QrErrorCorrection.LOW -> ECC_CODEWORDS_PER_BLOCK_LOW
-        QrErrorCorrection.MEDIUM -> ECC_CODEWORDS_PER_BLOCK_MEDIUM
-        QrErrorCorrection.QUARTILE -> ECC_CODEWORDS_PER_BLOCK_QUARTILE
-        QrErrorCorrection.HIGH -> ECC_CODEWORDS_PER_BLOCK_HIGH
-    }[version - 1]
+internal fun eccCodewordsPerBlock(version: Int, level: QrErrorCorrection): Int = when (level) {
+    QrErrorCorrection.LOW -> ECC_CODEWORDS_PER_BLOCK_LOW
+    QrErrorCorrection.MEDIUM -> ECC_CODEWORDS_PER_BLOCK_MEDIUM
+    QrErrorCorrection.QUARTILE -> ECC_CODEWORDS_PER_BLOCK_QUARTILE
+    QrErrorCorrection.HIGH -> ECC_CODEWORDS_PER_BLOCK_HIGH
+}[version - 1]
 
-internal fun blockCount(
-    version: Int,
-    level: QrErrorCorrection,
-): Int =
-    when (level) {
-        QrErrorCorrection.LOW -> BLOCK_COUNT_LOW
-        QrErrorCorrection.MEDIUM -> BLOCK_COUNT_MEDIUM
-        QrErrorCorrection.QUARTILE -> BLOCK_COUNT_QUARTILE
-        QrErrorCorrection.HIGH -> BLOCK_COUNT_HIGH
-    }[version - 1]
+internal fun blockCount(version: Int, level: QrErrorCorrection): Int = when (level) {
+    QrErrorCorrection.LOW -> BLOCK_COUNT_LOW
+    QrErrorCorrection.MEDIUM -> BLOCK_COUNT_MEDIUM
+    QrErrorCorrection.QUARTILE -> BLOCK_COUNT_QUARTILE
+    QrErrorCorrection.HIGH -> BLOCK_COUNT_HIGH
+}[version - 1]
 
 internal fun dataCodewordCount(
     totalCodewords: Int,

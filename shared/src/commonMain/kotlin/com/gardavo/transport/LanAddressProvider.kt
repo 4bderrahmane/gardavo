@@ -23,10 +23,7 @@ object LoopbackLanAddressProvider : LanAddressProvider {
  * Prefers usable physical LAN interfaces over virtual or tunnel interfaces and returns [fallback] if none is
  * usable.
  */
-fun selectPreferredLanAddress(
-    candidates: List<LanAddressCandidate>,
-    fallback: String = PairingDetails.DEFAULT_HOST,
-): String {
+fun selectPreferredLanAddress(candidates: List<LanAddressCandidate>, fallback: String = PairingDetails.DEFAULT_HOST): String {
     val usable =
         candidates.filter { candidate ->
             candidate.isUp &&

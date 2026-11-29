@@ -76,15 +76,14 @@ class SessionCipherTest {
     }
 
     @Test
-    fun simultaneousOpensAcceptAFrameOnlyOnce() =
-        runTest {
-            val (guard, watch) = cipherPair()
-            val frame = guard.seal(Message.Heartbeat)
+    fun simultaneousOpensAcceptAFrameOnlyOnce() = runTest {
+        val (guard, watch) = cipherPair()
+        val frame = guard.seal(Message.Heartbeat)
 
-            val opened = List(32) { async(Dispatchers.Default) { watch.open(frame) } }.awaitAll()
+        val opened = List(32) { async(Dispatchers.Default) { watch.open(frame) } }.awaitAll()
 
-            assertEquals(1, opened.count { it != null })
-        }
+        assertEquals(1, opened.count { it != null })
+    }
 
     @Test
     fun cipherClearsItsKeysAndRedactsItsDescription() {

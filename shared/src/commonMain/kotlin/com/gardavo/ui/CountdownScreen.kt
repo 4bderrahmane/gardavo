@@ -33,11 +33,11 @@ fun CountdownScreen(
             remainingMillis = remainingMillis,
             progress = progress,
             caption =
-                if (state.snapshotRequested) {
-                    "Recording the power and USB baseline…"
-                } else {
-                    "Step away from the device."
-                },
+            if (state.snapshotRequested) {
+                "Recording the power and USB baseline…"
+            } else {
+                "Step away from the device."
+            },
         )
         if (!state.snapshotRequested) {
             SecondaryButton(text = "Cancel", onClick = onCancelArming, modifier = Modifier.fillMaxWidth())

@@ -25,10 +25,9 @@ class PairingToken private constructor(
 
         fun generate(): PairingToken = PairingToken(ByteArray(SIZE_BYTES).also { CryptoRand.Default.nextBytes(it) })
 
-        fun fromHex(hex: String): PairingToken =
-            PairingToken(
-                requireNotNull(hexOrNull(hex, SIZE_BYTES)) { "A pairing token is $SIZE_BYTES bytes of hexadecimal." },
-            )
+        fun fromHex(hex: String): PairingToken = PairingToken(
+            requireNotNull(hexOrNull(hex, SIZE_BYTES)) { "A pairing token is $SIZE_BYTES bytes of hexadecimal." },
+        )
     }
 }
 
@@ -61,10 +60,7 @@ class ListenerTrust(
     /** True after an unused open token passes its deadline, until a new code or pairing replaces it. */
     val pairingExpired: StateFlow<Boolean> = _pairingExpired.asStateFlow()
 
-    fun openPairing(
-        nowMillis: Long,
-        ttlMillis: Long = DEFAULT_PAIRING_TTL_MILLIS,
-    ): PairingToken {
+    fun openPairing(nowMillis: Long, ttlMillis: Long = DEFAULT_PAIRING_TTL_MILLIS): PairingToken {
         require(ttlMillis > 0L) { "A pairing token lifetime must be positive." }
         return synchronized(lock) {
             PairingToken.generate().also {
@@ -104,37 +100,36 @@ class ListenerTrust(
         transcript: ByteArray,
         nowMillis: Long,
         onPaired: () -> Unit,
-    ): HandshakeFailure? =
-        synchronized(lock) {
-            if (pairingProof == null) {
-                return@synchronized if (peer == remembered) {
-                    rememberedName = peerName
-                    null
-                } else {
-                    HandshakeFailure.UNKNOWN_PEER
-                }
-            }
-            expireIfDueLocked(nowMillis)
-            val active = openToken
-            if (active != null) {
-                if (!constantTimeEquals(active.proofFor(transcript), pairingProof)) {
-                    return@synchronized HandshakeFailure.BAD_TOKEN
-                }
-                openToken = null
-                expiredToken = null
-                _pairingOpen.value = false
-                _pairingExpired.value = false
-                remembered = peer
+    ): HandshakeFailure? = synchronized(lock) {
+        if (pairingProof == null) {
+            return@synchronized if (peer == remembered) {
                 rememberedName = peerName
-                onPaired()
-                return@synchronized null
+                null
+            } else {
+                HandshakeFailure.UNKNOWN_PEER
             }
-            val expired = expiredToken
-            if (expired != null && constantTimeEquals(expired.proofFor(transcript), pairingProof)) {
-                return@synchronized HandshakeFailure.EXPIRED_TOKEN
-            }
-            HandshakeFailure.BAD_TOKEN
         }
+        expireIfDueLocked(nowMillis)
+        val active = openToken
+        if (active != null) {
+            if (!constantTimeEquals(active.proofFor(transcript), pairingProof)) {
+                return@synchronized HandshakeFailure.BAD_TOKEN
+            }
+            openToken = null
+            expiredToken = null
+            _pairingOpen.value = false
+            _pairingExpired.value = false
+            remembered = peer
+            rememberedName = peerName
+            onPaired()
+            return@synchronized null
+        }
+        val expired = expiredToken
+        if (expired != null && constantTimeEquals(expired.proofFor(transcript), pairingProof)) {
+            return@synchronized HandshakeFailure.EXPIRED_TOKEN
+        }
+        HandshakeFailure.BAD_TOKEN
+    }
 
     private fun expireIfDueLocked(nowMillis: Long): Boolean {
         val active = openToken

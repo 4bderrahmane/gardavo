@@ -18,10 +18,7 @@ internal object GaloisField {
         }
     }
 
-    fun multiply(
-        a: Int,
-        b: Int,
-    ): Int = if (a == 0 || b == 0) 0 else powers[(logarithms[a] + logarithms[b]) % NONZERO_ELEMENTS]
+    fun multiply(a: Int, b: Int): Int = if (a == 0 || b == 0) 0 else powers[(logarithms[a] + logarithms[b]) % NONZERO_ELEMENTS]
 
     /** α raised to [exponent], where α is the field's generator, 2. */
     fun alphaTo(exponent: Int): Int = powers[exponent % NONZERO_ELEMENTS]
@@ -43,10 +40,7 @@ internal fun reedSolomonGenerator(degree: Int): IntArray {
 }
 
 /** The error correction codewords for [data]: the remainder of data · xⁿ divided by [generator]. */
-internal fun reedSolomonRemainder(
-    data: IntArray,
-    generator: IntArray,
-): IntArray {
+internal fun reedSolomonRemainder(data: IntArray, generator: IntArray): IntArray {
     val degree = generator.size - 1
     val remainder = IntArray(degree)
     for (codeword in data) {

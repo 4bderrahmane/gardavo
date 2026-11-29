@@ -47,62 +47,60 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class RoleScreensUiTest {
     @Test
-    fun homeScreensShowADifferentDeviceIdOnEachDevice() =
-        runTwoDeviceUiTest { guard, watch, guardController, watchController ->
-            guard.await("Device ID: ")
-            watch.await("Device ID: ")
+    fun homeScreensShowADifferentDeviceIdOnEachDevice() = runTwoDeviceUiTest { guard, watch, guardController, watchController ->
+        guard.await("Device ID: ")
+        watch.await("Device ID: ")
 
-            val guardId = assertNotNull(guardController.deviceFingerprint.value).chunked(4).joinToString(" ")
-            val watchId = assertNotNull(watchController.deviceFingerprint.value).chunked(4).joinToString(" ")
-            assertTrue(guard.shows("Device ID: $guardId"))
-            assertTrue(watch.shows("Device ID: $watchId"))
-            assertFalse(guard.shows(watchId))
-        }
+        val guardId = assertNotNull(guardController.deviceFingerprint.value).chunked(4).joinToString(" ")
+        val watchId = assertNotNull(watchController.deviceFingerprint.value).chunked(4).joinToString(" ")
+        assertTrue(guard.shows("Device ID: $guardId"))
+        assertTrue(watch.shows("Device ID: $watchId"))
+        assertFalse(guard.shows(watchId))
+    }
 
     @Test
-    fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() =
-        runTwoDeviceUiTest { guard, watch, guardController, _ ->
-            pair(guard, watch, guardController)
+    fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() = runTwoDeviceUiTest { guard, watch, guardController, _ ->
+        pair(guard, watch, guardController)
 
-            watch.click("Start heartbeat timer")
-            watch.await("Monitoring heartbeats manually")
-            watch.click("Stop monitoring")
-            watch.await("Waiting for the guard to arm")
-            assertFalse(watch.shows("Disarm not confirmed"))
+        watch.click("Start heartbeat timer")
+        watch.await("Monitoring heartbeats manually")
+        watch.click("Stop monitoring")
+        watch.await("Waiting for the guard to arm")
+        assertFalse(watch.shows("Disarm not confirmed"))
 
-            guard.chooseCountdown("3s")
-            guard.await("Watcher verified: Pixel 8")
-            guard.type("Session PIN", "4826")
-            guard.click("Arm in 3s")
-            guard.await("Arming")
-            guard.await("This device is armed")
-            guard.await("Connected (Pixel 8)")
-            watch.await("Guard: ThinkPad")
-            watch.await("Guard is armed")
-            watch.await("Last heartbeat")
+        guard.chooseCountdown("3s")
+        guard.await("Watcher verified: Pixel 8")
+        guard.type("Session PIN", "4826")
+        guard.click("Arm in 3s")
+        guard.await("Arming")
+        guard.await("This device is armed")
+        guard.await("Connected (Pixel 8)")
+        watch.await("Guard: ThinkPad")
+        watch.await("Guard is armed")
+        watch.await("Last heartbeat")
 
-            guard.click("Enter PIN")
-            guard.await("Trigger detected")
-            watch.await(ALARM_TITLE)
-            watch.await("Interaction detected on the armed device")
+        guard.click("Enter PIN")
+        guard.await("Trigger detected")
+        watch.await(ALARM_TITLE)
+        watch.await("Interaction detected on the armed device")
 
-            guard.type("Disarm PIN", "0000")
-            guard.click("Disarm")
-            guard.await("Incorrect PIN")
-            guard.type("Disarm PIN", "4826")
-            guard.click("Disarm")
-            guard.await("Set up the guard")
-            watch.await("Waiting for the guard to arm")
+        guard.type("Disarm PIN", "0000")
+        guard.click("Disarm")
+        guard.await("Incorrect PIN")
+        guard.type("Disarm PIN", "4826")
+        guard.click("Disarm")
+        guard.await("Set up the guard")
+        watch.await("Waiting for the guard to arm")
 
-            guard.type("Session PIN", "4826")
-            guard.click("Arm in 3s")
-            guard.await("This device is armed")
-            watch.await("Guard is armed")
-            watch.click("Disarm guard")
-            guard.await("Set up the guard")
-            watch.await("Waiting for the guard to arm")
-            assertTrue(watch.shows("Connected and verified"))
-        }
+        guard.type("Session PIN", "4826")
+        guard.click("Arm in 3s")
+        guard.await("This device is armed")
+        watch.await("Guard is armed")
+        watch.click("Disarm guard")
+        guard.await("Set up the guard")
+        watch.await("Waiting for the guard to arm")
+        assertTrue(watch.shows("Connected and verified"))
+    }
 
     @Test
     fun watcherPairsThroughTheInternetRelayAndKeepsThePairingWhileTheRelayRestarts() {
@@ -217,39 +215,38 @@ class RoleScreensUiTest {
     }
 
     @Test
-    fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() =
-        runTwoDeviceUiTest { guard, watch, _, watchController ->
-            watch.click("Watch the other device")
-            watch.await("Listening on")
-            assertTrue(watch.showsQrCode())
-            val code = assertNotNull(watchController.pairingDetails.value).toPairingCode()
-            assertFalse(watch.shows(code))
-            watch.click("Show code")
-            watch.await(code)
+    fun watcherShowsTheCodeAndTheDeviceThatEntersItBecomesTheGuard() = runTwoDeviceUiTest { guard, watch, _, watchController ->
+        watch.click("Watch the other device")
+        watch.await("Listening on")
+        assertTrue(watch.showsQrCode())
+        val code = assertNotNull(watchController.pairingDetails.value).toPairingCode()
+        assertFalse(watch.shows(code))
+        watch.click("Show code")
+        watch.await(code)
 
-            guard.click("Enter a pairing code")
-            guard.type(CODE_LABEL, code)
-            guard.click("Connect")
-            guard.await("Set up the guard")
-            guard.await("Watcher verified: Pixel 8")
-            watch.await("Waiting for the guard to arm")
-            watch.await("Connected and verified")
-            watch.await("Guard: ThinkPad")
-            assertFalse(watch.showsQrCode())
+        guard.click("Enter a pairing code")
+        guard.type(CODE_LABEL, code)
+        guard.click("Connect")
+        guard.await("Set up the guard")
+        guard.await("Watcher verified: Pixel 8")
+        watch.await("Waiting for the guard to arm")
+        watch.await("Connected and verified")
+        watch.await("Guard: ThinkPad")
+        assertFalse(watch.showsQrCode())
 
-            guard.chooseCountdown("3s")
-            guard.type("Session PIN", "4826")
-            guard.click("Arm in 3s")
-            guard.await("This device is armed")
-            watch.await("Guard is armed")
-            watch.click("Disarm guard")
-            guard.await("Set up the guard")
-            watch.await("Waiting for the guard to arm")
+        guard.chooseCountdown("3s")
+        guard.type("Session PIN", "4826")
+        guard.click("Arm in 3s")
+        guard.await("This device is armed")
+        watch.await("Guard is armed")
+        watch.click("Disarm guard")
+        guard.await("Set up the guard")
+        watch.await("Waiting for the guard to arm")
 
-            guard.click("Change code")
-            guard.await("Pair with a code")
-            watch.await("Paired. Waiting for the guarded device to reconnect")
-        }
+        guard.click("Change code")
+        guard.await("Pair with a code")
+        watch.await("Paired. Waiting for the guarded device to reconnect")
+    }
 
     @Test
     fun watcherCodeExpiresOnItsOwnAndOnlyANewCodePairsTheGuard() {
@@ -421,21 +418,15 @@ class RoleScreensUiTest {
     ) {
         private fun inPane(matcher: SemanticsMatcher): SemanticsMatcher = matcher and hasAnyAncestor(hasTestTag(tag))
 
-        private fun labelled(
-            text: String,
-            substring: Boolean = false,
-        ): SemanticsMatcher = hasText(text, substring = substring) or hasContentDescription(text)
+        private fun labelled(text: String, substring: Boolean = false): SemanticsMatcher =
+            hasText(text, substring = substring) or hasContentDescription(text)
 
-        fun shows(text: String): Boolean =
-            test
-                .onAllNodes(inPane(labelled(text, substring = true)))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
+        fun shows(text: String): Boolean = test
+            .onAllNodes(inPane(labelled(text, substring = true)))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
-        fun await(
-            text: String,
-            timeoutMillis: Long = DEFAULT_WAIT_MILLIS,
-        ) {
+        fun await(text: String, timeoutMillis: Long = DEFAULT_WAIT_MILLIS) {
             test.waitUntilAtLeastOneExists(inPane(labelled(text, substring = true)), timeoutMillis)
         }
 
@@ -443,11 +434,10 @@ class RoleScreensUiTest {
             test.waitUntilDoesNotExist(inPane(matcher), DEFAULT_WAIT_MILLIS)
         }
 
-        fun showsQrCode(): Boolean =
-            test
-                .onAllNodes(inPane(hasContentDescription(PAIRING_QR_DESCRIPTION)))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
+        fun showsQrCode(): Boolean = test
+            .onAllNodes(inPane(hasContentDescription(PAIRING_QR_DESCRIPTION)))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
         /** Clicks the control showing [text], or the icon-only button that [text] names. */
         fun click(text: String) {
@@ -456,10 +446,7 @@ class RoleScreensUiTest {
             test.onNode(inPane(labelled(text))).performClick()
         }
 
-        fun clickIn(
-            rowLabel: String,
-            text: String,
-        ) {
+        fun clickIn(rowLabel: String, text: String) {
             val matcher = hasText(text) and hasAnyAncestor(hasTestTag(rowLabel))
             test.waitUntilAtLeastOneExists(inPane(matcher), DEFAULT_WAIT_MILLIS)
             reveal(matcher)
@@ -484,10 +471,7 @@ class RoleScreensUiTest {
             click("Done")
         }
 
-        fun type(
-            label: String,
-            value: String,
-        ) {
+        fun type(label: String, value: String) {
             await(label)
             reveal(hasText(label))
             test.onNode(inPane(hasText(label))).performTextReplacement(value)

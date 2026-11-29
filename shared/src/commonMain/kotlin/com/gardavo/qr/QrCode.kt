@@ -25,10 +25,7 @@ class QrCode private constructor(
     /** Modules on each side, without the quiet zone. */
     val size: Int = sizeOf(version)
 
-    fun isDark(
-        x: Int,
-        y: Int,
-    ): Boolean = modules[y * size + x]
+    fun isDark(x: Int, y: Int): Boolean = modules[y * size + x]
 
     companion object {
         const val MIN_VERSION: Int = 1
@@ -40,10 +37,8 @@ class QrCode private constructor(
 
         private const val MASK_COUNT = 8
 
-        fun encode(
-            text: String,
-            errorCorrection: QrErrorCorrection = QrErrorCorrection.MEDIUM,
-        ): QrCode = encode(text, errorCorrection, mask = null)
+        fun encode(text: String, errorCorrection: QrErrorCorrection = QrErrorCorrection.MEDIUM): QrCode =
+            encode(text, errorCorrection, mask = null)
 
         /** Uses [mask] instead of choosing one, so tests can check that every mask reads back. */
         internal fun encode(

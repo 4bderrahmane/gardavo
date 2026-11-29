@@ -121,11 +121,11 @@ fun PairingScreen(
                             scannerProblem = reason
                         },
                         modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .clip(MaterialTheme.shapes.medium)
-                                .border(1.dp, GardavoTheme.colors.border, MaterialTheme.shapes.medium),
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .border(1.dp, GardavoTheme.colors.border, MaterialTheme.shapes.medium),
                     )
                     Hint("Point the camera at the QR code on the other device.")
                     SecondaryButton(text = "Stop scanning", onClick = { scanning = false })

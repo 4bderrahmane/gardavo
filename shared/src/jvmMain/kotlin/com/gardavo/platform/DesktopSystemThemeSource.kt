@@ -68,10 +68,9 @@ class DesktopSystemThemeSource :
     }
 
     // ReadOne needs version 2 of the portal's Settings interface; Read is its older, deprecated form.
-    private fun readColorScheme(): Boolean? =
-        sequenceOf("ReadOne", "Read").firstNotNullOfOrNull { method ->
-            output(portalRead(method))?.let(::parsePortalColorScheme)
-        }
+    private fun readColorScheme(): Boolean? = sequenceOf("ReadOne", "Read").firstNotNullOfOrNull { method ->
+        output(portalRead(method))?.let(::parsePortalColorScheme)
+    }
 
     private fun output(command: List<String>): String? {
         val process = start(command) ?: return null
@@ -80,12 +79,11 @@ class DesktopSystemThemeSource :
         return text.takeIf { finished && process.exitValue() == 0 }
     }
 
-    private fun start(command: List<String>): Process? =
-        try {
-            ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        } catch (_: IOException) {
-            null
-        }
+    private fun start(command: List<String>): Process? = try {
+        ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+    } catch (_: IOException) {
+        null
+    }
 
     private companion object {
         const val COMMAND_TIMEOUT_SECONDS = 5L
@@ -94,24 +92,22 @@ class DesktopSystemThemeSource :
             listOf("--session", "--dest", "org.freedesktop.portal.Desktop", "--object-path", "/org/freedesktop/portal/desktop")
         val PORTAL_MONITOR = listOf("gdbus", "monitor") + PORTAL_TARGET
 
-        fun portalRead(method: String): List<String> =
-            buildList {
-                addAll(listOf("gdbus", "call"))
-                addAll(this@Companion.PORTAL_TARGET)
-                addAll(listOf("--method", "org.freedesktop.portal.Settings.$method", "org.freedesktop.appearance", "color-scheme"))
-            }
+        fun portalRead(method: String): List<String> = buildList {
+            addAll(listOf("gdbus", "call"))
+            addAll(this@Companion.PORTAL_TARGET)
+            addAll(listOf("--method", "org.freedesktop.portal.Settings.$method", "org.freedesktop.appearance", "color-scheme"))
+        }
     }
 }
 
 private val PORTAL_UINT = Regex("""uint32 (\d+)""")
 
 /** Maps the portal's `color-scheme` value: 1 prefers dark, while 0 (no preference) and 2 prefer light. */
-internal fun parsePortalColorScheme(reply: String): Boolean? =
-    when (PORTAL_UINT.find(reply)?.groupValues?.get(1)) {
-        "1" -> true
-        "0", "2" -> false
-        else -> null
-    }
+internal fun parsePortalColorScheme(reply: String): Boolean? = when (PORTAL_UINT.find(reply)?.groupValues?.get(1)) {
+    "1" -> true
+    "0", "2" -> false
+    else -> null
+}
 
 /** Returns the new preference when a `gdbus monitor` line reports a `color-scheme` change, and null otherwise. */
 internal fun parseColorSchemeChange(line: String): Boolean? =

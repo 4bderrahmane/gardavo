@@ -45,10 +45,7 @@ class AndroidSensors(
                         }
                     }
 
-                    override fun onAccuracyChanged(
-                        sensor: Sensor?,
-                        accuracy: Int,
-                    ) = Unit
+                    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
                 }
 
             sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
@@ -59,41 +56,40 @@ class AndroidSensors(
 
     override val events: Flow<SensorEvent> = merge(signals.events, motionEvents)
 
-    override suspend fun snapshot(): DeviceSnapshot =
-        withContext(Dispatchers.IO) {
-            val batteryIntent =
-                appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            // Read the charger flag directly. A full battery or one held at a charge limit can report a
-            // misleading charge status.
-            val onExternalPower =
-                batteryIntent
-                    ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, PLUGGED_UNKNOWN)
-                    ?.takeIf { it != PLUGGED_UNKNOWN }
-                    ?.let { plugged -> plugged != 0 }
+    override suspend fun snapshot(): DeviceSnapshot = withContext(Dispatchers.IO) {
+        val batteryIntent =
+            appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        // Read the charger flag directly. A full battery or one held at a charge limit can report a
+        // misleading charge status.
+        val onExternalPower =
+            batteryIntent
+                ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, PLUGGED_UNKNOWN)
+                ?.takeIf { it != PLUGGED_UNKNOWN }
+                ?.let { plugged -> plugged != 0 }
 
-            val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
-            val attachedUsb =
-                usbManager
-                    ?.deviceList
-                    ?.values
-                    ?.mapTo(linkedSetOf()) { device ->
-                        "${device.vendorId}:${device.productId}:${device.deviceName}"
-                    }
-                    ?: emptySet()
+        val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
+        val attachedUsb =
+            usbManager
+                ?.deviceList
+                ?.values
+                ?.mapTo(linkedSetOf()) { device ->
+                    "${device.vendorId}:${device.productId}:${device.deviceName}"
+                }
+                ?: emptySet()
 
-            val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            val pluggedHeadphones =
-                audioManager
-                    ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                    ?.filter { it.type in WIRED_HEADPHONE_TYPES }
-                    ?.mapTo(linkedSetOf()) { device -> "${device.type}:${device.productName}:${device.address}" }
+        val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val pluggedHeadphones =
+            audioManager
+                ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                ?.filter { it.type in WIRED_HEADPHONE_TYPES }
+                ?.mapTo(linkedSetOf()) { device -> "${device.type}:${device.productName}:${device.address}" }
 
-            DeviceSnapshot(
-                onExternalPower = onExternalPower,
-                attachedDevices = attachedUsb,
-                pluggedHeadphones = pluggedHeadphones,
-            )
-        }
+        DeviceSnapshot(
+            onExternalPower = onExternalPower,
+            attachedDevices = attachedUsb,
+            pluggedHeadphones = pluggedHeadphones,
+        )
+    }
 
     override fun reportInput() {
         signals.reportInput()

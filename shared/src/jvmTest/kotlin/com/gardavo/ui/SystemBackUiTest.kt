@@ -34,137 +34,127 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalTestApi::class)
 class SystemBackUiTest {
     @Test
-    fun backOnTheHomeScreenIsLeftToThePlatform() =
-        runAppWithBack { back, _ ->
-            await(GUARD_OPTION)
-            back.press()
+    fun backOnTheHomeScreenIsLeftToThePlatform() = runAppWithBack { back, _ ->
+        await(GUARD_OPTION)
+        back.press()
 
-            assertEquals(1, back.unhandledPresses)
-            await(GUARD_OPTION)
-        }
-
-    @Test
-    fun backClosesSettingsAndReturnsHome() =
-        runAppWithBack { back, _ ->
-            onNodeWithContentDescription(SETTINGS_LABEL).performClick()
-            await("Restore defaults")
-            back.press()
-
-            await(GUARD_OPTION)
-            assertEquals(0, back.unhandledPresses)
-        }
+        assertEquals(1, back.unhandledPresses)
+        await(GUARD_OPTION)
+    }
 
     @Test
-    fun backFromCodeEntryReturnsHome() =
-        runAppWithBack { back, _ ->
-            onNodeWithText("Enter a pairing code").performClick()
-            await("Pair with a code")
-            back.press()
+    fun backClosesSettingsAndReturnsHome() = runAppWithBack { back, _ ->
+        onNodeWithContentDescription(SETTINGS_LABEL).performClick()
+        await("Restore defaults")
+        back.press()
 
-            await(GUARD_OPTION)
-            assertEquals(0, back.unhandledPresses)
-        }
-
-    @Test
-    fun backAndTheBackArrowBothLeaveGuardSetupForHome() =
-        runAppWithBack { back, controller ->
-            onNodeWithText(GUARD_OPTION).performClick()
-            await("Set up the guard")
-            back.press()
-            await(GUARD_OPTION)
-            assertNull(controller.selectedRole.value)
-
-            onNodeWithText(GUARD_OPTION).performClick()
-            await("Set up the guard")
-            onNodeWithContentDescription(BACK_LABEL).performClick()
-            await(GUARD_OPTION)
-            assertNull(controller.selectedRole.value)
-            assertEquals(0, back.unhandledPresses)
-        }
+        await(GUARD_OPTION)
+        assertEquals(0, back.unhandledPresses)
+    }
 
     @Test
-    fun backDuringTheCountdownCancelsArming() =
-        runScreenWithBack { back ->
-            var cancelled = 0
-            back.setContent {
-                CountdownScreen(GuardedState.Arming(endsAt = 10_000L), 0L, GuardConfig(), onCancelArming = { cancelled++ })
+    fun backFromCodeEntryReturnsHome() = runAppWithBack { back, _ ->
+        onNodeWithText("Enter a pairing code").performClick()
+        await("Pair with a code")
+        back.press()
+
+        await(GUARD_OPTION)
+        assertEquals(0, back.unhandledPresses)
+    }
+
+    @Test
+    fun backAndTheBackArrowBothLeaveGuardSetupForHome() = runAppWithBack { back, controller ->
+        onNodeWithText(GUARD_OPTION).performClick()
+        await("Set up the guard")
+        back.press()
+        await(GUARD_OPTION)
+        assertNull(controller.selectedRole.value)
+
+        onNodeWithText(GUARD_OPTION).performClick()
+        await("Set up the guard")
+        onNodeWithContentDescription(BACK_LABEL).performClick()
+        await(GUARD_OPTION)
+        assertNull(controller.selectedRole.value)
+        assertEquals(0, back.unhandledPresses)
+    }
+
+    @Test
+    fun backDuringTheCountdownCancelsArming() = runScreenWithBack { back ->
+        var cancelled = 0
+        back.setContent {
+            CountdownScreen(GuardedState.Arming(endsAt = 10_000L), 0L, GuardConfig(), onCancelArming = { cancelled++ })
+        }
+        back.press()
+
+        assertEquals(1, cancelled)
+    }
+
+    @Test
+    fun backWhileTheBaselineIsRecordedDoesNotCancelArming() = runScreenWithBack { back ->
+        var cancelled = 0
+        back.setContent {
+            CountdownScreen(
+                GuardedState.Arming(endsAt = 0L, snapshotRequested = true),
+                0L,
+                GuardConfig(),
+                onCancelArming = { cancelled++ },
+            )
+        }
+        back.press()
+
+        assertEquals(0, cancelled)
+        assertEquals(0, back.unhandledPresses)
+    }
+
+    @Test
+    fun backOnTheArmedScreenCountsAsTouchingItInsteadOfLeaving() = runScreenWithBack { back ->
+        var touches = 0
+        back.setContent { ArmedScreen(onInteraction = { touches++ }) }
+        back.press()
+
+        assertEquals(1, touches)
+        assertEquals(0, back.unhandledPresses)
+    }
+
+    @Test
+    fun backCannotLeaveThePinPromptOrEitherAlarm() = runScreenWithBack { back ->
+        var screen by mutableIntStateOf(0)
+        back.setContent {
+            when (screen) {
+                0 -> GracePinScreen(GuardedState.Suspicious(TriggerReason.MOTION, deadline = 10_000L), 0L, GuardConfig(), {})
+                1 -> AlarmScreen(role = Role.GUARDED, reason = TriggerReason.MOTION)
+                else -> AlarmScreen(role = Role.WATCHER, reason = TriggerReason.LINK_LOST)
             }
-            back.press()
-
-            assertEquals(1, cancelled)
         }
+        for (next in 0..2) {
+            screen = next
+            waitForIdle()
+            back.press()
+        }
+
+        assertEquals(0, back.unhandledPresses)
+    }
 
     @Test
-    fun backWhileTheBaselineIsRecordedDoesNotCancelArming() =
-        runScreenWithBack { back ->
-            var cancelled = 0
-            back.setContent {
-                CountdownScreen(
-                    GuardedState.Arming(endsAt = 0L, snapshotRequested = true),
-                    0L,
-                    GuardConfig(),
-                    onCancelArming = { cancelled++ },
-                )
-            }
-            back.press()
+    fun backLeavesAWatcherThatIsNotWatchingYet() = runScreenWithBack { back ->
+        var left = 0
+        back.setContent { WatchingScreen(WatcherState.NotWatching, 0L, GuardConfig(), onBack = { left++ }) }
+        back.press()
 
-            assertEquals(0, cancelled)
-            assertEquals(0, back.unhandledPresses)
-        }
+        assertEquals(1, left)
+    }
 
     @Test
-    fun backOnTheArmedScreenCountsAsTouchingItInsteadOfLeaving() =
-        runScreenWithBack { back ->
-            var touches = 0
-            back.setContent { ArmedScreen(onInteraction = { touches++ }) }
-            back.press()
-
-            assertEquals(1, touches)
-            assertEquals(0, back.unhandledPresses)
+    fun backNeverStopsARunningWatchAndIsLeftToThePlatform() = runScreenWithBack { back ->
+        var left = 0
+        back.setContent {
+            WatchingScreen(WatcherState.Watching(lastHeartbeatAt = 0L), 0L, GuardConfig(), onBack = { left++ })
         }
+        back.press()
 
-    @Test
-    fun backCannotLeaveThePinPromptOrEitherAlarm() =
-        runScreenWithBack { back ->
-            var screen by mutableIntStateOf(0)
-            back.setContent {
-                when (screen) {
-                    0 -> GracePinScreen(GuardedState.Suspicious(TriggerReason.MOTION, deadline = 10_000L), 0L, GuardConfig(), {})
-                    1 -> AlarmScreen(role = Role.GUARDED, reason = TriggerReason.MOTION)
-                    else -> AlarmScreen(role = Role.WATCHER, reason = TriggerReason.LINK_LOST)
-                }
-            }
-            for (next in 0..2) {
-                screen = next
-                waitForIdle()
-                back.press()
-            }
-
-            assertEquals(0, back.unhandledPresses)
-        }
-
-    @Test
-    fun backLeavesAWatcherThatIsNotWatchingYet() =
-        runScreenWithBack { back ->
-            var left = 0
-            back.setContent { WatchingScreen(WatcherState.NotWatching, 0L, GuardConfig(), onBack = { left++ }) }
-            back.press()
-
-            assertEquals(1, left)
-        }
-
-    @Test
-    fun backNeverStopsARunningWatchAndIsLeftToThePlatform() =
-        runScreenWithBack { back ->
-            var left = 0
-            back.setContent {
-                WatchingScreen(WatcherState.Watching(lastHeartbeatAt = 0L), 0L, GuardConfig(), onBack = { left++ })
-            }
-            back.press()
-
-            assertEquals(0, left)
-            assertEquals(1, back.unhandledPresses)
-        }
+        assertEquals(0, left)
+        assertEquals(1, back.unhandledPresses)
+    }
 
     /** Stands in for the platform: presses back the way Android's button and the desktop's Esc key do. */
     private class SystemBack(
@@ -180,12 +170,11 @@ class SystemBackUiTest {
                 override val navigationEventDispatcher = dispatcher
             }
 
-        fun setContent(content: @Composable () -> Unit) =
-            test.setContent {
-                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
-                    GardavoTheme(darkTheme = false) { content() }
-                }
+        fun setContent(content: @Composable () -> Unit) = test.setContent {
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                GardavoTheme(darkTheme = false) { content() }
             }
+        }
 
         fun press() {
             test.runOnIdle { input.backCompleted() }

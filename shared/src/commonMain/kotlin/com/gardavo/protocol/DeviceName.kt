@@ -3,10 +3,7 @@ package com.gardavo.protocol
 const val DEFAULT_DEVICE_NAME: String = "Gardavo device"
 const val MAX_DEVICE_NAME_BYTES: Int = 48
 
-fun normalizeDeviceName(
-    raw: String,
-    fallback: String = DEFAULT_DEVICE_NAME,
-): String {
+fun normalizeDeviceName(raw: String, fallback: String = DEFAULT_DEVICE_NAME): String {
     val collapsed =
         buildString(raw.length) {
             var pendingSpace = false
@@ -46,10 +43,7 @@ internal fun decodeDeviceNameHexOrNull(hex: String): String? {
     return decoded.takeIf(::isValidDeviceName)
 }
 
-private fun truncateUtf8(
-    text: String,
-    maxBytes: Int,
-): String {
+private fun truncateUtf8(text: String, maxBytes: Int): String {
     if (text.encodeToByteArray().size <= maxBytes) return text
     val builder = StringBuilder()
     var usedBytes = 0

@@ -79,30 +79,29 @@ class DesktopSensors internal constructor(
     override val events: Flow<SensorEvent> = merge(signals.events, awtInput)
 
     /** Reuses the last successful reading of each source on failure. An unreadable first USB list fails. */
-    override suspend fun snapshot(): DeviceSnapshot =
-        withContext(Dispatchers.IO) {
-            synchronized(snapshotLock) {
-                val onExternalPower =
-                    runCatching { powerReader() }
-                        .onSuccess { lastOnExternalPower = it }
-                        .getOrElse { lastOnExternalPower }
-                val attachedDevices =
-                    runCatching { usbReader() }
-                        .onSuccess { lastAttachedDevices = it }
-                        .getOrElse { error ->
-                            lastAttachedDevices ?: throw error
-                        }
-                val pluggedHeadphones =
-                    runCatching { headphonesReader() }
-                        .onSuccess { lastPluggedHeadphones = it }
-                        .getOrElse { lastPluggedHeadphones }
-                DeviceSnapshot(
-                    onExternalPower = onExternalPower,
-                    attachedDevices = attachedDevices,
-                    pluggedHeadphones = pluggedHeadphones,
-                )
-            }
+    override suspend fun snapshot(): DeviceSnapshot = withContext(Dispatchers.IO) {
+        synchronized(snapshotLock) {
+            val onExternalPower =
+                runCatching { powerReader() }
+                    .onSuccess { lastOnExternalPower = it }
+                    .getOrElse { lastOnExternalPower }
+            val attachedDevices =
+                runCatching { usbReader() }
+                    .onSuccess { lastAttachedDevices = it }
+                    .getOrElse { error ->
+                        lastAttachedDevices ?: throw error
+                    }
+            val pluggedHeadphones =
+                runCatching { headphonesReader() }
+                    .onSuccess { lastPluggedHeadphones = it }
+                    .getOrElse { lastPluggedHeadphones }
+            DeviceSnapshot(
+                onExternalPower = onExternalPower,
+                attachedDevices = attachedDevices,
+                pluggedHeadphones = pluggedHeadphones,
+            )
         }
+    }
 
     override fun reportInput() {
         signals.reportInput()
@@ -113,22 +112,20 @@ class DesktopSensors internal constructor(
 
         val linuxPowerSupplyDir = File("/sys/class/power_supply")
 
-        fun readExternalPower(systemInfo: SystemInfo): Boolean? =
-            readLinuxExternalPower(linuxPowerSupplyDir)
-                ?: externalPowerFrom(
-                    systemInfo.hardware.powerSources.map { source ->
-                        PowerSourceFlags(
-                            powerOnLine = source.isPowerOnLine,
-                            charging = source.isCharging,
-                            discharging = source.isDischarging,
-                        )
-                    },
-                )
+        fun readExternalPower(systemInfo: SystemInfo): Boolean? = readLinuxExternalPower(linuxPowerSupplyDir)
+            ?: externalPowerFrom(
+                systemInfo.hardware.powerSources.map { source ->
+                    PowerSourceFlags(
+                        powerOnLine = source.isPowerOnLine,
+                        charging = source.isCharging,
+                        discharging = source.isDischarging,
+                    )
+                },
+            )
 
-        fun readOshiUsbDevices(systemInfo: SystemInfo): Set<String> =
-            systemInfo.hardware
-                .getUsbDevices(false)
-                .mapTo(linkedSetOf(), ::formatUsbDevice)
+        fun readOshiUsbDevices(systemInfo: SystemInfo): Set<String> = systemInfo.hardware
+            .getUsbDevices(false)
+            .mapTo(linkedSetOf(), ::formatUsbDevice)
 
         fun formatUsbDevice(device: UsbDevice): String {
             val identity =
@@ -146,12 +143,11 @@ internal data class PowerSourceFlags(
     val discharging: Boolean,
 )
 
-internal fun externalPowerFrom(sources: List<PowerSourceFlags>): Boolean? =
-    when {
-        sources.any { it.powerOnLine || it.charging } -> true
-        sources.any { it.discharging } -> false
-        else -> null
-    }
+internal fun externalPowerFrom(sources: List<PowerSourceFlags>): Boolean? = when {
+    sources.any { it.powerOnLine || it.charging } -> true
+    sources.any { it.discharging } -> false
+    else -> null
+}
 
 /**
  * Prefers the charger's online flag. If it is unavailable, a full or charge-limited system battery counts as
@@ -175,10 +171,9 @@ internal fun readLinuxExternalPower(powerSupplyDir: File): Boolean? {
     }
 }
 
-private fun File.attribute(name: String): String? =
-    runCatching {
-        File(this, name).readText().trim()
-    }.getOrNull()?.takeIf { it.isNotEmpty() }
+private fun File.attribute(name: String): String? = runCatching {
+    File(this, name).readText().trim()
+}.getOrNull()?.takeIf { it.isNotEmpty() }
 
 private val LINUX_CHARGER_TYPES = setOf("Mains", "USB", "Wireless")
 private val LINUX_PLUGGED_BATTERY_STATUSES = setOf("Charging", "Full", "Not charging")

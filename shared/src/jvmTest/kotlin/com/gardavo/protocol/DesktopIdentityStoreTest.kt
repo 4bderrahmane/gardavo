@@ -15,74 +15,69 @@ import kotlin.test.assertTrue
 
 class DesktopIdentityStoreTest {
     @Test
-    fun identityIsTheSameAfterTheStoreIsReopened() =
-        withTemporaryDirectory { directory ->
-            val firstLaunch = DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory))
-            val secondLaunch = DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory))
+    fun identityIsTheSameAfterTheStoreIsReopened() = withTemporaryDirectory { directory ->
+        val firstLaunch = DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory))
+        val secondLaunch = DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory))
 
-            assertEquals(firstLaunch.publicKey, secondLaunch.publicKey)
-            val message = "restart".encodeToByteArray()
-            assertTrue(firstLaunch.publicKey.verify(message, secondLaunch.sign(message)))
-        }
-
-    @Test
-    fun separateDirectoriesHoldDifferentIdentities() =
-        withTemporaryDirectory { first ->
-            withTemporaryDirectory { second ->
-                val laptop = DeviceIdentity.loadOrCreate(DesktopIdentityStore(first))
-                val other = DeviceIdentity.loadOrCreate(DesktopIdentityStore(second))
-
-                assertNotEquals(laptop.publicKey, other.publicKey)
-            }
-        }
+        assertEquals(firstLaunch.publicKey, secondLaunch.publicKey)
+        val message = "restart".encodeToByteArray()
+        assertTrue(firstLaunch.publicKey.verify(message, secondLaunch.sign(message)))
+    }
 
     @Test
-    fun storeReadsBackWhatItWroteAndForgetsItWhenCleared() =
-        withTemporaryDirectory { directory ->
-            val store = DesktopIdentityStore(directory.resolve("not-created-yet"))
-            assertNull(store.read())
+    fun separateDirectoriesHoldDifferentIdentities() = withTemporaryDirectory { first ->
+        withTemporaryDirectory { second ->
+            val laptop = DeviceIdentity.loadOrCreate(DesktopIdentityStore(first))
+            val other = DeviceIdentity.loadOrCreate(DesktopIdentityStore(second))
 
-            store.write(byteArrayOf(1, 2, 3))
-            assertContentEquals(byteArrayOf(1, 2, 3), store.read())
-            store.write(byteArrayOf(4, 5))
-            assertContentEquals(byteArrayOf(4, 5), DesktopIdentityStore(directory.resolve("not-created-yet")).read())
-
-            store.clear()
-            assertNull(store.read())
-            store.clear()
+            assertNotEquals(laptop.publicKey, other.publicKey)
         }
+    }
 
     @Test
-    fun identityFileAndItsDirectoryAreReadableByTheOwnerOnly() =
-        withTemporaryDirectory { parent ->
-            if ("posix" !in FileSystems.getDefault().supportedFileAttributeViews()) return@withTemporaryDirectory
-            val directory = parent.resolve("gardavo")
-            val store = DesktopIdentityStore(directory)
+    fun storeReadsBackWhatItWroteAndForgetsItWhenCleared() = withTemporaryDirectory { directory ->
+        val store = DesktopIdentityStore(directory.resolve("not-created-yet"))
+        assertNull(store.read())
 
-            DeviceIdentity.loadOrCreate(store)
-            // A second write replaces the file and must leave it just as private.
-            store.write(store.read()!!)
+        store.write(byteArrayOf(1, 2, 3))
+        assertContentEquals(byteArrayOf(1, 2, 3), store.read())
+        store.write(byteArrayOf(4, 5))
+        assertContentEquals(byteArrayOf(4, 5), DesktopIdentityStore(directory.resolve("not-created-yet")).read())
 
-            val files = Files.list(directory).use { stream -> stream.toList() }
-            assertEquals(listOf("identity.key"), files.map { it.fileName.toString() })
-            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(files.single())))
-            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory)))
-        }
+        store.clear()
+        assertNull(store.read())
+        store.clear()
+    }
 
     @Test
-    fun descriptionsDoNotContainTheStoredKey() =
-        withTemporaryDirectory { directory ->
-            val store = DesktopIdentityStore(directory)
-            val identity = DeviceIdentity.loadOrCreate(store)
-            val storedHex =
-                store
-                    .read()!!
-                    .drop(DevicePublicKey.ENCODED_SIZE_BYTES)
-                    .toByteArray()
-                    .toHexString()
+    fun identityFileAndItsDirectoryAreReadableByTheOwnerOnly() = withTemporaryDirectory { parent ->
+        if ("posix" !in FileSystems.getDefault().supportedFileAttributeViews()) return@withTemporaryDirectory
+        val directory = parent.resolve("gardavo")
+        val store = DesktopIdentityStore(directory)
 
-            assertFalse(storedHex.windowed(16).any { it in store.toString() || it in identity.toString() })
-        }
+        DeviceIdentity.loadOrCreate(store)
+        // A second write replaces the file and must leave it just as private.
+        store.write(store.read()!!)
+
+        val files = Files.list(directory).use { stream -> stream.toList() }
+        assertEquals(listOf("identity.key"), files.map { it.fileName.toString() })
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(files.single())))
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory)))
+    }
+
+    @Test
+    fun descriptionsDoNotContainTheStoredKey() = withTemporaryDirectory { directory ->
+        val store = DesktopIdentityStore(directory)
+        val identity = DeviceIdentity.loadOrCreate(store)
+        val storedHex =
+            store
+                .read()!!
+                .drop(DevicePublicKey.ENCODED_SIZE_BYTES)
+                .toByteArray()
+                .toHexString()
+
+        assertFalse(storedHex.windowed(16).any { it in store.toString() || it in identity.toString() })
+    }
 
     @Test
     fun configDirectoryFollowsEachOperatingSystemsConvention() {

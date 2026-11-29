@@ -25,82 +25,79 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class DemoScreenUiTest {
     @Test
-    fun eachSimulatedSensorOpensGraceAndAlertsTheWatcher() =
-        runDesktopComposeUiTest(1100, 720) {
-            val audio = RecordingPlayer()
-            setContent { DemoScreen(audio) }
-            await("Connected and verified")
-            onNodeWithText("Send input").assertIsNotEnabled()
+    fun eachSimulatedSensorOpensGraceAndAlertsTheWatcher() = runDesktopComposeUiTest(1100, 720) {
+        val audio = RecordingPlayer()
+        setContent { DemoScreen(audio) }
+        await("Connected and verified")
+        onNodeWithText("Send input").assertIsNotEnabled()
 
-            for ((control, reason) in listOf(
-                "Unplug charger" to TriggerReason.POWER_CHANGED,
-                "Remove USB drive" to TriggerReason.DEVICE_CHANGED,
-                "Unplug headphones" to TriggerReason.HEADPHONES_CHANGED,
-                "Send input" to TriggerReason.INPUT,
-                "Move device" to TriggerReason.MOTION,
-            )) {
-                arm()
-                if (reason == TriggerReason.HEADPHONES_CHANGED) await("Plugged in")
-                click(control)
-                await("Trigger detected")
-                waitUntilNodeCount(hasText(reason.description()), 2, timeoutMillis = 15_000L)
-                if (reason == TriggerReason.POWER_CHANGED) {
-                    type("Disarm PIN", pin)
-                    click("Disarm")
-                    await("Plug in charger")
-                } else {
-                    click("Silence and disarm guard")
-                }
-                await("Set up the guard")
-                await("Waiting for the guard to arm")
-            }
-            runOnIdle {
-                assertEquals(5, audio.starts)
-                assertEquals(5, audio.stops)
-            }
-        }
-
-    @Test
-    fun cutLinkAlarmsOnlyTheWatcherAndRestoreAllowsConfirmedDisarm() =
-        runDesktopComposeUiTest(1100, 720) {
-            val audio = RecordingPlayer()
-            setContent { DemoScreen(audio) }
+        for ((control, reason) in listOf(
+            "Unplug charger" to TriggerReason.POWER_CHANGED,
+            "Remove USB drive" to TriggerReason.DEVICE_CHANGED,
+            "Unplug headphones" to TriggerReason.HEADPHONES_CHANGED,
+            "Send input" to TriggerReason.INPUT,
+            "Move device" to TriggerReason.MOTION,
+        )) {
             arm()
-            click("Cut link")
-            await(TriggerReason.LINK_LOST.description())
-            await("This device is armed")
-            click("Silence and request disarm")
-            await("Disarm not confirmed")
-            click("Restore link")
-            await("Guard is armed")
-            click("Disarm guard")
+            if (reason == TriggerReason.HEADPHONES_CHANGED) await("Plugged in")
+            click(control)
+            await("Trigger detected")
+            waitUntilNodeCount(hasText(reason.description()), 2, timeoutMillis = 15_000L)
+            if (reason == TriggerReason.POWER_CHANGED) {
+                type("Disarm PIN", pin)
+                click("Disarm")
+                await("Plug in charger")
+            } else {
+                click("Silence and disarm guard")
+            }
             await("Set up the guard")
             await("Waiting for the guard to arm")
         }
+        runOnIdle {
+            assertEquals(5, audio.starts)
+            assertEquals(5, audio.stops)
+        }
+    }
 
     @Test
-    fun overlappingAlarmsShareOneToneUntilTheLastRoleStopsOrTheWindowCloses() =
-        runDesktopComposeUiTest(1100, 720) {
-            val audio = RecordingPlayer()
-            val open = mutableStateOf(true)
-            setContent { if (open.value) DemoScreen(audio) }
-            arm()
-            click("Move device")
-            await("Disarm and silence")
-            onAllNodesWithText(ALARM_TITLE).assertCountEquals(2)
+    fun cutLinkAlarmsOnlyTheWatcherAndRestoreAllowsConfirmedDisarm() = runDesktopComposeUiTest(1100, 720) {
+        val audio = RecordingPlayer()
+        setContent { DemoScreen(audio) }
+        arm()
+        click("Cut link")
+        await(TriggerReason.LINK_LOST.description())
+        await("This device is armed")
+        click("Silence and request disarm")
+        await("Disarm not confirmed")
+        click("Restore link")
+        await("Guard is armed")
+        click("Disarm guard")
+        await("Set up the guard")
+        await("Waiting for the guard to arm")
+    }
 
-            click("Cut link")
-            click("Silence and request disarm")
-            await("Disarm not confirmed")
-            onAllNodesWithText(ALARM_TITLE).assertCountEquals(1)
-            runOnIdle {
-                assertEquals(1, audio.starts)
-                assertEquals(0, audio.stops)
-                open.value = false
-            }
-            waitForIdle()
-            runOnIdle { assertEquals(1, audio.stops) }
+    @Test
+    fun overlappingAlarmsShareOneToneUntilTheLastRoleStopsOrTheWindowCloses() = runDesktopComposeUiTest(1100, 720) {
+        val audio = RecordingPlayer()
+        val open = mutableStateOf(true)
+        setContent { if (open.value) DemoScreen(audio) }
+        arm()
+        click("Move device")
+        await("Disarm and silence")
+        onAllNodesWithText(ALARM_TITLE).assertCountEquals(2)
+
+        click("Cut link")
+        click("Silence and request disarm")
+        await("Disarm not confirmed")
+        onAllNodesWithText(ALARM_TITLE).assertCountEquals(1)
+        runOnIdle {
+            assertEquals(1, audio.starts)
+            assertEquals(0, audio.stops)
+            open.value = false
         }
+        waitForIdle()
+        runOnIdle { assertEquals(1, audio.stops) }
+    }
 
     private fun ComposeUiTest.arm() {
         type("Session PIN", pin)
@@ -126,10 +123,7 @@ class DemoScreenUiTest {
         onNodeWithText(text).performClick()
     }
 
-    private fun ComposeUiTest.type(
-        label: String,
-        value: String,
-    ) {
+    private fun ComposeUiTest.type(label: String, value: String) {
         reveal(label)
         onNodeWithText(label).performTextReplacement(value)
     }

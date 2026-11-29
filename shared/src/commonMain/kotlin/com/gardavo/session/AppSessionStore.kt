@@ -22,30 +22,29 @@ object AppSessionStore {
         identityStore: IdentityStore = InMemoryIdentityStore(),
         settingsStore: SettingsStore = InMemorySettingsStore(),
         deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
-    ): AppSessionController =
-        synchronized(lock) {
-            val existing = retained
-            if (existing != null) {
-                existing.updateAdapters(
-                    sensors = sensors,
-                    alarmPlayer = alarmPlayer,
-                    keepAlive = keepAlive,
-                    lanAddressProvider = lanAddressProvider,
-                    deviceNameProvider = deviceNameProvider,
-                )
-                existing
-            } else {
-                AppSessionController(
-                    sensors = sensors,
-                    alarmPlayer = alarmPlayer,
-                    keepAlive = keepAlive,
-                    lanAddressProvider = lanAddressProvider,
-                    identityStore = identityStore,
-                    settingsStore = settingsStore,
-                    deviceNameProvider = deviceNameProvider,
-                ).also { retained = it }
-            }
+    ): AppSessionController = synchronized(lock) {
+        val existing = retained
+        if (existing != null) {
+            existing.updateAdapters(
+                sensors = sensors,
+                alarmPlayer = alarmPlayer,
+                keepAlive = keepAlive,
+                lanAddressProvider = lanAddressProvider,
+                deviceNameProvider = deviceNameProvider,
+            )
+            existing
+        } else {
+            AppSessionController(
+                sensors = sensors,
+                alarmPlayer = alarmPlayer,
+                keepAlive = keepAlive,
+                lanAddressProvider = lanAddressProvider,
+                identityStore = identityStore,
+                settingsStore = settingsStore,
+                deviceNameProvider = deviceNameProvider,
+            ).also { retained = it }
         }
+    }
 
     fun clear() {
         synchronized(lock) {

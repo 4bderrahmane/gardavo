@@ -56,16 +56,15 @@ private class DemoSiren(
 ) {
     private val sounding = mutableSetOf<Role>()
 
-    fun playerFor(role: Role): AlarmPlayer =
-        object : AlarmPlayer {
-            override val audioAvailable: Boolean get() = output.audioAvailable
+    fun playerFor(role: Role): AlarmPlayer = object : AlarmPlayer {
+        override val audioAvailable: Boolean get() = output.audioAvailable
 
-            override fun start() {
-                if (sounding.add(role) && sounding.size == 1) output.start()
-            }
-
-            override fun stop() {
-                if (sounding.remove(role) && sounding.isEmpty()) output.stop()
-            }
+        override fun start() {
+            if (sounding.add(role) && sounding.size == 1) output.start()
         }
+
+        override fun stop() {
+            if (sounding.remove(role) && sounding.isEmpty()) output.stop()
+        }
+    }
 }

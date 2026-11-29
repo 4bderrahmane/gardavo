@@ -190,10 +190,7 @@ class GuardRuntime(
         }
     }
 
-    private suspend fun observeSessionLocked(
-        sessionId: Long,
-        armed: Boolean,
-    ) {
+    private suspend fun observeSessionLocked(sessionId: Long, armed: Boolean) {
         val previous = observedSession.value?.id
         if (previous != null && previous != sessionId) {
             // Seeing a later countdown also settles a session that ended while the link was down.
@@ -524,14 +521,13 @@ class GuardRuntime(
     }
 
     // A failed read returns null. A cancellation still propagates.
-    private suspend fun takeSnapshotOrNull(): DeviceSnapshot? =
-        try {
-            sensors.snapshot()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
-            null
-        }
+    private suspend fun takeSnapshotOrNull(): DeviceSnapshot? = try {
+        sensors.snapshot()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        null
+    }
 
     private fun startSessionJob(): Job {
         val tickMillis = tickIntervalMillis ?: defaultTickIntervalMillis(_config.value)
@@ -576,13 +572,12 @@ class GuardRuntime(
         private const val MAX_DEFAULT_TICK_MILLIS = 200L
         private const val MIN_DEFAULT_TICK_MILLIS = 10L
 
-        fun defaultTickIntervalMillis(config: GuardConfig): Long =
-            minOf(
-                MAX_DEFAULT_TICK_MILLIS,
-                config.countdownMillis,
-                config.graceMillis,
-                config.heartbeatMillis,
-            ).coerceAtLeast(MIN_DEFAULT_TICK_MILLIS)
+        fun defaultTickIntervalMillis(config: GuardConfig): Long = minOf(
+            MAX_DEFAULT_TICK_MILLIS,
+            config.countdownMillis,
+            config.graceMillis,
+            config.heartbeatMillis,
+        ).coerceAtLeast(MIN_DEFAULT_TICK_MILLIS)
     }
 }
 

@@ -28,10 +28,7 @@ internal fun alignmentCentres(version: Int): IntArray {
 }
 
 /** Appends the remainder of [data] divided by [generator], both read as polynomials over GF(2). */
-internal fun bchCode(
-    data: Int,
-    generator: Int,
-): Int {
+internal fun bchCode(data: Int, generator: Int): Int {
     val degree = Int.SIZE_BITS - 1 - generator.countLeadingZeroBits()
     var remainder = data shl degree
     while (true) {
@@ -43,10 +40,8 @@ internal fun bchCode(
 }
 
 /** The 15 format bits that name the error correction level and the mask. */
-internal fun formatBits(
-    level: QrErrorCorrection,
-    mask: Int,
-): Int = bchCode((level.formatBits shl 3) or mask, FORMAT_GENERATOR) xor FORMAT_XOR_MASK
+internal fun formatBits(level: QrErrorCorrection, mask: Int): Int =
+    bchCode((level.formatBits shl 3) or mask, FORMAT_GENERATOR) xor FORMAT_XOR_MASK
 
 /** The 18 version bits that versions 7 and above carry twice. */
 internal fun versionBits(version: Int): Int = bchCode(version, VERSION_GENERATOR)
@@ -55,18 +50,17 @@ internal fun maskInverts(
     mask: Int,
     x: Int,
     y: Int,
-): Boolean =
-    when (mask) {
-        0 -> (y + x) % 2 == 0
-        1 -> y % 2 == 0
-        2 -> x % 3 == 0
-        3 -> (y + x) % 3 == 0
-        4 -> (y / 2 + x / 3) % 2 == 0
-        5 -> (y * x) % 2 + (y * x) % 3 == 0
-        6 -> ((y * x) % 2 + (y * x) % 3) % 2 == 0
-        7 -> ((y + x) % 2 + (y * x) % 3) % 2 == 0
-        else -> throw IllegalArgumentException("A mask is 0 to 7.")
-    }
+): Boolean = when (mask) {
+    0 -> (y + x) % 2 == 0
+    1 -> y % 2 == 0
+    2 -> x % 3 == 0
+    3 -> (y + x) % 3 == 0
+    4 -> (y / 2 + x / 3) % 2 == 0
+    5 -> (y * x) % 2 + (y * x) % 3 == 0
+    6 -> ((y * x) % 2 + (y * x) % 3) % 2 == 0
+    7 -> ((y + x) % 2 + (y * x) % 3) % 2 == 0
+    else -> throw IllegalArgumentException("A mask is 0 to 7.")
+}
 
 /**
  * The fixed parts of one version: the finder, timing and alignment patterns, the areas kept for the format
@@ -145,10 +139,7 @@ internal class QrTemplate(
     }
 
     // The 7×7 finder and the light separator around it.
-    private fun drawFinderPattern(
-        centreX: Int,
-        centreY: Int,
-    ) = drawRings(centreX, centreY, radius = 4) { ring -> ring != 2 && ring != 4 }
+    private fun drawFinderPattern(centreX: Int, centreY: Int) = drawRings(centreX, centreY, radius = 4) { ring -> ring != 2 && ring != 4 }
 
     private fun drawAlignmentPatterns() {
         val centres = alignmentCentres(version)

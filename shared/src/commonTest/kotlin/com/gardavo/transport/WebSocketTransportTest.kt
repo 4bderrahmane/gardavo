@@ -235,30 +235,29 @@ class WebSocketTransportTest {
     }
 
     @Test
-    fun busyPortFallsBackToAFreeOneWithoutRaisingAnUncaughtException() =
-        runTest {
-            // runTest fails this test if the fallback leaks an uncaught coroutine exception.
-            withContext(Dispatchers.Default) {
-                val primaryServer = Listener().server
-                val occupiedPort = primaryServer.start()
-                val fallback = Listener(requestedPort = occupiedPort)
+    fun busyPortFallsBackToAFreeOneWithoutRaisingAnUncaughtException() = runTest {
+        // runTest fails this test if the fallback leaks an uncaught coroutine exception.
+        withContext(Dispatchers.Default) {
+            val primaryServer = Listener().server
+            val occupiedPort = primaryServer.start()
+            val fallback = Listener(requestedPort = occupiedPort)
+            try {
+                val pairing = fallback.openPairing()
+                assertNotEquals(occupiedPort, pairing.port)
+                val client = clientFor(pairing, DeviceIdentity.generate())
                 try {
-                    val pairing = fallback.openPairing()
-                    assertNotEquals(occupiedPort, pairing.port)
-                    val client = clientFor(pairing, DeviceIdentity.generate())
-                    try {
-                        assertTrue(client.awaitConnected(timeoutMillis = 5_000L))
-                        withTimeout(5_000L) { client.secured.first { it } }
-                    } finally {
-                        client.close()
-                    }
-                    delay(UNCAUGHT_EXCEPTION_SETTLE_MILLIS)
+                    assertTrue(client.awaitConnected(timeoutMillis = 5_000L))
+                    withTimeout(5_000L) { client.secured.first { it } }
                 } finally {
-                    fallback.server.close()
-                    primaryServer.close()
+                    client.close()
                 }
+                delay(UNCAUGHT_EXCEPTION_SETTLE_MILLIS)
+            } finally {
+                fallback.server.close()
+                primaryServer.close()
             }
         }
+    }
 
     @Test
     fun twoGuardRuntimesCompleteAuthenticatedSessionAndConfirmedDisarmOverWebSocket() {
@@ -377,14 +376,13 @@ class WebSocketTransportTest {
                 handshakeTimeoutMillis = handshakeTimeoutMillis,
             )
 
-        suspend fun openPairing(): PairingDetails =
-            PairingDetails(
-                host = "127.0.0.1",
-                port = server.start(),
-                listenerKey = identity.publicKey,
-                token = trust.openPairing(SystemTimeProvider.nowMillis()),
-                listenerRole = Role.GUARDED,
-            )
+        suspend fun openPairing(): PairingDetails = PairingDetails(
+            host = "127.0.0.1",
+            port = server.start(),
+            listenerKey = identity.publicKey,
+            token = trust.openPairing(SystemTimeProvider.nowMillis()),
+            listenerRole = Role.GUARDED,
+        )
     }
 
     private fun clientFor(
@@ -406,10 +404,7 @@ class WebSocketTransportTest {
      * Sends an optional frame on a bare socket and reads the rejection reason, or null if the listener closes
      * silently.
      */
-    private suspend fun sendUnsecured(
-        pairing: PairingDetails,
-        frame: String?,
-    ): HandshakeFailure? {
+    private suspend fun sendUnsecured(pairing: PairingDetails, frame: String?): HandshakeFailure? {
         val http = HttpClient(CIO) { install(WebSockets) }
         try {
             var reason: HandshakeFailure? = null

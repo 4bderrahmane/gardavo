@@ -46,16 +46,15 @@ internal class PinVault {
      * Makes the staged PIN both the configured and the active PIN. Returns `false` if nothing is
      * staged.
      */
-    fun activateStaged(): Boolean =
-        synchronized(lock) {
-            val staged = stagedDigest ?: return false
-            stagedDigest = null
-            configuredDigest?.fill(0)
-            configuredDigest = staged.copyOf()
-            activeDigest?.fill(0)
-            activeDigest = staged
-            true
-        }
+    fun activateStaged(): Boolean = synchronized(lock) {
+        val staged = stagedDigest ?: return false
+        stagedDigest = null
+        configuredDigest?.fill(0)
+        configuredDigest = staged.copyOf()
+        activeDigest?.fill(0)
+        activeDigest = staged
+        true
+    }
 
     fun discardStaged() {
         synchronized(lock) {
@@ -64,13 +63,12 @@ internal class PinVault {
         }
     }
 
-    fun activateConfigured(): Boolean =
-        synchronized(lock) {
-            val configured = configuredDigest ?: return false
-            activeDigest?.fill(0)
-            activeDigest = configured.copyOf()
-            true
-        }
+    fun activateConfigured(): Boolean = synchronized(lock) {
+        val configured = configuredDigest ?: return false
+        activeDigest?.fill(0)
+        activeDigest = configured.copyOf()
+        true
+    }
 
     /** Fixes the PIN for a session that is starting, keeping one that was already activated. */
     fun beginSession() {
@@ -90,16 +88,15 @@ internal class PinVault {
     }
 
     /** Checks the active PIN, falling back to the configured PIN. Returns null if neither exists. */
-    fun matches(candidate: String): Boolean? =
-        synchronized(lock) {
-            val expected = activeDigest ?: configuredDigest ?: return null
-            val candidateDigest = digestOf(candidate)
-            try {
-                constantTimeEquals(candidateDigest, expected)
-            } finally {
-                candidateDigest.fill(0)
-            }
+    fun matches(candidate: String): Boolean? = synchronized(lock) {
+        val expected = activeDigest ?: configuredDigest ?: return null
+        val candidateDigest = digestOf(candidate)
+        try {
+            constantTimeEquals(candidateDigest, expected)
+        } finally {
+            candidateDigest.fill(0)
         }
+    }
 
     fun clear() {
         synchronized(lock) {

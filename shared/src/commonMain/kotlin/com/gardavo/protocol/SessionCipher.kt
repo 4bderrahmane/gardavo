@@ -35,16 +35,15 @@ class SessionCipher(
     private var lastSealed = 0L
     private var lastOpened = 0L
 
-    fun seal(message: Message): SealedFrame =
-        synchronized(lock) {
-            val counter = ++lastSealed
-            val box =
-                sealer.encryptWithIvBlocking(
-                    nonceFor(counter),
-                    encodeMessage(message).encodeToByteArray(),
-                )
-            SealedFrame(counter, box.toHexString())
-        }
+    fun seal(message: Message): SealedFrame = synchronized(lock) {
+        val counter = ++lastSealed
+        val box =
+            sealer.encryptWithIvBlocking(
+                nonceFor(counter),
+                encodeMessage(message).encodeToByteArray(),
+            )
+        SealedFrame(counter, box.toHexString())
+    }
 
     /**
      * Returns null for an invalid, replayed, or out-of-order frame. Only a successfully opened frame advances
@@ -68,12 +67,11 @@ class SessionCipher(
 
     override fun toString(): String = "SessionCipher(REDACTED)"
 
-    private fun nonceFor(counter: Long): ByteArray =
-        ByteArray(NONCE_BYTES).also { nonce ->
-            for (index in 0 until COUNTER_BYTES) {
-                nonce[NONCE_BYTES - 1 - index] = ((counter ushr (index * BITS_PER_BYTE)) and BYTE_MASK.toLong()).toByte()
-            }
+    private fun nonceFor(counter: Long): ByteArray = ByteArray(NONCE_BYTES).also { nonce ->
+        for (index in 0 until COUNTER_BYTES) {
+            nonce[NONCE_BYTES - 1 - index] = ((counter ushr (index * BITS_PER_BYTE)) and BYTE_MASK.toLong()).toByte()
         }
+    }
 
     private fun gcm(key: SessionKey): IvAuthenticatedCipher {
         val bytes = key.toByteArray()

@@ -58,39 +58,34 @@ internal class ExchangeKeys private constructor(
         private val HKDF_SALT: ByteArray = HANDSHAKE_DOMAIN.encodeToByteArray()
 
         /** Clears [sharedSecret] once the keys are derived. */
-        fun derive(
-            sharedSecret: ByteArray,
-            transcript: ByteArray,
-        ): ExchangeKeys =
+        fun derive(sharedSecret: ByteArray, transcript: ByteArray): ExchangeKeys = try {
+            val confirmationKey = deriveKey(sharedSecret, CONFIRMATION_KEY_LABEL, transcript)
             try {
-                val confirmationKey = deriveKey(sharedSecret, CONFIRMATION_KEY_LABEL, transcript)
-                try {
-                    ExchangeKeys(
-                        connectorToListener = deriveKey(sharedSecret, CONNECTOR_KEY_LABEL, transcript),
-                        listenerToConnector = deriveKey(sharedSecret, LISTENER_KEY_LABEL, transcript),
-                        connectorConfirmation = confirmationCode(confirmationKey, CONNECTOR_LABEL, transcript),
-                        listenerConfirmation = confirmationCode(confirmationKey, LISTENER_LABEL, transcript),
-                    )
-                } finally {
-                    confirmationKey.fill(0)
-                }
+                ExchangeKeys(
+                    connectorToListener = deriveKey(sharedSecret, CONNECTOR_KEY_LABEL, transcript),
+                    listenerToConnector = deriveKey(sharedSecret, LISTENER_KEY_LABEL, transcript),
+                    connectorConfirmation = confirmationCode(confirmationKey, CONNECTOR_LABEL, transcript),
+                    listenerConfirmation = confirmationCode(confirmationKey, LISTENER_LABEL, transcript),
+                )
             } finally {
-                sharedSecret.fill(0)
+                confirmationKey.fill(0)
             }
+        } finally {
+            sharedSecret.fill(0)
+        }
 
         /** HKDF uses [label] to separate key purposes and [transcript] to bind the key to this exchange. */
         private fun deriveKey(
             sharedSecret: ByteArray,
             label: String,
             transcript: ByteArray,
-        ): ByteArray =
-            hkdf
-                .secretDerivation(
-                    digest = SHA256,
-                    outputSize = DERIVED_KEY_BYTES.bytes,
-                    salt = HKDF_SALT,
-                    info = label.encodeToByteArray() + transcript,
-                ).deriveSecretToByteArrayBlocking(sharedSecret)
+        ): ByteArray = hkdf
+            .secretDerivation(
+                digest = SHA256,
+                outputSize = DERIVED_KEY_BYTES.bytes,
+                salt = HKDF_SALT,
+                info = label.encodeToByteArray() + transcript,
+            ).deriveSecretToByteArrayBlocking(sharedSecret)
     }
 }
 

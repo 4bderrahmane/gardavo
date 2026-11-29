@@ -19,10 +19,7 @@ class AndroidDeviceNameProvider(
         return normalizeDeviceName(raw, fallback = "Android device")
     }
 
-    private fun buildModelName(
-        manufacturer: String?,
-        model: String?,
-    ): String {
+    private fun buildModelName(manufacturer: String?, model: String?): String {
         val cleanModel = model?.trim().orEmpty()
         val cleanManufacturer = manufacturer?.trim().orEmpty()
         return when {

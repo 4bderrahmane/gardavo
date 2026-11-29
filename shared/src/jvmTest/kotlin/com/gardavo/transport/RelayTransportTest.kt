@@ -56,413 +56,405 @@ import io.ktor.client.engine.cio.CIO as ClientCIO
 import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 
 class RelayTransportTest {
-    private fun server(
-        port: Int,
-        module: Application.() -> Unit = { gardavoRelay() },
-    ) = embeddedServer(CIO, host = "127.0.0.1", port = port, module = module).start(wait = false)
+    private fun server(port: Int, module: Application.() -> Unit = { gardavoRelay() }) =
+        embeddedServer(CIO, host = "127.0.0.1", port = port, module = module).start(wait = false)
 
     @Test
-    fun onlyThePairedDevicesExchangeMessagesAndReconnectAfterTheRelayRestarts() =
-        runBlocking {
-            var relay = server(0)
-            val endpoint =
-                RelayEndpoint(
-                    "127.0.0.1",
-                    relay.engine
-                        .resolvedConnectors()
-                        .single()
-                        .port,
-                    false,
-                )
-            val keys = RelayRoomKeys()
-            val identity = DeviceIdentity.generate()
-            val trust = ListenerTrust()
-            val role = Role.GUARDED
-            val details =
-                PairingDetails(
-                    endpoint.host,
-                    endpoint.port,
-                    identity.publicKey,
-                    trust.openPairing(SystemTimeProvider.nowMillis()),
-                    role,
-                    RelayRoute(false, keys.joinTicket),
-                )
-            val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
-            val invalidCode = details.copy(token = PairingToken.generate())
-            val stranger = WebSocketClientTransport.fromCode(invalidCode, DeviceIdentity.generate(), this)
-            try {
-                withTimeout(25_000) {
-                    listener.connect()
-                    listener.relayRegistered.first { it }
-                    delay(DEFAULT_HANDSHAKE_TIMEOUT_MILLIS + 100)
-                    assertTrue(listener.relayRegistered.value)
-                    assertFalse(listener.connected.value)
-                    stranger.connect()
-                    stranger.securityFailure.first { it == HandshakeFailure.BAD_TOKEN }
-                    assertTrue(trust.pairingOpen.value)
+    fun onlyThePairedDevicesExchangeMessagesAndReconnectAfterTheRelayRestarts() = runBlocking {
+        var relay = server(0)
+        val endpoint =
+            RelayEndpoint(
+                "127.0.0.1",
+                relay.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port,
+                false,
+            )
+        val keys = RelayRoomKeys()
+        val identity = DeviceIdentity.generate()
+        val trust = ListenerTrust()
+        val role = Role.GUARDED
+        val details =
+            PairingDetails(
+                endpoint.host,
+                endpoint.port,
+                identity.publicKey,
+                trust.openPairing(SystemTimeProvider.nowMillis()),
+                role,
+                RelayRoute(false, keys.joinTicket),
+            )
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
+        val invalidCode = details.copy(token = PairingToken.generate())
+        val stranger = WebSocketClientTransport.fromCode(invalidCode, DeviceIdentity.generate(), this)
+        try {
+            withTimeout(25_000) {
+                listener.connect()
+                listener.relayRegistered.first { it }
+                delay(DEFAULT_HANDSHAKE_TIMEOUT_MILLIS + 100)
+                assertTrue(listener.relayRegistered.value)
+                assertFalse(listener.connected.value)
+                stranger.connect()
+                stranger.securityFailure.first { it == HandshakeFailure.BAD_TOKEN }
+                assertTrue(trust.pairingOpen.value)
 
-                    guest.connect()
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    assertFalse(trust.pairingOpen.value)
-                    stranger.retry()
-                    stranger.lastError.first { it != null }
-                    assertFalse(stranger.secured.value)
-                    stranger.close()
-                    val trigger = Message.Trigger(1, TriggerReason.POWER_CHANGED)
-                    listener.send(trigger)
-                    assertEquals(trigger, guest.incoming.first())
-
-                    relay.stop(0, 500)
-                    guest.secured.first { !it }
-                    listener.secured.first { !it }
-                    guest.send(Message.Disarm(1))
-                    relay = server(endpoint.port)
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    assertNotNull(trust.knownPeer)
-                    guest.send(Message.Disarm(2))
-                    assertEquals(Message.Disarm(2), listener.incoming.first())
-                }
-            } finally {
+                guest.connect()
+                guest.secured.first { it }
+                listener.secured.first { it }
+                assertFalse(trust.pairingOpen.value)
+                stranger.retry()
+                stranger.lastError.first { it != null }
+                assertFalse(stranger.secured.value)
                 stranger.close()
-                guest.close()
-                listener.close()
+                val trigger = Message.Trigger(1, TriggerReason.POWER_CHANGED)
+                listener.send(trigger)
+                assertEquals(trigger, guest.incoming.first())
+
                 relay.stop(0, 500)
+                guest.secured.first { !it }
+                listener.secured.first { !it }
+                guest.send(Message.Disarm(1))
+                relay = server(endpoint.port)
+                guest.secured.first { it }
+                listener.secured.first { it }
+                assertNotNull(trust.knownPeer)
+                guest.send(Message.Disarm(2))
+                assertEquals(Message.Disarm(2), listener.incoming.first())
             }
+        } finally {
+            stranger.close()
+            guest.close()
+            listener.close()
+            relay.stop(0, 500)
         }
+    }
 
     @Test
-    fun listenerStaysRegisteredWithoutAnErrorWhileTheRelayClosesItsUnusedRoom() =
-        runBlocking {
-            val relay = server(0) { gardavoRelay(waitForGuestMillis = 200) }
-            val endpoint =
-                RelayEndpoint(
-                    "127.0.0.1",
-                    relay.engine
-                        .resolvedConnectors()
-                        .single()
-                        .port,
-                    false,
-                )
-            val keys = RelayRoomKeys()
-            val identity = DeviceIdentity.generate()
-            val trust = ListenerTrust()
-            val role = Role.WATCHER
-            val details =
-                PairingDetails(
-                    endpoint.host,
-                    endpoint.port,
-                    identity.publicKey,
-                    trust.openPairing(SystemTimeProvider.nowMillis()),
-                    role,
-                    RelayRoute(false, keys.joinTicket),
-                )
-            val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
-            try {
-                withTimeout(15_000) {
-                    listener.connect()
-                    listener.relayRegistered.first { it }
-                    val glitches = mutableListOf<Pair<Boolean, String?>>()
-                    val recorder =
-                        launch {
-                            combine(listener.relayRegistered, listener.lastError, ::Pair)
-                                .collect { if (!it.first || it.second != null) glitches += it }
-                        }
-                    delay(1_500)
-                    recorder.cancel()
-                    assertEquals(emptyList(), glitches)
+    fun listenerStaysRegisteredWithoutAnErrorWhileTheRelayClosesItsUnusedRoom() = runBlocking {
+        val relay = server(0) { gardavoRelay(waitForGuestMillis = 200) }
+        val endpoint =
+            RelayEndpoint(
+                "127.0.0.1",
+                relay.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port,
+                false,
+            )
+        val keys = RelayRoomKeys()
+        val identity = DeviceIdentity.generate()
+        val trust = ListenerTrust()
+        val role = Role.WATCHER
+        val details =
+            PairingDetails(
+                endpoint.host,
+                endpoint.port,
+                identity.publicKey,
+                trust.openPairing(SystemTimeProvider.nowMillis()),
+                role,
+                RelayRoute(false, keys.joinTicket),
+            )
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
+        try {
+            withTimeout(15_000) {
+                listener.connect()
+                listener.relayRegistered.first { it }
+                val glitches = mutableListOf<Pair<Boolean, String?>>()
+                val recorder =
+                    launch {
+                        combine(listener.relayRegistered, listener.lastError, ::Pair)
+                            .collect { if (!it.first || it.second != null) glitches += it }
+                    }
+                delay(1_500)
+                recorder.cancel()
+                assertEquals(emptyList(), glitches)
 
-                    guest.connect()
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    assertFalse(trust.pairingOpen.value)
-                }
-            } finally {
-                guest.close()
-                listener.close()
-                relay.stop(0, 500)
+                guest.connect()
+                guest.secured.first { it }
+                listener.secured.first { it }
+                assertFalse(trust.pairingOpen.value)
             }
+        } finally {
+            guest.close()
+            listener.close()
+            relay.stop(0, 500)
         }
+    }
 
     @Test
-    fun reconnectingOwnerReplacesAStaleRoomAndLetsTheGuestReconnect() =
-        runBlocking {
-            val relay = server(0) { gardavoRelay(pingPeriodMillis = 60_000, pingTimeoutMillis = 60_000) }
-            val endpoint =
-                RelayEndpoint(
-                    "127.0.0.1",
-                    relay.engine
-                        .resolvedConnectors()
-                        .single()
-                        .port,
-                    false,
-                )
-            val keys = RelayRoomKeys()
-            val identity = DeviceIdentity.generate()
-            val trust = ListenerTrust()
-            val role = Role.GUARDED
-            val details =
-                PairingDetails(
-                    endpoint.host,
-                    endpoint.port,
-                    identity.publicKey,
-                    trust.openPairing(SystemTimeProvider.nowMillis()),
-                    role,
-                    RelayRoute(false, keys.joinTicket),
-                )
-            val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
-            val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val replacement = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
-            try {
-                withTimeout(15_000) {
-                    val staleWaiting = CompletableDeferred<Unit>()
-                    val staleClosed = CompletableDeferred<Unit>()
-                    val staleJob =
-                        launch {
-                            rawClient.webSocket(
-                                request = {
-                                    url("ws", endpoint.host, endpoint.port, "/relay/listen")
-                                    bearerAuth(keys.ownerTicket)
-                                },
-                            ) {
-                                assertEquals("WAITING", incoming.nextText())
-                                staleWaiting.complete(Unit)
-                                incoming.nextText()
-                            }
-                            staleClosed.complete(Unit)
+    fun reconnectingOwnerReplacesAStaleRoomAndLetsTheGuestReconnect() = runBlocking {
+        val relay = server(0) { gardavoRelay(pingPeriodMillis = 60_000, pingTimeoutMillis = 60_000) }
+        val endpoint =
+            RelayEndpoint(
+                "127.0.0.1",
+                relay.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port,
+                false,
+            )
+        val keys = RelayRoomKeys()
+        val identity = DeviceIdentity.generate()
+        val trust = ListenerTrust()
+        val role = Role.GUARDED
+        val details =
+            PairingDetails(
+                endpoint.host,
+                endpoint.port,
+                identity.publicKey,
+                trust.openPairing(SystemTimeProvider.nowMillis()),
+                role,
+                RelayRoute(false, keys.joinTicket),
+            )
+        val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val replacement = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
+        try {
+            withTimeout(15_000) {
+                val staleWaiting = CompletableDeferred<Unit>()
+                val staleClosed = CompletableDeferred<Unit>()
+                val staleJob =
+                    launch {
+                        rawClient.webSocket(
+                            request = {
+                                url("ws", endpoint.host, endpoint.port, "/relay/listen")
+                                bearerAuth(keys.ownerTicket)
+                            },
+                        ) {
+                            assertEquals("WAITING", incoming.nextText())
+                            staleWaiting.complete(Unit)
+                            incoming.nextText()
                         }
-                    staleWaiting.await()
+                        staleClosed.complete(Unit)
+                    }
+                staleWaiting.await()
 
-                    listener.connect()
-                    staleClosed.await()
-                    listener.relayRegistered.first { it }
-                    staleJob.join()
+                listener.connect()
+                staleClosed.await()
+                listener.relayRegistered.first { it }
+                staleJob.join()
 
-                    guest.connect()
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    listener.send(Message.Trigger(1, TriggerReason.POWER_CHANGED))
-                    assertEquals(Message.Trigger(1, TriggerReason.POWER_CHANGED), guest.incoming.first())
+                guest.connect()
+                guest.secured.first { it }
+                listener.secured.first { it }
+                listener.send(Message.Trigger(1, TriggerReason.POWER_CHANGED))
+                assertEquals(Message.Trigger(1, TriggerReason.POWER_CHANGED), guest.incoming.first())
 
-                    // Replacing an actively bridged room must close the old pair and let the guest reconnect on its own.
-                    replacement.connect()
-                    listener.secured.first { !it }
-                    listener.close()
-                    replacement.secured.first { it }
-                    guest.secured.first { it }
-                    guest.send(Message.Disarm(1))
-                    assertEquals(Message.Disarm(1), replacement.incoming.first())
-                }
-            } finally {
-                guest.close()
-                replacement.close()
+                // Replacing an actively bridged room must close the old pair and let the guest reconnect on its own.
+                replacement.connect()
+                listener.secured.first { !it }
                 listener.close()
-                rawClient.close()
-                relay.stop(0, 500)
+                replacement.secured.first { it }
+                guest.secured.first { it }
+                guest.send(Message.Disarm(1))
+                assertEquals(Message.Disarm(1), replacement.incoming.first())
             }
+        } finally {
+            guest.close()
+            replacement.close()
+            listener.close()
+            rawClient.close()
+            relay.stop(0, 500)
         }
+    }
 
     @Test
-    fun silentlyDroppedGuestFreesTheRoomAfterKeepAliveTimeout() =
-        runBlocking {
-            val relay = server(0) { gardavoRelay(pingPeriodMillis = 150, pingTimeoutMillis = 300) }
-            val endpoint =
-                RelayEndpoint(
-                    "127.0.0.1",
-                    relay.engine
-                        .resolvedConnectors()
-                        .single()
-                        .port,
-                    false,
-                )
-            val keys = RelayRoomKeys()
-            val identity = DeviceIdentity.generate()
-            val trust = ListenerTrust()
-            val role = Role.GUARDED
-            val details =
-                PairingDetails(
-                    endpoint.host,
-                    endpoint.port,
-                    identity.publicKey,
-                    trust.openPairing(SystemTimeProvider.nowMillis()),
-                    role,
-                    RelayRoute(false, keys.joinTicket),
-                )
-            val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
-            val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
-            var silentSocket: Socket? = null
-            try {
-                withTimeout(10_000) {
-                    val waiting = CompletableDeferred<Unit>()
-                    val ready = CompletableDeferred<Unit>()
-                    val listenerClosed = CompletableDeferred<Unit>()
-                    val listenerJob =
-                        launch {
-                            rawClient.webSocket(
-                                request = {
-                                    url("ws", endpoint.host, endpoint.port, "/relay/listen")
-                                    bearerAuth(keys.ownerTicket)
-                                },
-                            ) {
-                                assertEquals("WAITING", incoming.nextText())
-                                waiting.complete(Unit)
-                                assertEquals("READY", incoming.nextText())
-                                ready.complete(Unit)
-                                incoming.nextText()
-                            }
-                            listenerClosed.complete(Unit)
+    fun silentlyDroppedGuestFreesTheRoomAfterKeepAliveTimeout() = runBlocking {
+        val relay = server(0) { gardavoRelay(pingPeriodMillis = 150, pingTimeoutMillis = 300) }
+        val endpoint =
+            RelayEndpoint(
+                "127.0.0.1",
+                relay.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port,
+                false,
+            )
+        val keys = RelayRoomKeys()
+        val identity = DeviceIdentity.generate()
+        val trust = ListenerTrust()
+        val role = Role.GUARDED
+        val details =
+            PairingDetails(
+                endpoint.host,
+                endpoint.port,
+                identity.publicKey,
+                trust.openPairing(SystemTimeProvider.nowMillis()),
+                role,
+                RelayRoute(false, keys.joinTicket),
+            )
+        val rawClient = HttpClient(ClientCIO) { install(ClientWebSockets) }
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this)
+        var silentSocket: Socket? = null
+        try {
+            withTimeout(10_000) {
+                val waiting = CompletableDeferred<Unit>()
+                val ready = CompletableDeferred<Unit>()
+                val listenerClosed = CompletableDeferred<Unit>()
+                val listenerJob =
+                    launch {
+                        rawClient.webSocket(
+                            request = {
+                                url("ws", endpoint.host, endpoint.port, "/relay/listen")
+                                bearerAuth(keys.ownerTicket)
+                            },
+                        ) {
+                            assertEquals("WAITING", incoming.nextText())
+                            waiting.complete(Unit)
+                            assertEquals("READY", incoming.nextText())
+                            ready.complete(Unit)
+                            incoming.nextText()
                         }
-                    waiting.await()
+                        listenerClosed.complete(Unit)
+                    }
+                waiting.await()
 
-                    // A raw upgraded socket that stops reading never answers pings, simulating a silent drop.
-                    silentSocket = openSilentWebSocket(endpoint.host, endpoint.port, "/relay/join", keys.joinTicket)
-                    ready.await()
-                    withTimeout(3_000) { listenerClosed.await() }
-                    listenerJob.join()
+                // A raw upgraded socket that stops reading never answers pings, simulating a silent drop.
+                silentSocket = openSilentWebSocket(endpoint.host, endpoint.port, "/relay/join", keys.joinTicket)
+                ready.await()
+                withTimeout(3_000) { listenerClosed.await() }
+                listenerJob.join()
 
-                    listener.connect()
-                    listener.relayRegistered.first { it }
-                    guest.connect()
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    listener.send(Message.Heartbeat)
-                    assertEquals(Message.Heartbeat, guest.incoming.first())
-                }
-            } finally {
-                runCatching { silentSocket?.close() }
-                guest.close()
-                listener.close()
-                rawClient.close()
-                relay.stop(0, 500)
+                listener.connect()
+                listener.relayRegistered.first { it }
+                guest.connect()
+                guest.secured.first { it }
+                listener.secured.first { it }
+                listener.send(Message.Heartbeat)
+                assertEquals(Message.Heartbeat, guest.incoming.first())
             }
+        } finally {
+            runCatching { silentSocket?.close() }
+            guest.close()
+            listener.close()
+            rawClient.close()
+            relay.stop(0, 500)
         }
+    }
 
     private suspend fun openSilentWebSocket(
         host: String,
         port: Int,
         path: String,
         bearerToken: String,
-    ): Socket =
-        withContext(Dispatchers.IO) {
-            val socket = Socket(host, port)
-            val wsKey = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
-            val request =
-                "GET $path HTTP/1.1\r\n" +
-                    "Host: $host:$port\r\n" +
-                    "Upgrade: websocket\r\n" +
-                    "Connection: Upgrade\r\n" +
-                    "Sec-WebSocket-Key: $wsKey\r\n" +
-                    "Sec-WebSocket-Version: 13\r\n" +
-                    "Authorization: Bearer $bearerToken\r\n\r\n"
-            socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
-            socket.getOutputStream().flush()
-            val input = socket.getInputStream()
-            val header = StringBuilder()
-            while (!header.endsWith("\r\n\r\n")) {
-                val byte = input.read()
-                check(byte >= 0) { "Socket closed before WebSocket upgrade completed." }
-                header.append(byte.toChar())
-            }
-            check(header.startsWith("HTTP/1.1 101")) { "Unexpected upgrade response: ${header.lineSequence().first()}" }
-            socket
+    ): Socket = withContext(Dispatchers.IO) {
+        val socket = Socket(host, port)
+        val wsKey = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+        val request =
+            "GET $path HTTP/1.1\r\n" +
+                "Host: $host:$port\r\n" +
+                "Upgrade: websocket\r\n" +
+                "Connection: Upgrade\r\n" +
+                "Sec-WebSocket-Key: $wsKey\r\n" +
+                "Sec-WebSocket-Version: 13\r\n" +
+                "Authorization: Bearer $bearerToken\r\n\r\n"
+        socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+        socket.getOutputStream().flush()
+        val input = socket.getInputStream()
+        val header = StringBuilder()
+        while (!header.endsWith("\r\n\r\n")) {
+            val byte = input.read()
+            check(byte >= 0) { "Socket closed before WebSocket upgrade completed." }
+            header.append(byte.toChar())
         }
+        check(header.startsWith("HTTP/1.1 101")) { "Unexpected upgrade response: ${header.lineSequence().first()}" }
+        socket
+    }
 
     @Test
-    fun wssRelayConnectsOverTls13RejectsUntrustedCertificatesAndRefusesRedirects() =
-        runBlocking {
-            val tls = createEphemeralLoopbackTls()
-            val relay = server(0)
-            val relayPort =
-                relay.engine
-                    .resolvedConnectors()
-                    .single()
-                    .port
-            val proxy = Tls13RelayProxy(tls.serverContext, relayPort)
-            val redirectTrap = Tls13RedirectServer(tls.serverContext)
-            val endpoint = RelayEndpoint("127.0.0.1", proxy.port, tls = true)
-            val keys = RelayRoomKeys()
-            val identity = DeviceIdentity.generate()
-            val trust = ListenerTrust()
-            val role = Role.GUARDED
-            val details =
-                PairingDetails(
-                    endpoint.host,
-                    endpoint.port,
-                    identity.publicKey,
-                    trust.openPairing(SystemTimeProvider.nowMillis()),
-                    role,
-                    RelayRoute(tls = true, joinTicket = keys.joinTicket),
-                )
-            val untrustedListener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-            val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this, tls.trustManager)
-            val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this, tls.trustManager)
-            val redirectEndpoint = RelayEndpoint("127.0.0.1", redirectTrap.port, tls = true)
-            val redirectedListener =
-                WebSocketClientTransport.relayListener(
-                    redirectEndpoint,
-                    RelayRoomKeys().ownerTicket,
-                    identity,
-                    role,
-                    ListenerTrust(),
-                    this,
-                    tls.trustManager,
-                )
-            try {
-                withTimeout(25_000) {
-                    untrustedListener.connect()
-                    untrustedListener.lastError.first { it != null }
-                    assertFalse(untrustedListener.relayRegistered.value)
-                    untrustedListener.close()
-
-                    listener.connect()
-                    listener.relayRegistered.first { it }
-                    guest.connect()
-                    guest.secured.first { it }
-                    listener.secured.first { it }
-                    assertFalse(trust.pairingOpen.value)
-                    assertEquals(listOf("TLSv1.3", "TLSv1.3"), proxy.negotiatedProtocols.toList())
-
-                    listener.send(Message.Trigger(1, TriggerReason.POWER_CHANGED))
-                    assertEquals(Message.Trigger(1, TriggerReason.POWER_CHANGED), guest.incoming.first())
-
-                    // A stall under the 6-second deadline must not drop the wss:// sockets, even across the 3-second mark.
-                    var droppedDuringStall = false
-                    val watchDrops =
-                        launch {
-                            combine(listener.secured, guest.secured, Boolean::and).collect { bothSecured ->
-                                if (!bothSecured) droppedDuringStall = true
-                            }
-                        }
-                    delay(2_750)
-                    proxy.stallFor(3_500)
-                    delay(3_750)
-                    watchDrops.cancel()
-                    assertFalse(droppedDuringStall)
-                    assertEquals(2, proxy.negotiatedProtocols.size)
-
-                    guest.send(Message.Disarm(1))
-                    assertEquals(Message.Disarm(1), listener.incoming.first())
-
-                    redirectedListener.connect()
-                    redirectedListener.lastError.first { it != null }
-                    assertFalse(redirectedListener.relayRegistered.value)
-                    assertEquals(0, redirectTrap.trapHits.get())
-                }
-            } finally {
-                redirectedListener.close()
-                guest.close()
-                listener.close()
+    fun wssRelayConnectsOverTls13RejectsUntrustedCertificatesAndRefusesRedirects() = runBlocking {
+        val tls = createEphemeralLoopbackTls()
+        val relay = server(0)
+        val relayPort =
+            relay.engine
+                .resolvedConnectors()
+                .single()
+                .port
+        val proxy = Tls13RelayProxy(tls.serverContext, relayPort)
+        val redirectTrap = Tls13RedirectServer(tls.serverContext)
+        val endpoint = RelayEndpoint("127.0.0.1", proxy.port, tls = true)
+        val keys = RelayRoomKeys()
+        val identity = DeviceIdentity.generate()
+        val trust = ListenerTrust()
+        val role = Role.GUARDED
+        val details =
+            PairingDetails(
+                endpoint.host,
+                endpoint.port,
+                identity.publicKey,
+                trust.openPairing(SystemTimeProvider.nowMillis()),
+                role,
+                RelayRoute(tls = true, joinTicket = keys.joinTicket),
+            )
+        val untrustedListener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this, tls.trustManager)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this, tls.trustManager)
+        val redirectEndpoint = RelayEndpoint("127.0.0.1", redirectTrap.port, tls = true)
+        val redirectedListener =
+            WebSocketClientTransport.relayListener(
+                redirectEndpoint,
+                RelayRoomKeys().ownerTicket,
+                identity,
+                role,
+                ListenerTrust(),
+                this,
+                tls.trustManager,
+            )
+        try {
+            withTimeout(25_000) {
+                untrustedListener.connect()
+                untrustedListener.lastError.first { it != null }
+                assertFalse(untrustedListener.relayRegistered.value)
                 untrustedListener.close()
-                redirectTrap.close()
-                proxy.close()
-                relay.stop(0, 500)
+
+                listener.connect()
+                listener.relayRegistered.first { it }
+                guest.connect()
+                guest.secured.first { it }
+                listener.secured.first { it }
+                assertFalse(trust.pairingOpen.value)
+                assertEquals(listOf("TLSv1.3", "TLSv1.3"), proxy.negotiatedProtocols.toList())
+
+                listener.send(Message.Trigger(1, TriggerReason.POWER_CHANGED))
+                assertEquals(Message.Trigger(1, TriggerReason.POWER_CHANGED), guest.incoming.first())
+
+                // A stall under the 6-second deadline must not drop the wss:// sockets, even across the 3-second mark.
+                var droppedDuringStall = false
+                val watchDrops =
+                    launch {
+                        combine(listener.secured, guest.secured, Boolean::and).collect { bothSecured ->
+                            if (!bothSecured) droppedDuringStall = true
+                        }
+                    }
+                delay(2_750)
+                proxy.stallFor(3_500)
+                delay(3_750)
+                watchDrops.cancel()
+                assertFalse(droppedDuringStall)
+                assertEquals(2, proxy.negotiatedProtocols.size)
+
+                guest.send(Message.Disarm(1))
+                assertEquals(Message.Disarm(1), listener.incoming.first())
+
+                redirectedListener.connect()
+                redirectedListener.lastError.first { it != null }
+                assertFalse(redirectedListener.relayRegistered.value)
+                assertEquals(0, redirectTrap.trapHits.get())
             }
+        } finally {
+            redirectedListener.close()
+            guest.close()
+            listener.close()
+            untrustedListener.close()
+            redirectTrap.close()
+            proxy.close()
+            relay.stop(0, 500)
         }
+    }
 
     @Test
     fun relayBindAddressTreatsBlankValuesAsUnset() {
@@ -596,10 +588,7 @@ class RelayTransportTest {
             synchronized(sockets) { sockets.forEach { runCatching { it.close() } } }
         }
 
-        private fun pump(
-            input: InputStream,
-            output: OutputStream,
-        ) {
+        private fun pump(input: InputStream, output: OutputStream) {
             runCatching {
                 val buffer = ByteArray(4_096)
                 while (true) {

@@ -90,10 +90,7 @@ fun ArmedScreen(
 }
 
 @Composable
-private fun BaselineRow(
-    label: String,
-    value: @Composable () -> Unit,
-) {
+private fun BaselineRow(label: String, value: @Composable () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

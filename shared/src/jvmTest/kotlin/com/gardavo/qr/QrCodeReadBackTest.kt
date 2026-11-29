@@ -168,24 +168,22 @@ class QrCodeReadBackTest {
         assertTrue(differing == 0, "$label: $differing modules differ")
     }
 
-    private fun QrErrorCorrection.toZxing(): ErrorCorrectionLevel =
-        when (this) {
-            QrErrorCorrection.LOW -> ErrorCorrectionLevel.L
-            QrErrorCorrection.MEDIUM -> ErrorCorrectionLevel.M
-            QrErrorCorrection.QUARTILE -> ErrorCorrectionLevel.Q
-            QrErrorCorrection.HIGH -> ErrorCorrectionLevel.H
-        }
+    private fun QrErrorCorrection.toZxing(): ErrorCorrectionLevel = when (this) {
+        QrErrorCorrection.LOW -> ErrorCorrectionLevel.L
+        QrErrorCorrection.MEDIUM -> ErrorCorrectionLevel.M
+        QrErrorCorrection.QUARTILE -> ErrorCorrectionLevel.Q
+        QrErrorCorrection.HIGH -> ErrorCorrectionLevel.H
+    }
 
     private fun QrCode.decoys(): Set<FinderDecoy> = finderDecoys(BooleanArray(size * size) { isDark(it % size, it / size) }, size)
 
-    private fun QrCode.toBitMatrix(): BitMatrix =
-        BitMatrix(size).also { matrix ->
-            for (y in 0 until size) {
-                for (x in 0 until size) {
-                    if (isDark(x, y)) matrix.set(x, y)
-                }
+    private fun QrCode.toBitMatrix(): BitMatrix = BitMatrix(size).also { matrix ->
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                if (isDark(x, y)) matrix.set(x, y)
             }
         }
+    }
 
     private fun randomPairingCode(random: Random): String {
         fun hex(bytes: Int) = (0 until bytes).joinToString("") { random.nextInt(256).toString(16).padStart(2, '0') }
@@ -202,10 +200,8 @@ class QrCodeReadBackTest {
     // Lower-case ASCII needs byte mode and reads the same in ISO-8859-1, ZXing's default, and UTF-8.
     private fun lowerCaseText(length: Int): String = (0 until length).map { 'a' + (it * 5) % 26 }.joinToString("")
 
-    private fun readFromImage(
-        code: QrCode,
-        pixelsPerModule: Int,
-    ): String = readFromImageOfWidth(code, (code.size + 2 * QrCode.QUIET_ZONE_MODULES) * pixelsPerModule)
+    private fun readFromImage(code: QrCode, pixelsPerModule: Int): String =
+        readFromImageOfWidth(code, (code.size + 2 * QrCode.QUIET_ZONE_MODULES) * pixelsPerModule)
 
     // Lays the symbol out as QrCodeImage does: whole pixels per module, centred, the rest of the image light.
     // Each quarter turn rotates the symbol clockwise, as a phone held sideways would see it.

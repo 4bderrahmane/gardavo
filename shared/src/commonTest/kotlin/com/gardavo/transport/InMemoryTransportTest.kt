@@ -19,42 +19,40 @@ import kotlin.test.assertTrue
 
 class InMemoryTransportTest {
     @Test
-    fun eachEndpointReceivesTheMessageSentByItsPeer() =
-        runTest {
-            val (guarded, watcher) = inMemoryTransportPair()
+    fun eachEndpointReceivesTheMessageSentByItsPeer() = runTest {
+        val (guarded, watcher) = inMemoryTransportPair()
 
-            assertTrue(guarded.connected.value && watcher.connected.value)
-            assertTrue(guarded.secured.value && watcher.secured.value)
-            guarded.send(Message.Heartbeat)
-            watcher.send(Message.Disarm(1L))
+        assertTrue(guarded.connected.value && watcher.connected.value)
+        assertTrue(guarded.secured.value && watcher.secured.value)
+        guarded.send(Message.Heartbeat)
+        watcher.send(Message.Disarm(1L))
 
-            assertEquals(Message.Heartbeat, watcher.incoming.first())
-            assertEquals(Message.Disarm(1L), guarded.incoming.first())
-        }
+        assertEquals(Message.Heartbeat, watcher.incoming.first())
+        assertEquals(Message.Disarm(1L), guarded.incoming.first())
+    }
 
     @Test
-    fun cuttingAndRestoringLinkUpdatesConnectedStateAndControlsDelivery() =
-        runTest {
-            val link = inMemoryTransportPair()
-            val (guarded, watcher) = link
+    fun cuttingAndRestoringLinkUpdatesConnectedStateAndControlsDelivery() = runTest {
+        val link = inMemoryTransportPair()
+        val (guarded, watcher) = link
 
-            link.cutLink()
-            assertFalse(link.connected.value)
-            assertFalse(guarded.connected.value)
-            assertFalse(watcher.connected.value)
-            assertFalse(guarded.secured.value)
+        link.cutLink()
+        assertFalse(link.connected.value)
+        assertFalse(guarded.connected.value)
+        assertFalse(watcher.connected.value)
+        assertFalse(guarded.secured.value)
 
-            guarded.send(Message.Heartbeat)
+        guarded.send(Message.Heartbeat)
 
-            link.restoreLink()
-            assertTrue(link.connected.value)
-            assertTrue(guarded.connected.value)
-            assertTrue(watcher.connected.value)
-            assertTrue(watcher.secured.value)
+        link.restoreLink()
+        assertTrue(link.connected.value)
+        assertTrue(guarded.connected.value)
+        assertTrue(watcher.connected.value)
+        assertTrue(watcher.secured.value)
 
-            guarded.send(Message.Arm(1L))
-            assertEquals(Message.Arm(1L), watcher.incoming.first())
-        }
+        guarded.send(Message.Arm(1L))
+        assertEquals(Message.Arm(1L), watcher.incoming.first())
+    }
 
     @Test
     fun linkWithoutErrorReportingPublishesNoConnectionError() {
@@ -68,41 +66,39 @@ class InMemoryTransportTest {
     }
 
     @Test
-    fun securedPairExchangesKeysDeliversBothWaysAndReconnectsAfterACut() =
-        withSecuredScope { scope ->
-            val link = secureInMemoryTransportPair(scope)
-            val (guarded, watcher) = link
+    fun securedPairExchangesKeysDeliversBothWaysAndReconnectsAfterACut() = withSecuredScope { scope ->
+        val link = secureInMemoryTransportPair(scope)
+        val (guarded, watcher) = link
 
-            assertFalse(guarded.secured.value && watcher.secured.value)
-            guarded.send(Message.Heartbeat)
-            awaitSecured(guarded, watcher)
+        assertFalse(guarded.secured.value && watcher.secured.value)
+        guarded.send(Message.Heartbeat)
+        awaitSecured(guarded, watcher)
 
-            guarded.send(Message.Trigger(3L, TriggerReason.INPUT))
-            watcher.send(Message.Disarm(3L))
-            assertEquals(Message.Trigger(3L, TriggerReason.INPUT), watcher.incoming.first())
-            assertEquals(Message.Disarm(3L), guarded.incoming.first())
+        guarded.send(Message.Trigger(3L, TriggerReason.INPUT))
+        watcher.send(Message.Disarm(3L))
+        assertEquals(Message.Trigger(3L, TriggerReason.INPUT), watcher.incoming.first())
+        assertEquals(Message.Disarm(3L), guarded.incoming.first())
 
-            link.cutLink()
-            guarded.secured.first { !it }
-            watcher.secured.first { !it }
-            guarded.send(Message.Arm(3L))
+        link.cutLink()
+        guarded.secured.first { !it }
+        watcher.secured.first { !it }
+        guarded.send(Message.Arm(3L))
 
-            link.restoreLink()
-            awaitSecured(guarded, watcher)
-            guarded.send(Message.Arm(4L))
-            assertEquals(Message.Arm(4L), watcher.incoming.first())
-            assertNull(guarded.securityFailure.value)
+        link.restoreLink()
+        awaitSecured(guarded, watcher)
+        guarded.send(Message.Arm(4L))
+        assertEquals(Message.Arm(4L), watcher.incoming.first())
+        assertNull(guarded.securityFailure.value)
+    }
+
+    private fun withSecuredScope(block: suspend (CoroutineScope) -> Unit) = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            withTimeout(10_000L) { block(scope) }
+        } finally {
+            scope.cancel()
         }
-
-    private fun withSecuredScope(block: suspend (CoroutineScope) -> Unit) =
-        runBlocking {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            try {
-                withTimeout(10_000L) { block(scope) }
-            } finally {
-                scope.cancel()
-            }
-        }
+    }
 
     private suspend fun awaitSecured(vararg endpoints: Transport) {
         endpoints.forEach { endpoint -> endpoint.secured.first { it } }

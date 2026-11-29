@@ -49,10 +49,7 @@ data class RelayBindAddress(
 /**
  * Treats a blank value like an unset one, because shells and service files often expand a missing override to "".
  */
-fun relayBindAddress(
-    rawHost: String?,
-    rawPort: String?,
-): RelayBindAddress {
+fun relayBindAddress(rawHost: String?, rawPort: String?): RelayBindAddress {
     val host = if (rawHost.isNullOrBlank()) DEFAULT_HOST else rawHost.trim()
     val port = if (rawPort.isNullOrBlank()) DEFAULT_PORT else rawPort.trim().toIntOrNull()
     require(port != null && port in 1..65535) {
@@ -167,10 +164,7 @@ private suspend fun bridge(
     }
 }
 
-private suspend fun forward(
-    from: WebSocketSession,
-    to: WebSocketSession,
-) {
+private suspend fun forward(from: WebSocketSession, to: WebSocketSession) {
     try {
         for (frame in from.incoming) {
             if (frame !is Frame.Text || frame.data.size > MAX_FRAME_BYTES) return

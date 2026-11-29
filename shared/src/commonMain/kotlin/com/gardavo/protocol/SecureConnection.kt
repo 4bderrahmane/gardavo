@@ -43,10 +43,7 @@ internal class SecureConnection private constructor(
     fun open(): String? = connector?.start()?.let(::encodeHandshakeMessage)
 
     /** A listener checks the pairing token's deadline against [nowMillis]. A connector ignores it. */
-    fun receive(
-        frame: String,
-        nowMillis: Long,
-    ): Inbound {
+    fun receive(frame: String, nowMillis: Long): Inbound {
         if (failed) return Inbound.Dropped
         val active = cipher
         if (active != null) {
@@ -77,10 +74,7 @@ internal class SecureConnection private constructor(
     /** Returns null until the connection has session keys. */
     fun seal(message: Message): String? = cipher?.seal(message)?.let(::encodeSealedFrame)
 
-    private fun fail(
-        reason: HandshakeFailure,
-        reply: HandshakeMessage?,
-    ): Inbound {
+    private fun fail(reason: HandshakeFailure, reply: HandshakeMessage?): Inbound {
         failed = true
         return Inbound.Failed(reason, reply?.let(::encodeHandshakeMessage))
     }

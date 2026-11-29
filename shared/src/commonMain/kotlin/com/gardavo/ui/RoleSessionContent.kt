@@ -211,10 +211,7 @@ fun WatcherRoleContent(
 }
 
 @Composable
-private fun NotificationBanner(
-    text: String,
-    onDismiss: () -> Unit,
-) {
+private fun NotificationBanner(text: String, onDismiss: () -> Unit) {
     Column {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),

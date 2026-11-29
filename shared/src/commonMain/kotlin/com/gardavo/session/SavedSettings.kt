@@ -37,35 +37,30 @@ private val settingsJson =
  * True when [config] is safe to run: positive timings and guard triggers only. Input stays on, because a tap on
  * the armed screen is how the owner reaches the PIN prompt.
  */
-internal fun isUsableSettings(config: GuardConfig): Boolean =
-    config.countdownMillis > 0L &&
-        config.graceMillis > 0L &&
-        config.missedHeartbeatThreshold > 0 &&
-        TriggerReason.INPUT in config.triggers &&
-        GuardConfig.GUARD_TRIGGERS.containsAll(config.triggers)
+internal fun isUsableSettings(config: GuardConfig): Boolean = config.countdownMillis > 0L &&
+    config.graceMillis > 0L &&
+    config.missedHeartbeatThreshold > 0 &&
+    TriggerReason.INPUT in config.triggers &&
+    GuardConfig.GUARD_TRIGGERS.containsAll(config.triggers)
 
-internal fun encodeSettings(settings: StoredSettings): String =
-    settingsJson.encodeToString(
-        SavedSettings.serializer(),
-        SavedSettings(
-            countdownMillis = settings.config.countdownMillis,
-            graceMillis = settings.config.graceMillis,
-            missedHeartbeatThreshold = settings.config.missedHeartbeatThreshold,
-            triggers = settings.config.triggers,
-            appearance = settings.appearance,
-            knownTriggers = GuardConfig.GUARD_TRIGGERS,
-        ),
-    )
+internal fun encodeSettings(settings: StoredSettings): String = settingsJson.encodeToString(
+    SavedSettings.serializer(),
+    SavedSettings(
+        countdownMillis = settings.config.countdownMillis,
+        graceMillis = settings.config.graceMillis,
+        missedHeartbeatThreshold = settings.config.missedHeartbeatThreshold,
+        triggers = settings.config.triggers,
+        appearance = settings.appearance,
+        knownTriggers = GuardConfig.GUARD_TRIGGERS,
+    ),
+)
 
 /**
  * Applies saved settings to [defaults]. Missing or unreadable text gives the defaults. Guard settings that could
  * not run are replaced by [defaults] while a valid appearance is kept. A trigger added after the settings were saved
  * takes its default, so an older file does not switch it off.
  */
-internal fun decodeSettings(
-    encoded: String?,
-    defaults: GuardConfig = GuardConfig(),
-): StoredSettings {
+internal fun decodeSettings(encoded: String?, defaults: GuardConfig = GuardConfig()): StoredSettings {
     val saved =
         encoded?.let { runCatching { settingsJson.decodeFromString(SavedSettings.serializer(), it) }.getOrNull() }
             ?: return StoredSettings(config = defaults)

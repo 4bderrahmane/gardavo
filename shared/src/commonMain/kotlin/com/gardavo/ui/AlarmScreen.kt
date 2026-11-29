@@ -47,10 +47,7 @@ fun AlarmScreen(
 }
 
 @Composable
-private fun GuardedAlarmActions(
-    reason: TriggerReason,
-    onSubmitPin: (String) -> Unit,
-) {
+private fun GuardedAlarmActions(reason: TriggerReason, onSubmitPin: (String) -> Unit) {
     var pinInput by rememberSaveable(reason) { mutableStateOf("") }
     var attempted by rememberSaveable(reason) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }

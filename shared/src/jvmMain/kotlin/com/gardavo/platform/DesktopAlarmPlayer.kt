@@ -78,31 +78,25 @@ class DesktopAlarmPlayer internal constructor(
     }
 
     private companion object {
-        fun sirenAudioFormat(): AudioFormat =
-            AudioFormat(
-                SirenSynthesizer.SAMPLE_RATE_HZ.toFloat(),
-                Short.SIZE_BITS,
-                1,
-                true,
-                false,
-            )
+        fun sirenAudioFormat(): AudioFormat = AudioFormat(
+            SirenSynthesizer.SAMPLE_RATE_HZ.toFloat(),
+            Short.SIZE_BITS,
+            1,
+            true,
+            false,
+        )
 
-        fun isDefaultLineSupported(): Boolean =
-            runCatching {
-                val info = DataLine.Info(SourceDataLine::class.java, sirenAudioFormat())
-                AudioSystem.isLineSupported(info)
-            }.getOrDefault(false)
+        fun isDefaultLineSupported(): Boolean = runCatching {
+            val info = DataLine.Info(SourceDataLine::class.java, sirenAudioFormat())
+            AudioSystem.isLineSupported(info)
+        }.getOrDefault(false)
 
-        fun openDefaultLineOrNull(
-            format: AudioFormat,
-            bufferSize: Int,
-        ): SourceDataLine? =
-            runCatching {
-                val info = DataLine.Info(SourceDataLine::class.java, format)
-                (AudioSystem.getLine(info) as SourceDataLine).apply {
-                    open(format, bufferSize)
-                    start()
-                }
-            }.getOrNull()
+        fun openDefaultLineOrNull(format: AudioFormat, bufferSize: Int): SourceDataLine? = runCatching {
+            val info = DataLine.Info(SourceDataLine::class.java, format)
+            (AudioSystem.getLine(info) as SourceDataLine).apply {
+                open(format, bufferSize)
+                start()
+            }
+        }.getOrNull()
     }
 }

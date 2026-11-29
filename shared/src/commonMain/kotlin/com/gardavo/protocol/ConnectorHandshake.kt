@@ -24,13 +24,12 @@ class ConnectorHandshake(
         return HandshakeMessage.Hello(HANDSHAKE_VERSION, own.publicBytes.toHexString())
     }
 
-    fun receive(message: HandshakeMessage): HandshakeStep =
-        when (message) {
-            is HandshakeMessage.Response if stage == Stage.AWAITING_RESPONSE -> onResponse(message)
-            is HandshakeMessage.Accepted if stage == Stage.AWAITING_ACCEPTED -> onAccepted(message)
-            is HandshakeMessage.Rejected -> fail(message.reason, notifyPeer = false)
-            else -> fail(HandshakeFailure.UNEXPECTED_MESSAGE)
-        }
+    fun receive(message: HandshakeMessage): HandshakeStep = when (message) {
+        is HandshakeMessage.Response if stage == Stage.AWAITING_RESPONSE -> onResponse(message)
+        is HandshakeMessage.Accepted if stage == Stage.AWAITING_ACCEPTED -> onAccepted(message)
+        is HandshakeMessage.Rejected -> fail(message.reason, notifyPeer = false)
+        else -> fail(HandshakeFailure.UNEXPECTED_MESSAGE)
+    }
 
     private fun onResponse(response: HandshakeMessage.Response): HandshakeStep {
         val connectorEphemeral = ephemeral ?: return fail(HandshakeFailure.UNEXPECTED_MESSAGE)
@@ -128,10 +127,7 @@ class ConnectorHandshake(
         return HandshakeStep.Complete(waiting.result, reply = null)
     }
 
-    private fun fail(
-        reason: HandshakeFailure,
-        notifyPeer: Boolean = true,
-    ): HandshakeStep {
+    private fun fail(reason: HandshakeFailure, notifyPeer: Boolean = true): HandshakeStep {
         stage = Stage.DONE
         ephemeral = null
         pending?.result?.let {

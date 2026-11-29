@@ -94,10 +94,7 @@ private fun PathBuilder.circle(radius: Float) {
     close()
 }
 
-private fun pointAt(
-    radius: Float,
-    degrees: Double,
-): Pair<Float, Float> {
+private fun pointAt(radius: Float, degrees: Double): Pair<Float, Float> {
     val radians = degrees * PI / 180.0
     return Pair(CENTER + radius * cos(radians).toFloat(), CENTER + radius * sin(radians).toFloat())
 }

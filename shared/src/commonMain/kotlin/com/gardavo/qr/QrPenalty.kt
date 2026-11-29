@@ -15,10 +15,7 @@ private const val FINDER_LIGHT_SIDE = 4
  * Scores how hard a masked symbol is to read with the four rules of the standard: long runs of one colour,
  * 2×2 blocks of one colour, patterns that resemble a finder, and an uneven share of dark modules.
  */
-internal fun maskPenalty(
-    modules: BooleanArray,
-    size: Int,
-): Int {
+internal fun maskPenalty(modules: BooleanArray, size: Int): Int {
     var score = 0
     for (line in 0 until size) {
         score += linePenalty(size) { modules[line * size + it] }
@@ -41,10 +38,7 @@ internal fun maskPenalty(
     return score + BALANCE_PENALTY * fivePercentStepsFromHalf
 }
 
-private fun linePenalty(
-    size: Int,
-    isDark: (Int) -> Boolean,
-): Int {
+private fun linePenalty(size: Int, isDark: (Int) -> Boolean): Int {
     var score = 0
     var runColour = isDark(0)
     var runLength = 1

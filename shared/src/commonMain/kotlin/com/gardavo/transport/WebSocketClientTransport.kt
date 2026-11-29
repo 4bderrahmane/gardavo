@@ -326,17 +326,16 @@ class WebSocketClientTransport private constructor(
             trustManager: X509TrustManager? = null,
             deviceName: String = DEFAULT_DEVICE_NAME,
             timeProvider: TimeProvider = SystemTimeProvider,
-        ): WebSocketClientTransport =
-            WebSocketClientTransport(
-                host = details.host,
-                port = details.port,
-                peer = SocketPeer.Connector(identity, details.toExpectation(), details.connectorRole, deviceName),
-                relay = details.relayEndpoint?.let { RelaySocket(it, "/relay/join", checkNotNull(details.relay).joinTicket) },
-                scope = scope,
-                trustManager = trustManager,
-                initialPeerName = details.listenerName,
-                timeProvider = timeProvider,
-            )
+        ): WebSocketClientTransport = WebSocketClientTransport(
+            host = details.host,
+            port = details.port,
+            peer = SocketPeer.Connector(identity, details.toExpectation(), details.connectorRole, deviceName),
+            relay = details.relayEndpoint?.let { RelaySocket(it, "/relay/join", checkNotNull(details.relay).joinTicket) },
+            scope = scope,
+            trustManager = trustManager,
+            initialPeerName = details.listenerName,
+            timeProvider = timeProvider,
+        )
 
         internal fun relayListener(
             endpoint: RelayEndpoint,
@@ -348,17 +347,16 @@ class WebSocketClientTransport private constructor(
             trustManager: X509TrustManager? = null,
             deviceName: String = DEFAULT_DEVICE_NAME,
             timeProvider: TimeProvider = SystemTimeProvider,
-        ): WebSocketClientTransport =
-            WebSocketClientTransport(
-                host = endpoint.host,
-                port = endpoint.port,
-                peer = SocketPeer.Listener(identity, role, trust, deviceName),
-                relay = RelaySocket(endpoint, "/relay/listen", ownerTicket),
-                scope = scope,
-                trustManager = trustManager,
-                initialPeerName = trust.knownPeerName,
-                timeProvider = timeProvider,
-            )
+        ): WebSocketClientTransport = WebSocketClientTransport(
+            host = endpoint.host,
+            port = endpoint.port,
+            peer = SocketPeer.Listener(identity, role, trust, deviceName),
+            relay = RelaySocket(endpoint, "/relay/listen", ownerTicket),
+            scope = scope,
+            trustManager = trustManager,
+            initialPeerName = trust.knownPeerName,
+            timeProvider = timeProvider,
+        )
 
         private const val DEFAULT_RECONNECT_DELAY_MILLIS = 300L
         private const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 5_000L

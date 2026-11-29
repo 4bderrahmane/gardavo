@@ -41,10 +41,7 @@ private fun readJackControls(alsa: AlsaLibrary): List<JackControl> {
 }
 
 /** A card that cannot be opened, for example one removed a moment ago, has no jacks. A failed read throws. */
-private fun readCardJackControls(
-    alsa: AlsaLibrary,
-    card: Int,
-): List<JackControl> {
+private fun readCardJackControls(alsa: AlsaLibrary, card: Int): List<JackControl> {
     val handle = PointerByReference()
     if (alsa.sndCtlOpen(handle, "hw:$card", 0) < 0) return emptyList()
     val ctl = handle.value
@@ -104,31 +101,19 @@ private interface AlsaLibrary : Library {
 
     fun sndCtlElemListFree(list: Pointer)
 
-    fun sndCtlElemList(
-        ctl: Pointer,
-        list: Pointer,
-    ): Int
+    fun sndCtlElemList(ctl: Pointer, list: Pointer): Int
 
     fun sndCtlElemListGetCount(list: Pointer): Int
 
-    fun sndCtlElemListAllocSpace(
-        list: Pointer,
-        entries: Int,
-    ): Int
+    fun sndCtlElemListAllocSpace(list: Pointer, entries: Int): Int
 
     fun sndCtlElemListFreeSpace(list: Pointer)
 
     fun sndCtlElemListGetUsed(list: Pointer): Int
 
-    fun sndCtlElemListGetNumid(
-        list: Pointer,
-        index: Int,
-    ): Int
+    fun sndCtlElemListGetNumid(list: Pointer, index: Int): Int
 
-    fun sndCtlElemListGetName(
-        list: Pointer,
-        index: Int,
-    ): String?
+    fun sndCtlElemListGetName(list: Pointer, index: Int): String?
 
     fun sndCtlElemValueMalloc(value: PointerByReference): Int
 
@@ -136,18 +121,9 @@ private interface AlsaLibrary : Library {
 
     fun sndCtlElemValueClear(value: Pointer)
 
-    fun sndCtlElemValueSetNumid(
-        value: Pointer,
-        numid: Int,
-    )
+    fun sndCtlElemValueSetNumid(value: Pointer, numid: Int)
 
-    fun sndCtlElemRead(
-        ctl: Pointer,
-        value: Pointer,
-    ): Int
+    fun sndCtlElemRead(ctl: Pointer, value: Pointer): Int
 
-    fun sndCtlElemValueGetBoolean(
-        value: Pointer,
-        index: Int,
-    ): Int
+    fun sndCtlElemValueGetBoolean(value: Pointer, index: Int): Int
 }

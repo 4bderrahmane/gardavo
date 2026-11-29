@@ -82,10 +82,7 @@ class SessionKey(
     }
 }
 
-internal fun constantTimeEquals(
-    left: ByteArray,
-    right: ByteArray,
-): Boolean {
+internal fun constantTimeEquals(left: ByteArray, right: ByteArray): Boolean {
     if (left.size != right.size) return false
 
     var diff = 0

@@ -251,61 +251,58 @@ class AppSessionControllerTest {
     }
 
     @Test
-    fun appSessionStorePreservesActiveSessionAcrossReattachment() =
-        runBlocking {
-            AppSessionStore.clear()
+    fun appSessionStorePreservesActiveSessionAcrossReattachment() = runBlocking {
+        AppSessionStore.clear()
 
-            fun attach(sensors: SimulatedSensors) =
-                AppSessionStore.getOrCreate(
-                    sensors = sensors,
-                    alarmPlayer = RecordingUiAlarmPlayer(),
-                    keepAlive = NoOpSessionKeepAlive,
-                    lanAddressProvider = { "127.0.0.1" },
-                )
+        fun attach(sensors: SimulatedSensors) = AppSessionStore.getOrCreate(
+            sensors = sensors,
+            alarmPlayer = RecordingUiAlarmPlayer(),
+            keepAlive = NoOpSessionKeepAlive,
+            lanAddressProvider = { "127.0.0.1" },
+        )
 
-            try {
-                val controller = attach(SimulatedSensors())
-                assertTrue(controller.updateSettings(GuardConfig(countdownMillis = 100L)))
-                controller.startGuardedSession()
-                val runtime = assertNotNull(controller.runtime.value)
-                val pin =
-                    kotlin.random.Random
-                        .nextInt(1000, 10_000)
-                        .toString()
-                withTimeout(5_000L) {
-                    controller.serverReady.first { it }
-                    runtime.requestArm(pin)
-                    runtime.guardedState.first { it is GuardedState.Armed }
+        try {
+            val controller = attach(SimulatedSensors())
+            assertTrue(controller.updateSettings(GuardConfig(countdownMillis = 100L)))
+            controller.startGuardedSession()
+            val runtime = assertNotNull(controller.runtime.value)
+            val pin =
+                kotlin.random.Random
+                    .nextInt(1000, 10_000)
+                    .toString()
+            withTimeout(5_000L) {
+                controller.serverReady.first { it }
+                runtime.requestArm(pin)
+                runtime.guardedState.first { it is GuardedState.Armed }
 
-                    val replacement = SimulatedSensors()
-                    val reattached = attach(replacement)
-                    assertSame(controller, reattached)
-                    assertSame(runtime, reattached.runtime.value)
-                    reattached.currentSensors.reportInput()
-                    val triggered = runtime.guardedState.first { it is GuardedState.Suspicious } as GuardedState.Suspicious
-                    assertEquals(TriggerReason.INPUT, triggered.reason)
+                val replacement = SimulatedSensors()
+                val reattached = attach(replacement)
+                assertSame(controller, reattached)
+                assertSame(runtime, reattached.runtime.value)
+                reattached.currentSensors.reportInput()
+                val triggered = runtime.guardedState.first { it is GuardedState.Suspicious } as GuardedState.Suspicious
+                assertEquals(TriggerReason.INPUT, triggered.reason)
 
-                    runtime.submitPin(pin)
-                    runtime.guardedState.first { it is GuardedState.Idle }
-                    reattached.leaveSession()
-                    assertNull(reattached.runtime.value)
-                    assertNull(reattached.transport.value)
-                    assertNull(reattached.selectedRole.value)
-                    assertSame(replacement, reattached.currentSensors)
-                }
-            } finally {
-                AppSessionStore.clear()
+                runtime.submitPin(pin)
+                runtime.guardedState.first { it is GuardedState.Idle }
+                reattached.leaveSession()
+                assertNull(reattached.runtime.value)
+                assertNull(reattached.transport.value)
+                assertNull(reattached.selectedRole.value)
+                assertSame(replacement, reattached.currentSensors)
             }
+        } finally {
+            AppSessionStore.clear()
         }
+    }
 
     @Test
     fun settingsAreLoadedAtStartupSavedOnEachChangeAndReportedWhenTheyCannotBeSaved() {
-        fun launch(store: SettingsStore) =
-            AppSessionController(
-                sensors = SimulatedSensors(),
-                alarmPlayer = RecordingUiAlarmPlayer(),
-                settingsStore = store,
-            )
+        fun launch(store: SettingsStore) = AppSessionController(
+            sensors = SimulatedSensors(),
+            alarmPlayer = RecordingUiAlarmPlayer(),
+            settingsStore = store,
+        )
 
         val store = InMemorySettingsStore()
         val changed =
@@ -348,38 +345,36 @@ class AppSessionControllerTest {
     }
 
     @Test
-    fun controllerPublishesTheStoredDeviceFingerprintAndReportsAStoreThatCannotSave() =
-        runBlocking {
-            fun launch(store: IdentityStore) =
-                AppSessionController(
-                    sensors = SimulatedSensors(),
-                    alarmPlayer = RecordingUiAlarmPlayer(),
-                    identityStore = store,
-                )
+    fun controllerPublishesTheStoredDeviceFingerprintAndReportsAStoreThatCannotSave() = runBlocking {
+        fun launch(store: IdentityStore) = AppSessionController(
+            sensors = SimulatedSensors(),
+            alarmPlayer = RecordingUiAlarmPlayer(),
+            identityStore = store,
+        )
 
-            val controllers = mutableListOf<AppSessionController>()
-            try {
-                withTimeout(5_000L) {
-                    val laptopStore = InMemoryIdentityStore()
-                    val firstLaunch = launch(laptopStore).also { controllers += it }
-                    val fingerprint = firstLaunch.deviceFingerprint.filterNotNull().first()
-                    assertNull(firstLaunch.identityError.value)
+        val controllers = mutableListOf<AppSessionController>()
+        try {
+            withTimeout(5_000L) {
+                val laptopStore = InMemoryIdentityStore()
+                val firstLaunch = launch(laptopStore).also { controllers += it }
+                val fingerprint = firstLaunch.deviceFingerprint.filterNotNull().first()
+                assertNull(firstLaunch.identityError.value)
 
-                    // The relaunch starts only after the first launch has saved its identity.
-                    val secondLaunch = launch(laptopStore).also { controllers += it }
-                    assertEquals(fingerprint, secondLaunch.deviceFingerprint.filterNotNull().first())
+                // The relaunch starts only after the first launch has saved its identity.
+                val secondLaunch = launch(laptopStore).also { controllers += it }
+                assertEquals(fingerprint, secondLaunch.deviceFingerprint.filterNotNull().first())
 
-                    val otherDevice = launch(InMemoryIdentityStore()).also { controllers += it }
-                    assertNotEquals(fingerprint, otherDevice.deviceFingerprint.filterNotNull().first())
+                val otherDevice = launch(InMemoryIdentityStore()).also { controllers += it }
+                assertNotEquals(fingerprint, otherDevice.deviceFingerprint.filterNotNull().first())
 
-                    val brokenDevice = launch(UnwritableIdentityStore).also { controllers += it }
-                    assertNotNull(brokenDevice.identityError.filterNotNull().first())
-                    assertNull(brokenDevice.deviceFingerprint.value)
-                }
-            } finally {
-                controllers.forEach { it.close() }
+                val brokenDevice = launch(UnwritableIdentityStore).also { controllers += it }
+                assertNotNull(brokenDevice.identityError.filterNotNull().first())
+                assertNull(brokenDevice.deviceFingerprint.value)
             }
+        } finally {
+            controllers.forEach { it.close() }
         }
+    }
 
     @Test
     fun expiredCodeIsRefusedAndRegeneratingPairsAndExchangesDeviceNames() {

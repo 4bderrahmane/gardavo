@@ -343,15 +343,11 @@ class AppSessionController(
 
     private fun localDeviceName(): String = runBlocking { deviceNameLoad.await() }
 
-    private fun loadDeviceName(provider: DeviceNameProvider): Deferred<String> =
-        controllerScope.async(Dispatchers.Default) {
-            normalizeDeviceName(runCatching { provider.deviceName() }.getOrDefault(DEFAULT_DEVICE_NAME))
-        }
+    private fun loadDeviceName(provider: DeviceNameProvider): Deferred<String> = controllerScope.async(Dispatchers.Default) {
+        normalizeDeviceName(runCatching { provider.deviceName() }.getOrDefault(DEFAULT_DEVICE_NAME))
+    }
 
-    private fun startListening(
-        role: Role,
-        relay: RelayEndpoint? = null,
-    ) {
+    private fun startListening(role: Role, relay: RelayEndpoint? = null) {
         disposeActiveSessionResources()
         _setupError.value = null
         val identity = deviceIdentity()
@@ -461,20 +457,13 @@ class AppSessionController(
     }
 
     // A completed bind or registration from the previous network must never publish over its replacement.
-    private inline fun updateListener(
-        trust: ListenerTrust,
-        update: () -> Unit,
-    ): Boolean =
-        synchronized(listenerLock) {
-            if (listenerTrust !== trust) return false
-            update()
-            true
-        }
+    private inline fun updateListener(trust: ListenerTrust, update: () -> Unit): Boolean = synchronized(listenerLock) {
+        if (listenerTrust !== trust) return false
+        update()
+        true
+    }
 
-    private fun startLanServer(
-        server: WebSocketServerTransport,
-        trust: ListenerTrust,
-    ) {
+    private fun startLanServer(server: WebSocketServerTransport, trust: ListenerTrust) {
         controllerScope.launch {
             runCatching { server.start() }
                 .onSuccess { boundPort ->
@@ -495,10 +484,7 @@ class AppSessionController(
         }
     }
 
-    private fun replaceRuntime(
-        role: Role,
-        transport: Transport,
-    ) {
+    private fun replaceRuntime(role: Role, transport: Transport) {
         _runtime.value?.close()
         _runtime.value =
             GuardRuntime(

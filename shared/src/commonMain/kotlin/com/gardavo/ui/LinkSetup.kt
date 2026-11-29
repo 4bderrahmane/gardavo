@@ -36,10 +36,9 @@ class LinkSetup(
 )
 
 /** How the screens name the other device. */
-internal fun Role.deviceName(): String =
-    when (this) {
-        Role.GUARDED -> "guarded device"
-        Role.WATCHER -> "watcher"
-    }
+internal fun Role.deviceName(): String = when (this) {
+    Role.GUARDED -> "guarded device"
+    Role.WATCHER -> "watcher"
+}
 
 internal fun Role.deviceTitle(): String = deviceName().replaceFirstChar { it.uppercase() }

@@ -196,10 +196,7 @@ internal fun ListenerLinkSection(
 }
 
 @Composable
-private fun RelayNetworkChoice(
-    viaRelay: Boolean,
-    onChangeNetwork: (RelayEndpoint?) -> Unit,
-) {
+private fun RelayNetworkChoice(viaRelay: Boolean, onChangeNetwork: (RelayEndpoint?) -> Unit) {
     var editing by rememberSaveable(viaRelay) { mutableStateOf(false) }
     var address by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -301,15 +298,11 @@ internal fun pairingLifetimeText(ttlMillis: Long): String {
     return if (seconds == 1L) "1 second" else "$seconds seconds"
 }
 
-internal fun verifiedPeerStatus(
-    peer: Role,
-    peerName: String?,
-): String =
-    if (peerName != null) {
-        "${peer.deviceTitle()} verified: $peerName. The link is encrypted."
-    } else {
-        "${peer.deviceTitle()} verified. The link is encrypted."
-    }
+internal fun verifiedPeerStatus(peer: Role, peerName: String?): String = if (peerName != null) {
+    "${peer.deviceTitle()} verified: $peerName. The link is encrypted."
+} else {
+    "${peer.deviceTitle()} verified. The link is encrypted."
+}
 
 internal fun authenticationFailedText(
     peer: Role,
@@ -326,15 +319,11 @@ internal fun authenticationFailedText(
     }
 }
 
-internal fun unreachableHint(
-    peer: Role,
-    viaRelay: Boolean,
-): String =
-    if (viaRelay) {
-        "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
-    } else {
-        "Check that the ${peer.deviceName()} still shows its code and that both devices share a network. This " +
-            "device keeps retrying."
-    }
+internal fun unreachableHint(peer: Role, viaRelay: Boolean): String = if (viaRelay) {
+    "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
+} else {
+    "Check that the ${peer.deviceName()} still shows its code and that both devices share a network. This " +
+        "device keeps retrying."
+}
 
 private val QR_MAX_WIDTH = 280.dp

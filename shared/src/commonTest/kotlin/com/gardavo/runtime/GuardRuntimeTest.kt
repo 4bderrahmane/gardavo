@@ -52,987 +52,967 @@ class GuardRuntimeTest {
     }
 
     @Test
-    fun armTriggerAndCorrectPinDisarmsAndStopsSessionJobs() =
-        runTest {
-            val config =
-                GuardConfig(
-                    countdownMillis = 1_000L,
-                    graceMillis = 500L,
-                    heartbeatMillis = 400L,
-                    missedHeartbeatThreshold = 3,
-                )
-            val (guardedTransport, watcherTransport) = inMemoryTransportPair()
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val guardedAlarm = RecordingAlarmPlayer()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val clock = TimeProvider { testScheduler.currentTime }
-
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = guardedTransport,
-                    alarmPlayer = guardedAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = watcherTransport,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            assertFailsWith<IllegalStateException> {
-                guarded.requestArm()
-            }
-
-            guarded.requestArm(pin = "4826")
-            runCurrent()
-            assertIs<GuardedState.Arming>(guarded.guardedState.value)
-            assertTrue(guarded.sessionActive.value)
-
-            advanceTimeBy(1_000L)
-            runCurrent()
-            assertEquals(
-                GuardedState.Armed(
-                    snapshot = DeviceSnapshot(onExternalPower = true, attachedDevices = emptySet()),
-                    lastHeartbeatAt = 1_000L,
-                ),
-                guarded.guardedState.value,
+    fun armTriggerAndCorrectPinDisarmsAndStopsSessionJobs() = runTest {
+        val config =
+            GuardConfig(
+                countdownMillis = 1_000L,
+                graceMillis = 500L,
+                heartbeatMillis = 400L,
+                missedHeartbeatThreshold = 3,
             )
-            assertTrue(guarded.armedScreenVisible.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-            assertTrue(watcher.sessionActive.value)
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val clock = TimeProvider { testScheduler.currentTime }
 
-            sensors.emit(SensorEvent.MotionDetected)
-            runCurrent()
-            assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
-            assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-            assertFalse(guardedAlarm.playing)
-
-            guarded.submitPin("0000")
-            runCurrent()
-            assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
-
-            guarded.submitPin("4826")
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-            assertFalse(guarded.armedScreenVisible.value)
-            assertFalse(guardedAlarm.playing)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-            assertFalse(guarded.sessionActive.value)
-            assertFalse(watcher.sessionActive.value)
-
-            advanceTimeBy(10_000L)
-            sensors.emit(SensorEvent.InputDetected)
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-        }
-
-    @Test
-    fun armTriggerAndGraceExpirySoundsAlarmOnBothSidesUntilRemoteDisarm() =
-        runTest {
-            val config =
-                GuardConfig(
-                    countdownMillis = 1_000L,
-                    graceMillis = 500L,
-                    heartbeatMillis = 400L,
-                    missedHeartbeatThreshold = 3,
-                )
-            val (guardedTransport, watcherTransport) = inMemoryTransportPair()
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val guardedAlarm = RecordingAlarmPlayer()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val clock = TimeProvider { testScheduler.currentTime }
-
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = guardedTransport,
-                    alarmPlayer = guardedAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = watcherTransport,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.setPin("9173")
-            guarded.requestArm()
-            runCurrent()
-
-            advanceTimeBy(1_000L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-
-            sensors.setPower(false)
-            advanceTimeBy(100L)
-            runCurrent()
-            assertEquals(
-                GuardedState.Suspicious(reason = TriggerReason.POWER_CHANGED, deadline = 1_600L),
-                guarded.guardedState.value,
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
             )
-            assertEquals(WatcherState.Alarm(TriggerReason.POWER_CHANGED), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-            assertFalse(guardedAlarm.playing)
-
-            advanceTimeBy(500L)
-            runCurrent()
-            assertEquals(GuardedState.Alarm(TriggerReason.POWER_CHANGED), guarded.guardedState.value)
-            assertTrue(guardedAlarm.playing)
-            assertTrue(watcherAlarm.playing)
-
-            watcher.requestDisarm()
-            runCurrent()
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-            assertFalse(watcherAlarm.playing)
-            assertFalse(guardedAlarm.playing)
-            assertFalse(guarded.armedScreenVisible.value)
-            assertFalse(guarded.sessionActive.value)
-            assertFalse(watcher.sessionActive.value)
-        }
-
-    @Test
-    fun linkLossRaisesLinkLostAlarmOnWatcher() =
-        runTest {
-            val config =
-                GuardConfig(
-                    countdownMillis = 600L,
-                    graceMillis = 500L,
-                    heartbeatMillis = 400L,
-                    missedHeartbeatThreshold = 3,
-                )
-            val link = inMemoryTransportPair()
-            val (guardedTransport, watcherTransport) = link
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val guardedAlarm = RecordingAlarmPlayer()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val clock = TimeProvider { testScheduler.currentTime }
-
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = guardedTransport,
-                    alarmPlayer = guardedAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = watcherTransport,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.requestArm(pin = "1111")
-            runCurrent()
-
-            advanceTimeBy(600L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-
-            advanceTimeBy(800L)
-            runCurrent()
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 1_400L), watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-
-            link.cutLink()
-            assertFalse(watcherTransport.connected.value)
-            advanceTimeBy(1_200L)
-            runCurrent()
-            assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-        }
-
-    @Test
-    fun replayedTamperedAndReflectedFramesAreDroppedWithoutReachingReducer() =
-        runTest {
-            val link = RelayedSecureLink(backgroundScope)
-            val watcherAlarm = RecordingAlarmPlayer()
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = GuardConfig(),
-                    sensors = SimulatedSensors(),
-                    transport = link.watcherEnd,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = { testScheduler.currentTime },
-                    scope = backgroundScope,
-                )
-            runCurrent()
-            assertTrue(watcher.peerVerified.value)
-            watcher.startWatching()
-            runCurrent()
-
-            advanceTimeBy(500L)
-            link.guardEnd.send(Message.Heartbeat)
-            runCurrent()
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
-            val heartbeatFrame = link.framesFromGuard.last()
-            assertFalse("Heartbeat" in heartbeatFrame)
-
-            advanceTimeBy(500L)
-            link.injectToWatcher(heartbeatFrame)
-            runCurrent()
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
-
-            // Hold back the original trigger so only the altered frame reaches the watcher.
-            link.holdGuardFrames = true
-            link.guardEnd.send(Message.Trigger(1L, TriggerReason.INPUT))
-            runCurrent()
-            val triggerFrame = link.framesFromGuard.last()
-            assertFalse("Trigger" in triggerFrame || "INPUT" in triggerFrame)
-            val box = decodeSealedFrame(triggerFrame).ciphertextAndTag
-            val altered = triggerFrame.replace(box, (if (box.first() == '0') '1' else '0') + box.drop(1))
-            link.injectToWatcher(altered)
-            runCurrent()
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-
-            // The watcher's own frame sent back to it, and a plain message, are ignored too.
-            link.injectToWatcher(link.framesFromWatcher.last())
-            link.injectToWatcher(encodeMessage(Message.Trigger(1L, TriggerReason.INPUT)))
-            runCurrent()
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-
-            // The original trigger is a positive control for the link.
-            link.injectToWatcher(triggerFrame)
-            runCurrent()
-            assertEquals(WatcherState.Alarm(TriggerReason.INPUT), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-        }
-
-    @Test
-    fun failedBaselineRetriesAndFailedPeriodicReadLeavesHeartbeatsRunningWhileCloseReleasesResources() =
-        runTest {
-            val config =
-                GuardConfig(
-                    countdownMillis = 1_000L,
-                    graceMillis = 500L,
-                    heartbeatMillis = 400L,
-                    missedHeartbeatThreshold = 3,
-                )
-            val (guardedTransport, watcherTransport) = inMemoryTransportPair()
-            val delegateSensors = SimulatedSensors().apply { setPower(true) }
-            var shouldThrowSnapshot = true
-            val flakySensors =
-                object : Sensors {
-                    override val events: Flow<SensorEvent> = delegateSensors.events
-
-                    override suspend fun snapshot(): DeviceSnapshot {
-                        if (shouldThrowSnapshot) {
-                            throw IllegalStateException("Transient sensor failure")
-                        }
-                        return delegateSensors.snapshot()
-                    }
-                }
-            val guardedAlarm = RecordingAlarmPlayer()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val keepAlive = RecordingKeepAlive()
-            val clock = TimeProvider { testScheduler.currentTime }
-
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = flakySensors,
-                    transport = guardedTransport,
-                    alarmPlayer = guardedAlarm,
-                    timeProvider = clock,
-                    keepAlive = keepAlive,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = watcherTransport,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.requestArm(pin = "1357")
-            runCurrent()
-            assertTrue(keepAlive.active)
-
-            // Fail the initial baseline at the countdown deadline.
-            advanceTimeBy(1_000L)
-            runCurrent()
-            assertEquals(GuardedState.Arming(endsAt = 1_000L, snapshotRequested = false), guarded.guardedState.value)
-
-            shouldThrowSnapshot = false
-            advanceTimeBy(100L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertEquals(WatcherState.Watching(lastHeartbeatAt = 1_100L), watcher.watcherState.value)
-
-            // Later sensor failures must leave heartbeat delivery running.
-            shouldThrowSnapshot = true
-            advanceTimeBy(2_000L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-
-            // Closing an alarming runtime must release both audio and power locks.
-            delegateSensors.emit(SensorEvent.InputDetected)
-            runCurrent()
-            advanceTimeBy(500L)
-            runCurrent()
-            assertTrue(guardedAlarm.playing)
-
-            guarded.close()
-            assertFalse(guardedAlarm.playing)
-            assertFalse(guarded.armedScreenVisible.value)
-            assertFalse(guarded.sessionActive.value)
-            assertFalse(guarded.hasPinConfigured())
-            assertFalse(keepAlive.active)
-        }
-
-    @Test
-    fun cancellationDuringSnapshotPropagatesInsteadOfDispatchingSnapshotFailed() =
-        runTest {
-            val cancellingSensors =
-                object : Sensors {
-                    override val events: Flow<SensorEvent> = emptyFlow()
-
-                    override suspend fun snapshot(): DeviceSnapshot = throw CancellationException("Cancelled snapshot")
-                }
-            val (guardedTransport, _) = inMemoryTransportPair()
-            val clock = TimeProvider { testScheduler.currentTime }
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = GuardConfig(countdownMillis = 100L),
-                    sensors = cancellingSensors,
-                    transport = guardedTransport,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                )
-
-            guarded.setPin("1234")
-            guarded.dispatchGuarded(GuardedEvent.ArmRequested)
-            advanceTimeBy(100L)
-            assertFailsWith<CancellationException> {
-                guarded.dispatchGuarded(GuardedEvent.Tick)
-            }
-            assertEquals(GuardedState.Arming(endsAt = 100L, snapshotRequested = true), guarded.guardedState.value)
-        }
-
-    @Test
-    fun secondArmRequestOrSetPinCannotChangeActivePinAndLateCancelLeavesGuardArmed() =
-        runTest {
-            val config = GuardConfig(countdownMillis = 1_000L, graceMillis = 500L)
-            val (guardedTransport, _) = inMemoryTransportPair()
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val clock = TimeProvider { testScheduler.currentTime }
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = guardedTransport,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.requestArm(pin = "1111")
-            runCurrent()
-            assertIs<GuardedState.Arming>(guarded.guardedState.value)
-            guarded.cancelArming()
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-
-            guarded.requestArm(pin = "2468")
-            guarded.requestArm(pin = "9999")
-            assertFalse(guarded.setPin("9999"))
-            runCurrent()
-            assertIs<GuardedState.Arming>(guarded.guardedState.value)
-            assertFalse(guarded.setPin("9999"))
-            guarded.requestArm(pin = "9999")
-            runCurrent()
-
-            advanceTimeBy(300L)
-            runCurrent()
-            assertIs<GuardedState.Arming>(guarded.guardedState.value)
-            assertEquals(300L, guarded.currentTimeMillis.value)
-
-            // Cancel at the exact countdown deadline.
-            advanceTimeBy(700L)
-            guarded.cancelArming()
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-
-            guarded.cancelArming()
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-
-            guarded.submitPin("9999")
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-
-            guarded.submitPin("2468")
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-        }
-
-    @Test
-    fun peerReadinessFollowsTheSecuredLinkAndDefaultCountdownCausesNoLinkLossAlarm() =
-        runTest {
-            val config = GuardConfig()
-            val clock = TimeProvider { testScheduler.currentTime }
-            val link = inMemoryTransportPair()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = SimulatedSensors().apply { setPower(true) },
-                    transport = link.first,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = link.second,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                )
-            runCurrent()
-            assertTrue(guarded.peerVerified.value)
-            assertTrue(watcher.peerVerified.value)
-
-            // Heartbeats are not overdue while the watcher is idle during the countdown.
-            guarded.requestArm(pin = "4321")
-            runCurrent()
-            advanceTimeBy(9_800L)
-            runCurrent()
-            assertIs<GuardedState.Arming>(guarded.guardedState.value)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertFalse(watcherAlarm.playing)
-
-            // The arm announcement starts the watcher's heartbeat clock.
-            advanceTimeBy(200L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-
-            // Three missed 2-second heartbeats raise LINK_LOST, and reconnecting does not clear it.
-            link.cutLink()
-            runCurrent()
-            assertFalse(guarded.peerVerified.value)
-            assertFalse(watcher.peerVerified.value)
-            advanceTimeBy(6_000L)
-            runCurrent()
-            assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-
-            link.restoreLink()
-            runCurrent()
-            assertTrue(guarded.peerVerified.value)
-            assertTrue(watcher.peerVerified.value)
-            assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
-            assertTrue(watcherAlarm.playing)
-        }
-
-    @Test
-    fun lostRemoteDisarmRemainsUnconfirmedUntilResolvedAndCannotDisarmNewlyArmedSession() =
-        runTest {
-            val config =
-                GuardConfig(
-                    countdownMillis = 500L,
-                    graceMillis = 300L,
-                    heartbeatMillis = 400L,
-                    missedHeartbeatThreshold = 3,
-                )
-            val link = inMemoryTransportPair()
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val guardedAlarm = RecordingAlarmPlayer()
-            val watcherAlarm = RecordingAlarmPlayer()
-            val clock = TimeProvider { testScheduler.currentTime }
-
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = link.first,
-                    alarmPlayer = guardedAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = link.second,
-                    alarmPlayer = watcherAlarm,
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.requestArm(pin = "1111")
-            runCurrent()
-            advanceTimeBy(500L)
-            runCurrent()
-            sensors.emit(SensorEvent.MotionDetected)
-            runCurrent()
-            advanceTimeBy(300L)
-            runCurrent()
-            assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
-            assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
-
-            // Local silence precedes confirmation from the disconnected guard.
-            link.cutLink()
-            watcher.requestDisarm()
-            runCurrent()
-            assertFalse(watcherAlarm.playing)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertTrue(watcher.remoteDisarmPending.value)
-            assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
-
-            // Reconnecting reports the guarded alarm state back to the watcher so the owner can disarm.
-            link.restoreLink()
-            runCurrent()
-            assertFalse(watcher.remoteDisarmPending.value)
-            assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
-
-            watcher.requestDisarm()
-            runCurrent()
-            assertFalse(watcher.remoteDisarmPending.value)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-
-            guarded.requestArm(pin = "2222")
-            runCurrent()
-            advanceTimeBy(500L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-
-            link.cutLink()
-            watcher.requestDisarm()
-            runCurrent()
-            assertTrue(watcher.remoteDisarmPending.value)
-
-            guarded.submitPin("2222")
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-
-            guarded.requestArm(pin = "3333")
-            runCurrent()
-            advanceTimeBy(500L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-
-            link.restoreLink()
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            assertIs<WatcherState.Watching>(watcher.watcherState.value)
-            assertFalse(watcher.remoteDisarmPending.value)
-
-            // A guard that stayed idle can confirm the ended session on reconnect.
-            link.cutLink()
-            watcher.requestDisarm()
-            runCurrent()
-            assertTrue(watcher.remoteDisarmPending.value)
-
-            guarded.submitPin("3333")
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-
-            link.restoreLink()
-            runCurrent()
-            assertEquals(GuardedState.Idle, guarded.guardedState.value)
-            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-            assertFalse(watcher.remoteDisarmPending.value)
-        }
-
-    @Test
-    fun disarmInFlightCannotEndALaterSessionOnTheSamePairing() =
-        runTest {
-            val link = inMemoryTransportPair()
-            val config = GuardConfig(countdownMillis = 200L)
-            val pin =
-                kotlin.random.Random
-                    .nextInt(1000, 10_000)
-                    .toString()
-            val delayedRequests = mutableListOf<Message>()
-            val watcherTransport =
-                object : Transport by link.second {
-                    override suspend fun send(message: Message) {
-                        if (message is Message.Disarm && delayedRequests.size < 2) {
-                            delayedRequests += message
-                        } else {
-                            link.second.send(message)
-                        }
-                    }
-                }
-
-            fun runtime(
-                role: Role,
-                transport: Transport,
-            ) = GuardRuntime(
-                role = role,
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
                 config = config,
                 sensors = SimulatedSensors(),
-                transport = transport,
-                alarmPlayer = RecordingAlarmPlayer(),
-                timeProvider = TimeProvider { testScheduler.currentTime },
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        assertFailsWith<IllegalStateException> {
+            guarded.requestArm()
+        }
+
+        guarded.requestArm(pin = "4826")
+        runCurrent()
+        assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        assertTrue(guarded.sessionActive.value)
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(
+            GuardedState.Armed(
+                snapshot = DeviceSnapshot(onExternalPower = true, attachedDevices = emptySet()),
+                lastHeartbeatAt = 1_000L,
+            ),
+            guarded.guardedState.value,
+        )
+        assertTrue(guarded.armedScreenVisible.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        assertTrue(watcher.sessionActive.value)
+
+        sensors.emit(SensorEvent.MotionDetected)
+        runCurrent()
+        assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
+        assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+        assertFalse(guardedAlarm.playing)
+
+        guarded.submitPin("0000")
+        runCurrent()
+        assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
+
+        guarded.submitPin("4826")
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+        assertFalse(guarded.armedScreenVisible.value)
+        assertFalse(guardedAlarm.playing)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
+        assertFalse(guarded.sessionActive.value)
+        assertFalse(watcher.sessionActive.value)
+
+        advanceTimeBy(10_000L)
+        sensors.emit(SensorEvent.InputDetected)
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+    }
+
+    @Test
+    fun armTriggerAndGraceExpirySoundsAlarmOnBothSidesUntilRemoteDisarm() = runTest {
+        val config =
+            GuardConfig(
+                countdownMillis = 1_000L,
+                graceMillis = 500L,
+                heartbeatMillis = 400L,
+                missedHeartbeatThreshold = 3,
+            )
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val clock = TimeProvider { testScheduler.currentTime }
+
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.setPin("9173")
+        guarded.requestArm()
+        runCurrent()
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+
+        sensors.setPower(false)
+        advanceTimeBy(100L)
+        runCurrent()
+        assertEquals(
+            GuardedState.Suspicious(reason = TriggerReason.POWER_CHANGED, deadline = 1_600L),
+            guarded.guardedState.value,
+        )
+        assertEquals(WatcherState.Alarm(TriggerReason.POWER_CHANGED), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+        assertFalse(guardedAlarm.playing)
+
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(GuardedState.Alarm(TriggerReason.POWER_CHANGED), guarded.guardedState.value)
+        assertTrue(guardedAlarm.playing)
+        assertTrue(watcherAlarm.playing)
+
+        watcher.requestDisarm()
+        runCurrent()
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+        assertFalse(watcherAlarm.playing)
+        assertFalse(guardedAlarm.playing)
+        assertFalse(guarded.armedScreenVisible.value)
+        assertFalse(guarded.sessionActive.value)
+        assertFalse(watcher.sessionActive.value)
+    }
+
+    @Test
+    fun linkLossRaisesLinkLostAlarmOnWatcher() = runTest {
+        val config =
+            GuardConfig(
+                countdownMillis = 600L,
+                graceMillis = 500L,
+                heartbeatMillis = 400L,
+                missedHeartbeatThreshold = 3,
+            )
+        val link = inMemoryTransportPair()
+        val (guardedTransport, watcherTransport) = link
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val clock = TimeProvider { testScheduler.currentTime }
+
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "1111")
+        runCurrent()
+
+        advanceTimeBy(600L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+
+        advanceTimeBy(800L)
+        runCurrent()
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 1_400L), watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
+
+        link.cutLink()
+        assertFalse(watcherTransport.connected.value)
+        advanceTimeBy(1_200L)
+        runCurrent()
+        assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+    }
+
+    @Test
+    fun replayedTamperedAndReflectedFramesAreDroppedWithoutReachingReducer() = runTest {
+        val link = RelayedSecureLink(backgroundScope)
+        val watcherAlarm = RecordingAlarmPlayer()
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = GuardConfig(),
+                sensors = SimulatedSensors(),
+                transport = link.watcherEnd,
+                alarmPlayer = watcherAlarm,
+                timeProvider = { testScheduler.currentTime },
                 scope = backgroundScope,
             )
+        runCurrent()
+        assertTrue(watcher.peerVerified.value)
+        watcher.startWatching()
+        runCurrent()
 
-            val guarded = runtime(Role.GUARDED, link.first)
-            val watcher = runtime(Role.WATCHER, watcherTransport)
-            try {
-                guarded.requestArm(pin)
-                runCurrent()
-                advanceTimeBy(config.countdownMillis)
-                runCurrent()
-                watcher.requestDisarm()
-                runCurrent()
-                assertTrue(watcher.remoteDisarmPending.value)
-                watcher.requestDisarm()
-                runCurrent()
-                assertEquals(2, delayedRequests.size)
-                val (request, retry) = delayedRequests
-                val oldSessionId = assertIs<Message.Disarm>(request).sessionId
-                assertEquals(request, retry)
+        advanceTimeBy(500L)
+        link.guardEnd.send(Message.Heartbeat)
+        runCurrent()
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
+        val heartbeatFrame = link.framesFromGuard.last()
+        assertFalse("Heartbeat" in heartbeatFrame)
 
-                guarded.submitPin(pin)
-                runCurrent()
-                guarded.requestArm()
-                runCurrent()
-                link.second.send(request)
-                runCurrent()
-                assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        advanceTimeBy(500L)
+        link.injectToWatcher(heartbeatFrame)
+        runCurrent()
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
 
-                advanceTimeBy(config.countdownMillis)
-                runCurrent()
-                watcher.requestDisarm(oldSessionId)
-                link.second.send(retry)
-                runCurrent()
-                assertIs<GuardedState.Armed>(guarded.guardedState.value)
-                assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        // Hold back the original trigger so only the altered frame reaches the watcher.
+        link.holdGuardFrames = true
+        link.guardEnd.send(Message.Trigger(1L, TriggerReason.INPUT))
+        runCurrent()
+        val triggerFrame = link.framesFromGuard.last()
+        assertFalse("Trigger" in triggerFrame || "INPUT" in triggerFrame)
+        val box = decodeSealedFrame(triggerFrame).ciphertextAndTag
+        val altered = triggerFrame.replace(box, (if (box.first() == '0') '1' else '0') + box.drop(1))
+        link.injectToWatcher(altered)
+        runCurrent()
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
 
-                watcher.requestDisarm()
-                runCurrent()
-                assertEquals(GuardedState.Idle, guarded.guardedState.value)
-                assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-                assertFalse(watcher.remoteDisarmPending.value)
-            } finally {
-                watcher.close()
-                guarded.close()
-            }
-        }
+        // The watcher's own frame sent back to it, and a plain message, are ignored too.
+        link.injectToWatcher(link.framesFromWatcher.last())
+        link.injectToWatcher(encodeMessage(Message.Trigger(1L, TriggerReason.INPUT)))
+        runCurrent()
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 500L), watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
+
+        // The original trigger is a positive control for the link.
+        link.injectToWatcher(triggerFrame)
+        runCurrent()
+        assertEquals(WatcherState.Alarm(TriggerReason.INPUT), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+    }
 
     @Test
-    fun lostDisarmConfirmationIsResolvedOnReconnectAndTheNextSessionCanDisarm() =
-        runTest {
-            val link = inMemoryTransportPair()
-            var droppedConfirmation = false
-            val guardTransport =
-                object : Transport by link.first {
-                    override suspend fun send(message: Message) {
-                        if (message is Message.Disarm && !droppedConfirmation) {
-                            droppedConfirmation = true
-                        } else {
-                            link.first.send(message)
-                        }
-                    }
-                }
-            val config = GuardConfig(countdownMillis = 200L)
-            val clock = TimeProvider { testScheduler.currentTime }
+    fun failedBaselineRetriesAndFailedPeriodicReadLeavesHeartbeatsRunningWhileCloseReleasesResources() = runTest {
+        val config =
+            GuardConfig(
+                countdownMillis = 1_000L,
+                graceMillis = 500L,
+                heartbeatMillis = 400L,
+                missedHeartbeatThreshold = 3,
+            )
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val delegateSensors = SimulatedSensors().apply { setPower(true) }
+        var shouldThrowSnapshot = true
+        val flakySensors =
+            object : Sensors {
+                override val events: Flow<SensorEvent> = delegateSensors.events
 
-            fun runtime(
-                role: Role,
-                transport: Transport,
-            ) = GuardRuntime(
-                role = role,
+                override suspend fun snapshot(): DeviceSnapshot {
+                    if (shouldThrowSnapshot) {
+                        throw IllegalStateException("Transient sensor failure")
+                    }
+                    return delegateSensors.snapshot()
+                }
+            }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val keepAlive = RecordingKeepAlive()
+        val clock = TimeProvider { testScheduler.currentTime }
+
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = flakySensors,
+                transport = guardedTransport,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                keepAlive = keepAlive,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
                 config = config,
                 sensors = SimulatedSensors(),
-                transport = transport,
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "1357")
+        runCurrent()
+        assertTrue(keepAlive.active)
+
+        // Fail the initial baseline at the countdown deadline.
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(GuardedState.Arming(endsAt = 1_000L, snapshotRequested = false), guarded.guardedState.value)
+
+        shouldThrowSnapshot = false
+        advanceTimeBy(100L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 1_100L), watcher.watcherState.value)
+
+        // Later sensor failures must leave heartbeat delivery running.
+        shouldThrowSnapshot = true
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
+
+        // Closing an alarming runtime must release both audio and power locks.
+        delegateSensors.emit(SensorEvent.InputDetected)
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+        assertTrue(guardedAlarm.playing)
+
+        guarded.close()
+        assertFalse(guardedAlarm.playing)
+        assertFalse(guarded.armedScreenVisible.value)
+        assertFalse(guarded.sessionActive.value)
+        assertFalse(guarded.hasPinConfigured())
+        assertFalse(keepAlive.active)
+    }
+
+    @Test
+    fun cancellationDuringSnapshotPropagatesInsteadOfDispatchingSnapshotFailed() = runTest {
+        val cancellingSensors =
+            object : Sensors {
+                override val events: Flow<SensorEvent> = emptyFlow()
+
+                override suspend fun snapshot(): DeviceSnapshot = throw CancellationException("Cancelled snapshot")
+            }
+        val (guardedTransport, _) = inMemoryTransportPair()
+        val clock = TimeProvider { testScheduler.currentTime }
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = GuardConfig(countdownMillis = 100L),
+                sensors = cancellingSensors,
+                transport = guardedTransport,
                 alarmPlayer = RecordingAlarmPlayer(),
                 timeProvider = clock,
                 scope = backgroundScope,
             )
 
-            val guarded = runtime(Role.GUARDED, guardTransport)
-            val watcher = runtime(Role.WATCHER, link.second)
-            val pin =
-                kotlin.random.Random
-                    .nextInt(1000, 10_000)
-                    .toString()
-
-            fun arm() {
-                guarded.requestArm(pin)
-                runCurrent()
-                advanceTimeBy(config.countdownMillis)
-                runCurrent()
-                assertIs<GuardedState.Armed>(guarded.guardedState.value)
-                assertIs<WatcherState.Watching>(watcher.watcherState.value)
-            }
-
-            try {
-                arm()
-                watcher.requestDisarm()
-                runCurrent()
-                assertTrue(droppedConfirmation)
-                assertEquals(GuardedState.Idle, guarded.guardedState.value)
-                assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-                assertTrue(watcher.remoteDisarmPending.value)
-
-                link.cutLink()
-                runCurrent()
-                link.restoreLink()
-                runCurrent()
-                assertTrue(watcher.peerVerified.value)
-                assertFalse(watcher.remoteDisarmPending.value)
-                assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
-
-                arm()
-                watcher.requestDisarm()
-                runCurrent()
-                assertEquals(GuardedState.Idle, guarded.guardedState.value)
-                assertFalse(watcher.remoteDisarmPending.value)
-            } finally {
-                watcher.close()
-                guarded.close()
-            }
+        guarded.setPin("1234")
+        guarded.dispatchGuarded(GuardedEvent.ArmRequested)
+        advanceTimeBy(100L)
+        assertFailsWith<CancellationException> {
+            guarded.dispatchGuarded(GuardedEvent.Tick)
         }
+        assertEquals(GuardedState.Arming(endsAt = 100L, snapshotRequested = true), guarded.guardedState.value)
+    }
 
     @Test
-    fun configUpdateWhileIdleKeepsCountersAndVerifiedPeerAndIsRefusedDuringSession() =
-        runTest {
-            val config = GuardConfig(countdownMillis = 1_000L, graceMillis = 500L, heartbeatMillis = 400L)
-            val (guardedTransport, watcherTransport) = inMemoryTransportPair()
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val clock = TimeProvider { testScheduler.currentTime }
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = sensors,
-                    transport = guardedTransport,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = watcherTransport,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
+    fun secondArmRequestOrSetPinCannotChangeActivePinAndLateCancelLeavesGuardArmed() = runTest {
+        val config = GuardConfig(countdownMillis = 1_000L, graceMillis = 500L)
+        val (guardedTransport, _) = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val clock = TimeProvider { testScheduler.currentTime }
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "1111")
+        runCurrent()
+        assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        guarded.cancelArming()
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+
+        guarded.requestArm(pin = "2468")
+        guarded.requestArm(pin = "9999")
+        assertFalse(guarded.setPin("9999"))
+        runCurrent()
+        assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        assertFalse(guarded.setPin("9999"))
+        guarded.requestArm(pin = "9999")
+        runCurrent()
+
+        advanceTimeBy(300L)
+        runCurrent()
+        assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        assertEquals(300L, guarded.currentTimeMillis.value)
+
+        // Cancel at the exact countdown deadline.
+        advanceTimeBy(700L)
+        guarded.cancelArming()
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+
+        guarded.cancelArming()
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+
+        guarded.submitPin("9999")
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+
+        guarded.submitPin("2468")
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+    }
+
+    @Test
+    fun peerReadinessFollowsTheSecuredLinkAndDefaultCountdownCausesNoLinkLossAlarm() = runTest {
+        val config = GuardConfig()
+        val clock = TimeProvider { testScheduler.currentTime }
+        val link = inMemoryTransportPair()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = SimulatedSensors().apply { setPower(true) },
+                transport = link.first,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = link.second,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+            )
+        runCurrent()
+        assertTrue(guarded.peerVerified.value)
+        assertTrue(watcher.peerVerified.value)
+
+        // Heartbeats are not overdue while the watcher is idle during the countdown.
+        guarded.requestArm(pin = "4321")
+        runCurrent()
+        advanceTimeBy(9_800L)
+        runCurrent()
+        assertIs<GuardedState.Arming>(guarded.guardedState.value)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertFalse(watcherAlarm.playing)
+
+        // The arm announcement starts the watcher's heartbeat clock.
+        advanceTimeBy(200L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+
+        // Three missed 2-second heartbeats raise LINK_LOST, and reconnecting does not clear it.
+        link.cutLink()
+        runCurrent()
+        assertFalse(guarded.peerVerified.value)
+        assertFalse(watcher.peerVerified.value)
+        advanceTimeBy(6_000L)
+        runCurrent()
+        assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+
+        link.restoreLink()
+        runCurrent()
+        assertTrue(guarded.peerVerified.value)
+        assertTrue(watcher.peerVerified.value)
+        assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+    }
+
+    @Test
+    fun lostRemoteDisarmRemainsUnconfirmedUntilResolvedAndCannotDisarmNewlyArmedSession() = runTest {
+        val config =
+            GuardConfig(
+                countdownMillis = 500L,
+                graceMillis = 300L,
+                heartbeatMillis = 400L,
+                missedHeartbeatThreshold = 3,
+            )
+        val link = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val clock = TimeProvider { testScheduler.currentTime }
+
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = link.first,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = link.second,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "1111")
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+        sensors.emit(SensorEvent.MotionDetected)
+        runCurrent()
+        advanceTimeBy(300L)
+        runCurrent()
+        assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
+        assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
+
+        // Local silence precedes confirmation from the disconnected guard.
+        link.cutLink()
+        watcher.requestDisarm()
+        runCurrent()
+        assertFalse(watcherAlarm.playing)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertTrue(watcher.remoteDisarmPending.value)
+        assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
+
+        // Reconnecting reports the guarded alarm state back to the watcher so the owner can disarm.
+        link.restoreLink()
+        runCurrent()
+        assertFalse(watcher.remoteDisarmPending.value)
+        assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
+
+        watcher.requestDisarm()
+        runCurrent()
+        assertFalse(watcher.remoteDisarmPending.value)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+
+        guarded.requestArm(pin = "2222")
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+
+        link.cutLink()
+        watcher.requestDisarm()
+        runCurrent()
+        assertTrue(watcher.remoteDisarmPending.value)
+
+        guarded.submitPin("2222")
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+
+        guarded.requestArm(pin = "3333")
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+
+        link.restoreLink()
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        assertFalse(watcher.remoteDisarmPending.value)
+
+        // A guard that stayed idle can confirm the ended session on reconnect.
+        link.cutLink()
+        watcher.requestDisarm()
+        runCurrent()
+        assertTrue(watcher.remoteDisarmPending.value)
+
+        guarded.submitPin("3333")
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+
+        link.restoreLink()
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+        assertFalse(watcher.remoteDisarmPending.value)
+    }
+
+    @Test
+    fun disarmInFlightCannotEndALaterSessionOnTheSamePairing() = runTest {
+        val link = inMemoryTransportPair()
+        val config = GuardConfig(countdownMillis = 200L)
+        val pin =
+            kotlin.random.Random
+                .nextInt(1000, 10_000)
+                .toString()
+        val delayedRequests = mutableListOf<Message>()
+        val watcherTransport =
+            object : Transport by link.second {
+                override suspend fun send(message: Message) {
+                    if (message is Message.Disarm && delayedRequests.size < 2) {
+                        delayedRequests += message
+                    } else {
+                        link.second.send(message)
+                    }
+                }
+            }
+
+        fun runtime(role: Role, transport: Transport) = GuardRuntime(
+            role = role,
+            config = config,
+            sensors = SimulatedSensors(),
+            transport = transport,
+            alarmPlayer = RecordingAlarmPlayer(),
+            timeProvider = TimeProvider { testScheduler.currentTime },
+            scope = backgroundScope,
+        )
+
+        val guarded = runtime(Role.GUARDED, link.first)
+        val watcher = runtime(Role.WATCHER, watcherTransport)
+        try {
+            guarded.requestArm(pin)
             runCurrent()
-            assertTrue(guarded.peerVerified.value)
-            assertTrue(watcher.peerVerified.value)
-
-            // An idle change retains the authenticated peer. Movement is switched off for this session.
-            val updated =
-                config.copy(
-                    countdownMillis = 300L,
-                    graceMillis = 700L,
-                    triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.MOTION,
-                )
-            assertTrue(guarded.updateConfig(updated))
-            assertEquals(updated, guarded.config.value)
-            assertTrue(guarded.peerVerified.value)
-            assertTrue(watcher.updateConfig(config.copy(missedHeartbeatThreshold = 5)))
-            assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
-
-            guarded.requestArm(pin = "4826")
+            advanceTimeBy(config.countdownMillis)
             runCurrent()
-            assertEquals(GuardedState.Arming(endsAt = 300L), guarded.guardedState.value)
-            assertFalse(guarded.updateConfig(config))
+            watcher.requestDisarm()
+            runCurrent()
+            assertTrue(watcher.remoteDisarmPending.value)
+            watcher.requestDisarm()
+            runCurrent()
+            assertEquals(2, delayedRequests.size)
+            val (request, retry) = delayedRequests
+            val oldSessionId = assertIs<Message.Disarm>(request).sessionId
+            assertEquals(request, retry)
 
-            // The watcher accepts the Arm announcement that follows the change, then refuses changes too.
-            advanceTimeBy(300L)
+            guarded.submitPin(pin)
+            runCurrent()
+            guarded.requestArm()
+            runCurrent()
+            link.second.send(request)
+            runCurrent()
+            assertIs<GuardedState.Arming>(guarded.guardedState.value)
+
+            advanceTimeBy(config.countdownMillis)
+            runCurrent()
+            watcher.requestDisarm(oldSessionId)
+            link.second.send(retry)
             runCurrent()
             assertIs<GuardedState.Armed>(guarded.guardedState.value)
             assertIs<WatcherState.Watching>(watcher.watcherState.value)
-            assertFalse(watcher.updateConfig(config))
-            assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
 
-            sensors.emit(SensorEvent.MotionDetected)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            sensors.reportInput()
-            runCurrent()
-            assertEquals(
-                GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 1_000L),
-                guarded.guardedState.value,
-            )
-            assertFalse(guarded.updateConfig(config))
-            assertEquals(updated, guarded.config.value)
-        }
-
-    @Test
-    fun silentPeerIsReportedAfterHandshakeTimeoutAndClearedOnceAConnectionIsSecured() =
-        runTest {
-            val config = GuardConfig()
-            val link = RelayedSecureLink(backgroundScope, handshakeTimeoutMillis = 1_000L, startWatcherEnd = false)
-            val clock = TimeProvider { testScheduler.currentTime }
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = link.guardEnd,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                )
-
-            // The link is open but nothing on the other end starts the key exchange.
-            runCurrent()
-            assertFalse(guarded.peerVerified.value)
-            assertFalse(guarded.peerAuthFailed.value)
-            advanceTimeBy(999L)
-            runCurrent()
-            assertFalse(guarded.peerAuthFailed.value)
-            advanceTimeBy(1L)
-            runCurrent()
-            assertTrue(guarded.peerAuthFailed.value)
-
-            link.startWatcherEnd()
-            val watcher =
-                GuardRuntime(
-                    role = Role.WATCHER,
-                    config = config,
-                    sensors = SimulatedSensors(),
-                    transport = link.watcherEnd,
-                    alarmPlayer = RecordingAlarmPlayer(),
-                    timeProvider = clock,
-                    scope = backgroundScope,
-                )
-            link.reconnect()
-            runCurrent()
-            assertTrue(guarded.peerVerified.value)
-            assertFalse(guarded.peerAuthFailed.value)
-            assertTrue(watcher.peerVerified.value)
-            advanceTimeBy(5_000L)
-            runCurrent()
-            assertFalse(guarded.peerAuthFailed.value)
-            assertFalse(watcher.peerAuthFailed.value)
-
-            link.cut()
-            runCurrent()
-            assertFalse(guarded.peerVerified.value)
-            assertFalse(watcher.peerVerified.value)
-            link.reconnect()
-            runCurrent()
-            assertTrue(guarded.peerVerified.value)
-            assertTrue(watcher.peerVerified.value)
-            advanceTimeBy(5_000L)
-            runCurrent()
-            assertFalse(guarded.peerAuthFailed.value)
-            assertFalse(watcher.peerAuthFailed.value)
-        }
-
-    @Test
-    fun sendThatFailsWithAChannelCancellationDoesNotStopTheSessionTicker() =
-        runTest {
-            val closingTransport =
-                object : Transport {
-                    override val incoming: Flow<Message> = emptyFlow()
-                    override val connected: StateFlow<Boolean> = MutableStateFlow(true)
-                    override val secured: StateFlow<Boolean> = MutableStateFlow(true)
-
-                    override suspend fun send(message: Message): Unit = throw CancellationException("Channel was cancelled")
-                }
-            val sensors = SimulatedSensors().apply { setPower(true) }
-            val alarm = RecordingAlarmPlayer()
-            val guarded =
-                GuardRuntime(
-                    role = Role.GUARDED,
-                    config = GuardConfig(countdownMillis = 300L, graceMillis = 500L, heartbeatMillis = 200L),
-                    sensors = sensors,
-                    transport = closingTransport,
-                    alarmPlayer = alarm,
-                    timeProvider = { testScheduler.currentTime },
-                    scope = backgroundScope,
-                    tickIntervalMillis = 100L,
-                )
-
-            guarded.requestArm(pin = "4826")
-            runCurrent()
-            advanceTimeBy(300L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-
-            // Heartbeats, the trigger report, and the grace deadline all still run.
-            advanceTimeBy(400L)
-            runCurrent()
-            assertIs<GuardedState.Armed>(guarded.guardedState.value)
-            sensors.emit(SensorEvent.MotionDetected)
-            runCurrent()
-            assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
-            advanceTimeBy(500L)
-            runCurrent()
-            assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
-            assertTrue(alarm.playing)
-
-            guarded.submitPin("4826")
+            watcher.requestDisarm()
             runCurrent()
             assertEquals(GuardedState.Idle, guarded.guardedState.value)
-            assertFalse(alarm.playing)
+            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+            assertFalse(watcher.remoteDisarmPending.value)
+        } finally {
+            watcher.close()
+            guarded.close()
         }
+    }
+
+    @Test
+    fun lostDisarmConfirmationIsResolvedOnReconnectAndTheNextSessionCanDisarm() = runTest {
+        val link = inMemoryTransportPair()
+        var droppedConfirmation = false
+        val guardTransport =
+            object : Transport by link.first {
+                override suspend fun send(message: Message) {
+                    if (message is Message.Disarm && !droppedConfirmation) {
+                        droppedConfirmation = true
+                    } else {
+                        link.first.send(message)
+                    }
+                }
+            }
+        val config = GuardConfig(countdownMillis = 200L)
+        val clock = TimeProvider { testScheduler.currentTime }
+
+        fun runtime(role: Role, transport: Transport) = GuardRuntime(
+            role = role,
+            config = config,
+            sensors = SimulatedSensors(),
+            transport = transport,
+            alarmPlayer = RecordingAlarmPlayer(),
+            timeProvider = clock,
+            scope = backgroundScope,
+        )
+
+        val guarded = runtime(Role.GUARDED, guardTransport)
+        val watcher = runtime(Role.WATCHER, link.second)
+        val pin =
+            kotlin.random.Random
+                .nextInt(1000, 10_000)
+                .toString()
+
+        fun arm() {
+            guarded.requestArm(pin)
+            runCurrent()
+            advanceTimeBy(config.countdownMillis)
+            runCurrent()
+            assertIs<GuardedState.Armed>(guarded.guardedState.value)
+            assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        }
+
+        try {
+            arm()
+            watcher.requestDisarm()
+            runCurrent()
+            assertTrue(droppedConfirmation)
+            assertEquals(GuardedState.Idle, guarded.guardedState.value)
+            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+            assertTrue(watcher.remoteDisarmPending.value)
+
+            link.cutLink()
+            runCurrent()
+            link.restoreLink()
+            runCurrent()
+            assertTrue(watcher.peerVerified.value)
+            assertFalse(watcher.remoteDisarmPending.value)
+            assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+
+            arm()
+            watcher.requestDisarm()
+            runCurrent()
+            assertEquals(GuardedState.Idle, guarded.guardedState.value)
+            assertFalse(watcher.remoteDisarmPending.value)
+        } finally {
+            watcher.close()
+            guarded.close()
+        }
+    }
+
+    @Test
+    fun configUpdateWhileIdleKeepsCountersAndVerifiedPeerAndIsRefusedDuringSession() = runTest {
+        val config = GuardConfig(countdownMillis = 1_000L, graceMillis = 500L, heartbeatMillis = 400L)
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val clock = TimeProvider { testScheduler.currentTime }
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = watcherTransport,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        runCurrent()
+        assertTrue(guarded.peerVerified.value)
+        assertTrue(watcher.peerVerified.value)
+
+        // An idle change retains the authenticated peer. Movement is switched off for this session.
+        val updated =
+            config.copy(
+                countdownMillis = 300L,
+                graceMillis = 700L,
+                triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.MOTION,
+            )
+        assertTrue(guarded.updateConfig(updated))
+        assertEquals(updated, guarded.config.value)
+        assertTrue(guarded.peerVerified.value)
+        assertTrue(watcher.updateConfig(config.copy(missedHeartbeatThreshold = 5)))
+        assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
+
+        guarded.requestArm(pin = "4826")
+        runCurrent()
+        assertEquals(GuardedState.Arming(endsAt = 300L), guarded.guardedState.value)
+        assertFalse(guarded.updateConfig(config))
+
+        // The watcher accepts the Arm announcement that follows the change, then refuses changes too.
+        advanceTimeBy(300L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+        assertFalse(watcher.updateConfig(config))
+        assertEquals(5, watcher.config.value.missedHeartbeatThreshold)
+
+        sensors.emit(SensorEvent.MotionDetected)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        sensors.reportInput()
+        runCurrent()
+        assertEquals(
+            GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 1_000L),
+            guarded.guardedState.value,
+        )
+        assertFalse(guarded.updateConfig(config))
+        assertEquals(updated, guarded.config.value)
+    }
+
+    @Test
+    fun silentPeerIsReportedAfterHandshakeTimeoutAndClearedOnceAConnectionIsSecured() = runTest {
+        val config = GuardConfig()
+        val link = RelayedSecureLink(backgroundScope, handshakeTimeoutMillis = 1_000L, startWatcherEnd = false)
+        val clock = TimeProvider { testScheduler.currentTime }
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = link.guardEnd,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+            )
+
+        // The link is open but nothing on the other end starts the key exchange.
+        runCurrent()
+        assertFalse(guarded.peerVerified.value)
+        assertFalse(guarded.peerAuthFailed.value)
+        advanceTimeBy(999L)
+        runCurrent()
+        assertFalse(guarded.peerAuthFailed.value)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertTrue(guarded.peerAuthFailed.value)
+
+        link.startWatcherEnd()
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = link.watcherEnd,
+                alarmPlayer = RecordingAlarmPlayer(),
+                timeProvider = clock,
+                scope = backgroundScope,
+            )
+        link.reconnect()
+        runCurrent()
+        assertTrue(guarded.peerVerified.value)
+        assertFalse(guarded.peerAuthFailed.value)
+        assertTrue(watcher.peerVerified.value)
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertFalse(guarded.peerAuthFailed.value)
+        assertFalse(watcher.peerAuthFailed.value)
+
+        link.cut()
+        runCurrent()
+        assertFalse(guarded.peerVerified.value)
+        assertFalse(watcher.peerVerified.value)
+        link.reconnect()
+        runCurrent()
+        assertTrue(guarded.peerVerified.value)
+        assertTrue(watcher.peerVerified.value)
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertFalse(guarded.peerAuthFailed.value)
+        assertFalse(watcher.peerAuthFailed.value)
+    }
+
+    @Test
+    fun sendThatFailsWithAChannelCancellationDoesNotStopTheSessionTicker() = runTest {
+        val closingTransport =
+            object : Transport {
+                override val incoming: Flow<Message> = emptyFlow()
+                override val connected: StateFlow<Boolean> = MutableStateFlow(true)
+                override val secured: StateFlow<Boolean> = MutableStateFlow(true)
+
+                override suspend fun send(message: Message): Unit = throw CancellationException("Channel was cancelled")
+            }
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val alarm = RecordingAlarmPlayer()
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = GuardConfig(countdownMillis = 300L, graceMillis = 500L, heartbeatMillis = 200L),
+                sensors = sensors,
+                transport = closingTransport,
+                alarmPlayer = alarm,
+                timeProvider = { testScheduler.currentTime },
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "4826")
+        runCurrent()
+        advanceTimeBy(300L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+
+        // Heartbeats, the trigger report, and the grace deadline all still run.
+        advanceTimeBy(400L)
+        runCurrent()
+        assertIs<GuardedState.Armed>(guarded.guardedState.value)
+        sensors.emit(SensorEvent.MotionDetected)
+        runCurrent()
+        assertIs<GuardedState.Suspicious>(guarded.guardedState.value)
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
+        assertTrue(alarm.playing)
+
+        guarded.submitPin("4826")
+        runCurrent()
+        assertEquals(GuardedState.Idle, guarded.guardedState.value)
+        assertFalse(alarm.playing)
+    }
 
     private class RecordingKeepAlive : SessionKeepAlive {
         var active: Boolean = false

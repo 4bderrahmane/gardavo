@@ -11,10 +11,9 @@ class DeviceIdentity private constructor(
     private val privateKey: ECDSA.PrivateKey,
     val publicKey: DevicePublicKey,
 ) {
-    fun sign(data: ByteArray): ByteArray =
-        privateKey
-            .signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW)
-            .generateSignatureBlocking(data)
+    fun sign(data: ByteArray): ByteArray = privateKey
+        .signatureGenerator(SHA256, ECDSA.SignatureFormat.RAW)
+        .generateSignatureBlocking(data)
 
     // Storage layout is the public key followed by the private scalar.
     internal fun encodeForStorage(): ByteArray {
@@ -90,15 +89,11 @@ class DevicePublicKey private constructor(
             .toHexString()
     }
 
-    fun verify(
-        data: ByteArray,
-        signature: ByteArray,
-    ): Boolean =
-        runCatching {
-            key
-                .signatureVerifier(SHA256, ECDSA.SignatureFormat.RAW)
-                .tryVerifySignatureBlocking(data, signature)
-        }.getOrDefault(false)
+    fun verify(data: ByteArray, signature: ByteArray): Boolean = runCatching {
+        key
+            .signatureVerifier(SHA256, ECDSA.SignatureFormat.RAW)
+            .tryVerifySignatureBlocking(data, signature)
+    }.getOrDefault(false)
 
     fun toByteArray(): ByteArray = encoded.copyOf()
 

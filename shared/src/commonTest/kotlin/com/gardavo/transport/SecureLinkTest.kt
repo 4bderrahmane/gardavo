@@ -31,129 +31,125 @@ class SecureLinkTest {
     private val phone = DeviceIdentity.generate()
 
     @Test
-    fun silentPeerIsGivenUpAfterTheHandshakeTimeout() =
-        runTest {
-            val sent = mutableListOf<String>()
-            var secured = false
+    fun silentPeerIsGivenUpAfterTheHandshakeTimeout() = runTest {
+        val sent = mutableListOf<String>()
+        var secured = false
 
-            val failure =
-                SecureConnection.listener(laptop, Role.GUARDED, ListenerTrust()).serve(
-                    nextFrame = { awaitCancellation() },
-                    sendFrame = { sent += it },
-                    handshakeTimeoutMillis = 5_000L,
-                    nowMillis = { NOW },
-                    onSecured = { secured = true },
-                    onMessage = {},
-                )
+        val failure =
+            SecureConnection.listener(laptop, Role.GUARDED, ListenerTrust()).serve(
+                nextFrame = { awaitCancellation() },
+                sendFrame = { sent += it },
+                handshakeTimeoutMillis = 5_000L,
+                nowMillis = { NOW },
+                onSecured = { secured = true },
+                onMessage = {},
+            )
 
-            assertEquals(HandshakeFailure.NO_ANSWER, failure)
-            assertEquals(5_000L, testScheduler.currentTime)
-            assertTrue(sent.isEmpty())
-            assertFalse(secured)
-        }
+        assertEquals(HandshakeFailure.NO_ANSWER, failure)
+        assertEquals(5_000L, testScheduler.currentTime)
+        assertTrue(sent.isEmpty())
+        assertFalse(secured)
+    }
 
     @Test
-    fun refusedPeerIsToldWhyAndDeliversNothing() =
-        runTest {
-            val trust = ListenerTrust()
-            trust.openPairing(NOW)
-            val toListener = Channel<String>(Channel.UNLIMITED)
-            val toConnector = Channel<String>(Channel.UNLIMITED)
-            val delivered = mutableListOf<Message>()
-            val guess = PeerExpectation.FirstPairing(laptop.publicKey, PairingToken.generate())
+    fun refusedPeerIsToldWhyAndDeliversNothing() = runTest {
+        val trust = ListenerTrust()
+        trust.openPairing(NOW)
+        val toListener = Channel<String>(Channel.UNLIMITED)
+        val toConnector = Channel<String>(Channel.UNLIMITED)
+        val delivered = mutableListOf<Message>()
+        val guess = PeerExpectation.FirstPairing(laptop.publicKey, PairingToken.generate())
 
-            val connector =
-                launch {
-                    SecureConnection.connector(phone, guess).serve(
+        val connector =
+            launch {
+                SecureConnection.connector(phone, guess).serve(
+                    nextFrame = { toConnector.receiveCatching().getOrNull() },
+                    sendFrame = { toListener.send(it) },
+                    handshakeTimeoutMillis = 5_000L,
+                    nowMillis = { NOW },
+                    onSecured = {},
+                    onMessage = {},
+                )
+            }
+        val failure =
+            SecureConnection.listener(laptop, Role.GUARDED, trust).serve(
+                nextFrame = { toListener.receiveCatching().getOrNull() },
+                sendFrame = { toConnector.send(it) },
+                handshakeTimeoutMillis = 5_000L,
+                nowMillis = { NOW },
+                onSecured = {},
+                onMessage = { delivered += it },
+            )
+        connector.join()
+
+        assertEquals(HandshakeFailure.BAD_TOKEN, failure)
+        assertTrue(delivered.isEmpty())
+        assertNull(trust.knownPeer)
+        assertTrue(trust.pairingOpen.value)
+    }
+
+    @Test
+    fun plainMessageBeforeTheKeyExchangeIsRefused() = runTest {
+        val frames = Channel<String>(Channel.UNLIMITED)
+        val sent = mutableListOf<String>()
+        val delivered = mutableListOf<Message>()
+        frames.send(encodeMessage(Message.Disarm(1L)))
+
+        val failure =
+            SecureConnection.listener(laptop, Role.GUARDED, ListenerTrust(knownPeer = phone.publicKey)).serve(
+                nextFrame = { frames.receiveCatching().getOrNull() },
+                sendFrame = { sent += it },
+                handshakeTimeoutMillis = 5_000L,
+                nowMillis = { NOW },
+                onSecured = {},
+                onMessage = { delivered += it },
+            )
+
+        assertEquals(HandshakeFailure.MALFORMED, failure)
+        assertTrue(delivered.isEmpty())
+        val notice = assertIs<HandshakeMessage.Rejected>(decodeHandshakeMessage(sent.single()))
+        assertEquals(HandshakeFailure.MALFORMED, notice.reason)
+    }
+
+    @Test
+    fun securedLinkDeliversMessagesUntilTheConnectionCloses() = runTest {
+        val trust = ListenerTrust(knownPeer = phone.publicKey)
+        val toListener = Channel<String>(Channel.UNLIMITED)
+        val toConnector = Channel<String>(Channel.UNLIMITED)
+        val atListener = mutableListOf<Message>()
+        val listenerSide = SecureConnection.listener(laptop, Role.GUARDED, trust)
+        val connectorSide = SecureConnection.connector(phone, PeerExpectation.KnownPeer(laptop.publicKey))
+
+        val connector =
+            launch {
+                val end =
+                    connectorSide.serve(
                         nextFrame = { toConnector.receiveCatching().getOrNull() },
                         sendFrame = { toListener.send(it) },
                         handshakeTimeoutMillis = 5_000L,
                         nowMillis = { NOW },
-                        onSecured = {},
+                        onSecured = {
+                            toListener.send(checkNotNull(connectorSide.seal(Message.Heartbeat)))
+                            toListener.send(checkNotNull(connectorSide.seal(Message.Disarm(2L))))
+                            toListener.close()
+                        },
                         onMessage = {},
                     )
-                }
-            val failure =
-                SecureConnection.listener(laptop, Role.GUARDED, trust).serve(
-                    nextFrame = { toListener.receiveCatching().getOrNull() },
-                    sendFrame = { toConnector.send(it) },
-                    handshakeTimeoutMillis = 5_000L,
-                    nowMillis = { NOW },
-                    onSecured = {},
-                    onMessage = { delivered += it },
-                )
-            connector.join()
+                assertNull(end)
+            }
+        val end =
+            listenerSide.serve(
+                nextFrame = { toListener.receiveCatching().getOrNull() },
+                sendFrame = { toConnector.send(it) },
+                handshakeTimeoutMillis = 5_000L,
+                nowMillis = { NOW },
+                onSecured = { result -> assertEquals(phone.publicKey, result.peerIdentity) },
+                onMessage = { atListener += it },
+            )
+        toConnector.close()
+        connector.join()
 
-            assertEquals(HandshakeFailure.BAD_TOKEN, failure)
-            assertTrue(delivered.isEmpty())
-            assertNull(trust.knownPeer)
-            assertTrue(trust.pairingOpen.value)
-        }
-
-    @Test
-    fun plainMessageBeforeTheKeyExchangeIsRefused() =
-        runTest {
-            val frames = Channel<String>(Channel.UNLIMITED)
-            val sent = mutableListOf<String>()
-            val delivered = mutableListOf<Message>()
-            frames.send(encodeMessage(Message.Disarm(1L)))
-
-            val failure =
-                SecureConnection.listener(laptop, Role.GUARDED, ListenerTrust(knownPeer = phone.publicKey)).serve(
-                    nextFrame = { frames.receiveCatching().getOrNull() },
-                    sendFrame = { sent += it },
-                    handshakeTimeoutMillis = 5_000L,
-                    nowMillis = { NOW },
-                    onSecured = {},
-                    onMessage = { delivered += it },
-                )
-
-            assertEquals(HandshakeFailure.MALFORMED, failure)
-            assertTrue(delivered.isEmpty())
-            val notice = assertIs<HandshakeMessage.Rejected>(decodeHandshakeMessage(sent.single()))
-            assertEquals(HandshakeFailure.MALFORMED, notice.reason)
-        }
-
-    @Test
-    fun securedLinkDeliversMessagesUntilTheConnectionCloses() =
-        runTest {
-            val trust = ListenerTrust(knownPeer = phone.publicKey)
-            val toListener = Channel<String>(Channel.UNLIMITED)
-            val toConnector = Channel<String>(Channel.UNLIMITED)
-            val atListener = mutableListOf<Message>()
-            val listenerSide = SecureConnection.listener(laptop, Role.GUARDED, trust)
-            val connectorSide = SecureConnection.connector(phone, PeerExpectation.KnownPeer(laptop.publicKey))
-
-            val connector =
-                launch {
-                    val end =
-                        connectorSide.serve(
-                            nextFrame = { toConnector.receiveCatching().getOrNull() },
-                            sendFrame = { toListener.send(it) },
-                            handshakeTimeoutMillis = 5_000L,
-                            nowMillis = { NOW },
-                            onSecured = {
-                                toListener.send(checkNotNull(connectorSide.seal(Message.Heartbeat)))
-                                toListener.send(checkNotNull(connectorSide.seal(Message.Disarm(2L))))
-                                toListener.close()
-                            },
-                            onMessage = {},
-                        )
-                    assertNull(end)
-                }
-            val end =
-                listenerSide.serve(
-                    nextFrame = { toListener.receiveCatching().getOrNull() },
-                    sendFrame = { toConnector.send(it) },
-                    handshakeTimeoutMillis = 5_000L,
-                    nowMillis = { NOW },
-                    onSecured = { result -> assertEquals(phone.publicKey, result.peerIdentity) },
-                    onMessage = { atListener += it },
-                )
-            toConnector.close()
-            connector.join()
-
-            assertNull(end)
-            assertEquals(listOf(Message.Heartbeat, Message.Disarm(2L)), atListener)
-        }
+        assertNull(end)
+        assertEquals(listOf(Message.Heartbeat, Message.Disarm(2L)), atListener)
+    }
 }

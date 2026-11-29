@@ -115,21 +115,20 @@ private val GardavoShapes =
         large = RoundedCornerShape(8.dp),
     )
 
-private fun gardavoTypography(lora: FontFamily): Typography =
-    Typography(
-        defaultFontFamily = lora,
-        h3 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-0.5).sp),
-        h4 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
-        h5 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp),
-        h6 = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 24.sp),
-        subtitle1 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-        subtitle2 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-        body1 = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-        body2 = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
-        button = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
-        caption = TextStyle(fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
-        overline = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
-    )
+private fun gardavoTypography(lora: FontFamily): Typography = Typography(
+    defaultFontFamily = lora,
+    h3 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-0.5).sp),
+    h4 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.3).sp),
+    h5 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp),
+    h6 = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 24.sp),
+    subtitle1 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
+    subtitle2 = TextStyle(fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    body1 = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    body2 = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 21.sp),
+    button = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
+    caption = TextStyle(fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
+    overline = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+)
 
 /** Large figures for countdowns. Tabular digits keep the number from shifting as it changes. */
 internal val CountdownTextStyle =
@@ -148,12 +147,11 @@ internal val CodeTextStyle =
         lineHeight = 19.sp,
     )
 
-fun Appearance.isDark(systemPrefersDark: Boolean): Boolean =
-    when (this) {
-        Appearance.SYSTEM -> systemPrefersDark
-        Appearance.LIGHT -> false
-        Appearance.DARK -> true
-    }
+fun Appearance.isDark(systemPrefersDark: Boolean): Boolean = when (this) {
+    Appearance.SYSTEM -> systemPrefersDark
+    Appearance.LIGHT -> false
+    Appearance.DARK -> true
+}
 
 /** Resolves the owner's choice, following [systemTheme] when it can tell and Compose's own reading otherwise. */
 @Composable
@@ -187,10 +185,10 @@ fun GardavoTheme(
                 // Edge-to-edge Android windows can overlap the system bars, cutout, and keyboard.
                 Box(
                     modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(palette.background)
-                            .windowInsetsPadding(WindowInsets.safeDrawing),
+                    Modifier
+                        .fillMaxSize()
+                        .background(palette.background)
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
                 ) {
                     content()
                 }
@@ -203,10 +201,7 @@ fun GardavoTheme(
 private val AlarmRed = Color(0xFFB42318)
 
 @Composable
-internal fun AlarmSurface(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
+internal fun AlarmSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val white = GardavoTheme.colors.onDanger
     val alarm =
         GardavoTheme.colors.copy(

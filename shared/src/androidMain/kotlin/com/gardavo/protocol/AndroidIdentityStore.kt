@@ -21,13 +21,12 @@ class AndroidIdentityStore(
     private val file = File(context.applicationContext.noBackupFilesDir, FILE_NAME)
 
     @Synchronized
-    override fun read(): ByteArray? =
-        runCatching {
-            val stored = file.readBytes()
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, stored, 0, NONCE_BYTES))
-            cipher.doFinal(stored, NONCE_BYTES, stored.size - NONCE_BYTES)
-        }.getOrNull()
+    override fun read(): ByteArray? = runCatching {
+        val stored = file.readBytes()
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, stored, 0, NONCE_BYTES))
+        cipher.doFinal(stored, NONCE_BYTES, stored.size - NONCE_BYTES)
+    }.getOrNull()
 
     @Synchronized
     override fun write(encodedIdentity: ByteArray) {

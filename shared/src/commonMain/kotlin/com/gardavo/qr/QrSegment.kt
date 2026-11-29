@@ -22,14 +22,13 @@ internal enum class QrMode(
     ;
 
     /** The character count field widens at versions 10 and 27. */
-    fun countBits(version: Int): Int =
-        countBitsBySizeClass[
-            when {
-                version <= 9 -> 0
-                version <= 26 -> 1
-                else -> 2
-            },
-        ]
+    fun countBits(version: Int): Int = countBitsBySizeClass[
+        when {
+            version <= 9 -> 0
+            version <= 26 -> 1
+            else -> 2
+        },
+    ]
 }
 
 /**
@@ -46,20 +45,14 @@ internal class QrSegment private constructor(
     private val eciBits: Int
         get() = if (declaresUtf8) MODE_INDICATOR_BITS + ECI_ASSIGNMENT_BITS else 0
 
-    fun fits(
-        version: Int,
-        capacityCodewords: Int,
-    ): Boolean {
+    fun fits(version: Int, capacityCodewords: Int): Boolean {
         val countBits = mode.countBits(version)
         return characterCount < (1 shl countBits) &&
             eciBits + MODE_INDICATOR_BITS + countBits + data.size <= capacityCodewords * Byte.SIZE_BITS
     }
 
     /** The header, the data, a terminator and padding, filling exactly [capacityCodewords]. */
-    fun toDataCodewords(
-        version: Int,
-        capacityCodewords: Int,
-    ): IntArray {
+    fun toDataCodewords(version: Int, capacityCodewords: Int): IntArray {
         val capacityBits = capacityCodewords * Byte.SIZE_BITS
         val bits = BitBuffer()
         if (declaresUtf8) {
@@ -80,12 +73,11 @@ internal class QrSegment private constructor(
     }
 
     companion object {
-        fun of(text: String): QrSegment =
-            if (text.all { it in ALPHANUMERIC_CHARACTERS }) {
-                alphanumeric(text)
-            } else {
-                bytes(text.encodeToByteArray(), declaresUtf8 = text.any { it.code > MAX_ASCII })
-            }
+        fun of(text: String): QrSegment = if (text.all { it in ALPHANUMERIC_CHARACTERS }) {
+            alphanumeric(text)
+        } else {
+            bytes(text.encodeToByteArray(), declaresUtf8 = text.any { it.code > MAX_ASCII })
+        }
 
         private fun alphanumeric(text: String): QrSegment {
             val data = BitBuffer()
@@ -100,10 +92,7 @@ internal class QrSegment private constructor(
             return QrSegment(QrMode.ALPHANUMERIC, text.length, data)
         }
 
-        private fun bytes(
-            bytes: ByteArray,
-            declaresUtf8: Boolean,
-        ): QrSegment {
+        private fun bytes(bytes: ByteArray, declaresUtf8: Boolean): QrSegment {
             val data = BitBuffer()
             for (byte in bytes) data.append(byte.toInt() and 0xFF, Byte.SIZE_BITS)
             return QrSegment(QrMode.BYTE, bytes.size, data, declaresUtf8)
@@ -123,10 +112,7 @@ internal class BitBuffer {
     }
 
     /** Appends the low [length] bits of [value], most significant first. */
-    fun append(
-        value: Int,
-        length: Int,
-    ) {
+    fun append(value: Int, length: Int) {
         require(length in 0..MAX_APPEND_BITS && value ushr length == 0) { "The value does not fit in $length bits." }
         for (shift in length - 1 downTo 0) add((value ushr shift) and 1 == 1)
     }

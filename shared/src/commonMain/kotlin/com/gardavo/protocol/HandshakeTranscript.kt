@@ -19,16 +19,15 @@ internal object HandshakeTranscript {
         listener: DevicePublicKey,
         listenerRole: Role,
         listenerName: String,
-    ): ByteArray =
-        hash(
-            HANDSHAKE_DOMAIN.encodeToByteArray(),
-            byteArrayOf(RESPONSE_STAGE, HANDSHAKE_VERSION.toByte()),
-            connectorKey,
-            listenerKey,
-            listener.toByteArray(),
-            byteArrayOf(listenerRole.wireTag),
-            nameDigest(listenerName),
-        )
+    ): ByteArray = hash(
+        HANDSHAKE_DOMAIN.encodeToByteArray(),
+        byteArrayOf(RESPONSE_STAGE, HANDSHAKE_VERSION.toByte()),
+        connectorKey,
+        listenerKey,
+        listener.toByteArray(),
+        byteArrayOf(listenerRole.wireTag),
+        nameDigest(listenerName),
+    )
 
     /** Adds the connector's identity, role, and name. The connector signs this hash and both peers derive keys from it. */
     fun finish(
@@ -40,19 +39,18 @@ internal object HandshakeTranscript {
         connector: DevicePublicKey,
         connectorRole: Role,
         connectorName: String,
-    ): ByteArray =
-        hash(
-            HANDSHAKE_DOMAIN.encodeToByteArray(),
-            byteArrayOf(FINISH_STAGE, HANDSHAKE_VERSION.toByte()),
-            connectorKey,
-            listenerKey,
-            listener.toByteArray(),
-            byteArrayOf(listenerRole.wireTag),
-            nameDigest(listenerName),
-            connector.toByteArray(),
-            byteArrayOf(connectorRole.wireTag),
-            nameDigest(connectorName),
-        )
+    ): ByteArray = hash(
+        HANDSHAKE_DOMAIN.encodeToByteArray(),
+        byteArrayOf(FINISH_STAGE, HANDSHAKE_VERSION.toByte()),
+        connectorKey,
+        listenerKey,
+        listener.toByteArray(),
+        byteArrayOf(listenerRole.wireTag),
+        nameDigest(listenerName),
+        connector.toByteArray(),
+        byteArrayOf(connectorRole.wireTag),
+        nameDigest(connectorName),
+    )
 
     private fun nameDigest(name: String): ByteArray = sha256.hashBlocking(name.encodeToByteArray())
 

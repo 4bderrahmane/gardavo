@@ -44,19 +44,18 @@ data class PairingDetails(
 
     fun toMaskedCode(): String = formatCode(masked = true)
 
-    private fun formatCode(masked: Boolean): String =
-        buildList {
-            add(CODE_PREFIX)
-            add(if (relay == null) CODE_VERSION else RELAY_VERSION)
-            add(listenerRole.codeLetter())
-            relayEndpoint?.let { add(it.scheme) }
-            add(host.trim())
-            add(port.toString())
-            relay?.let { add(if (masked) MASK else it.joinTicket) }
-            add(encodeDeviceNameHex(listenerName))
-            add(if (masked) "${listenerKey.fingerprint}…" else listenerKey.encodeToHex())
-            add(if (masked) MASK else token.encodeToHex())
-        }.joinToString(":").uppercase()
+    private fun formatCode(masked: Boolean): String = buildList {
+        add(CODE_PREFIX)
+        add(if (relay == null) CODE_VERSION else RELAY_VERSION)
+        add(listenerRole.codeLetter())
+        relayEndpoint?.let { add(it.scheme) }
+        add(host.trim())
+        add(port.toString())
+        relay?.let { add(if (masked) MASK else it.joinTicket) }
+        add(encodeDeviceNameHex(listenerName))
+        add(if (masked) "${listenerKey.fingerprint}…" else listenerKey.encodeToHex())
+        add(if (masked) MASK else token.encodeToHex())
+    }.joinToString(":").uppercase()
 
     override fun toString(): String =
         "PairingDetails(host=$host, port=$port, listenerName=$listenerName, listenerKey=${listenerKey.fingerprint}, " +
@@ -84,15 +83,14 @@ data class PairingDetails(
             token: PairingToken,
             listenerRole: Role,
             listenerName: String = DEFAULT_DEVICE_NAME,
-        ): PairingDetails =
-            PairingDetails(
-                host = lanAddressProvider.resolveLanAddress().trim(),
-                port = port,
-                listenerKey = listenerKey,
-                token = token,
-                listenerRole = listenerRole,
-                listenerName = listenerName,
-            )
+        ): PairingDetails = PairingDetails(
+            host = lanAddressProvider.resolveLanAddress().trim(),
+            port = port,
+            listenerKey = listenerKey,
+            token = token,
+            listenerRole = listenerRole,
+            listenerName = listenerName,
+        )
 
         /**
          * Reads a version 1 LAN code or a version 2 relay code in any letter case. A LAN host may contain colons.
@@ -145,10 +143,9 @@ data class PairingDetails(
 
         fun parseCodeResult(code: String): Result<PairingDetails> = runCatching { parseCode(code) }
 
-        private fun Role.codeLetter(): String =
-            when (this) {
-                Role.GUARDED -> "G"
-                Role.WATCHER -> "W"
-            }
+        private fun Role.codeLetter(): String = when (this) {
+            Role.GUARDED -> "G"
+            Role.WATCHER -> "W"
+        }
     }
 }

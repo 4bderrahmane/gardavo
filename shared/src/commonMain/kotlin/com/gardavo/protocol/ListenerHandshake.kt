@@ -18,16 +18,12 @@ class ListenerHandshake(
     private var connectorKey = ByteArray(0)
 
     /** [nowMillis] is checked against the pairing token's deadline. */
-    fun receive(
-        message: HandshakeMessage,
-        nowMillis: Long,
-    ): HandshakeStep =
-        when (message) {
-            is HandshakeMessage.Hello if stage == Stage.AWAITING_HELLO -> onHello(message)
-            is HandshakeMessage.Finish if stage == Stage.AWAITING_FINISH -> onFinish(message, nowMillis)
-            is HandshakeMessage.Rejected -> fail(message.reason, notifyPeer = false)
-            else -> fail(HandshakeFailure.UNEXPECTED_MESSAGE)
-        }
+    fun receive(message: HandshakeMessage, nowMillis: Long): HandshakeStep = when (message) {
+        is HandshakeMessage.Hello if stage == Stage.AWAITING_HELLO -> onHello(message)
+        is HandshakeMessage.Finish if stage == Stage.AWAITING_FINISH -> onFinish(message, nowMillis)
+        is HandshakeMessage.Rejected -> fail(message.reason, notifyPeer = false)
+        else -> fail(HandshakeFailure.UNEXPECTED_MESSAGE)
+    }
 
     private fun onHello(hello: HandshakeMessage.Hello): HandshakeStep {
         if (hello.version != HANDSHAKE_VERSION) return fail(HandshakeFailure.UNSUPPORTED_VERSION)
@@ -51,10 +47,7 @@ class ListenerHandshake(
         )
     }
 
-    private fun onFinish(
-        finish: HandshakeMessage.Finish,
-        nowMillis: Long,
-    ): HandshakeStep {
+    private fun onFinish(finish: HandshakeMessage.Finish, nowMillis: Long): HandshakeStep {
         val own = ephemeral ?: return fail(HandshakeFailure.UNEXPECTED_MESSAGE)
         val peer =
             runCatching { DevicePublicKey.fromHex(finish.identityKey) }.getOrNull()
@@ -93,23 +86,20 @@ class ListenerHandshake(
         ephemeral = null
         return HandshakeStep.Complete(
             result =
-                HandshakeResult(
-                    peerIdentity = peer,
-                    peerName = finish.deviceName,
-                    localRole = role,
-                    peerRole = finish.role,
-                    sendKey = SessionKey(keys.listenerToConnector),
-                    receiveKey = SessionKey(keys.connectorToListener),
-                    newlyPaired = newlyPaired,
-                ),
+            HandshakeResult(
+                peerIdentity = peer,
+                peerName = finish.deviceName,
+                localRole = role,
+                peerRole = finish.role,
+                sendKey = SessionKey(keys.listenerToConnector),
+                receiveKey = SessionKey(keys.connectorToListener),
+                newlyPaired = newlyPaired,
+            ),
             reply = HandshakeMessage.Accepted(keys.listenerConfirmation.toHexString()),
         )
     }
 
-    private fun fail(
-        reason: HandshakeFailure,
-        notifyPeer: Boolean = true,
-    ): HandshakeStep {
+    private fun fail(reason: HandshakeFailure, notifyPeer: Boolean = true): HandshakeStep {
         stage = Stage.DONE
         ephemeral = null
         return HandshakeStep.Failed(reason, HandshakeMessage.Rejected(reason).takeIf { notifyPeer })

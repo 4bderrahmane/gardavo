@@ -12,10 +12,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
  * A screen passes an empty [onBack] to keep back from leaving it.
  */
 @Composable
-internal fun SystemBackHandler(
-    enabled: Boolean = true,
-    onBack: () -> Unit,
-) {
+internal fun SystemBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
     // Offscreen renders have no back dispatcher, and so no back action to handle.
     if (LocalNavigationEventDispatcherOwner.current == null) return
     NavigationBackHandler(

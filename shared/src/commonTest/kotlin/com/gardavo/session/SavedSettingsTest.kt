@@ -13,12 +13,12 @@ class SavedSettingsTest {
         val settings =
             StoredSettings(
                 config =
-                    GuardConfig(
-                        countdownMillis = 3_000L,
-                        graceMillis = 15_000L,
-                        missedHeartbeatThreshold = 10,
-                        triggers = setOf(TriggerReason.INPUT, TriggerReason.DEVICE_CHANGED),
-                    ),
+                GuardConfig(
+                    countdownMillis = 3_000L,
+                    graceMillis = 15_000L,
+                    missedHeartbeatThreshold = 10,
+                    triggers = setOf(TriggerReason.INPUT, TriggerReason.DEVICE_CHANGED),
+                ),
                 appearance = Appearance.DARK,
             )
         assertEquals(settings, decodeSettings(encodeSettings(settings)))

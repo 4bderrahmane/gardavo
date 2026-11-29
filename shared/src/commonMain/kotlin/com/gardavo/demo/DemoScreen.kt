@@ -85,10 +85,7 @@ private fun DemoPane(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DemoControls(
-    session: DemoSession,
-    onExitDemo: (() -> Unit)?,
-) {
+private fun DemoControls(session: DemoSession, onExitDemo: (() -> Unit)?) {
     val reading by session.sensors.currentReading.collectAsState()
     val connected by session.link.connected.collectAsState()
     val state by session.guarded.guardedState.collectAsState()
