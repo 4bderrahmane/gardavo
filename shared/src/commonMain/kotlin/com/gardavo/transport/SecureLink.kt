@@ -10,6 +10,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Time limit for the entire key exchange. */
 internal const val DEFAULT_HANDSHAKE_TIMEOUT_MILLIS: Long = 5_000L
 
+/** Returns the connection's next text frame, or null once the connection has closed. */
+internal typealias FrameReader = suspend () -> String?
+
+internal typealias FrameWriter = suspend (String) -> Unit
+
 private sealed interface ExchangeEnd {
     data object Secured : ExchangeEnd
 
@@ -25,8 +30,8 @@ private sealed interface ExchangeEnd {
  * handshake failure reason, or null on ordinary closure.
  */
 internal suspend fun SecureConnection.serve(
-    nextFrame: suspend () -> String?,
-    sendFrame: suspend (String) -> Unit,
+    nextFrame: FrameReader,
+    sendFrame: FrameWriter,
     handshakeTimeoutMillis: Long,
     nowMillis: () -> Long,
     onSecured: suspend (HandshakeResult) -> Unit,
@@ -50,8 +55,8 @@ internal suspend fun SecureConnection.serve(
 }
 
 private suspend fun SecureConnection.exchangeKeys(
-    nextFrame: suspend () -> String?,
-    sendFrame: suspend (String) -> Unit,
+    nextFrame: FrameReader,
+    sendFrame: FrameWriter,
     nowMillis: () -> Long,
 ): ExchangeEnd {
     while (true) {
