@@ -64,6 +64,7 @@ class WebSocketClientTransport private constructor(
     initialPeerName: String? = null,
     private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
+
     private val clientScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     private val tlsClient = relay?.endpoint?.tls == true
     private val maxFrameBytes = if (relay != null) RELAY_MAX_FRAME_BYTES else null

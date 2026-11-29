@@ -55,6 +55,7 @@ class AppSessionController(
     private var deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
     val pairingCodeTtlMillis: Long = ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS,
 ) {
+
     private val controllerScope =
         CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
 

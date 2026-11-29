@@ -8,6 +8,7 @@ data class GuardConfig(
     /** Conditions that open the grace window while armed. The guarded reducer ignores every other reason. */
     val triggers: Set<TriggerReason> = GUARD_TRIGGERS,
 ) {
+
     val linkLossMillis: Long
         get() = heartbeatMillis * missedHeartbeatThreshold
 

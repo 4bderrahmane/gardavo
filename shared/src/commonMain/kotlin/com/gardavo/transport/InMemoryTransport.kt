@@ -96,6 +96,7 @@ internal class SecureInMemoryTransport(
     private val timeProvider: TimeProvider = SystemTimeProvider,
     private val newConnection: () -> SecureConnection,
 ) : Transport {
+
     private val delivered = Channel<Message>(Channel.BUFFERED)
     private val _secured = MutableStateFlow(false)
     private val _peerName = MutableStateFlow<String?>(null)

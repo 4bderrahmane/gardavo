@@ -50,6 +50,7 @@ class WebSocketServerTransport(
     private val deviceName: String = DEFAULT_DEVICE_NAME,
     private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
+
     private val inbox = Channel<Message>(Channel.BUFFERED)
     private val _connected = MutableStateFlow(false)
     private val _secured = MutableStateFlow(false)

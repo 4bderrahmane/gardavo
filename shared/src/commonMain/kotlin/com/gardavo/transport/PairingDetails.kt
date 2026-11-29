@@ -22,6 +22,7 @@ data class PairingDetails(
     val relay: RelayRoute? = null,
     val listenerName: String = DEFAULT_DEVICE_NAME,
 ) {
+
     val relayEndpoint: RelayEndpoint? = relay?.let { RelayEndpoint(host, port, it.tls) }
 
     init {
