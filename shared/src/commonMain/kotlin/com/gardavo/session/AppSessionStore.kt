@@ -21,6 +21,7 @@ object AppSessionStore {
         lanAddressProvider: LanAddressProvider,
         identityStore: IdentityStore = InMemoryIdentityStore(),
         settingsStore: SettingsStore = InMemorySettingsStore(),
+        peerStore: PeerStore = InMemoryPeerStore(),
         deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
     ): AppSessionController = synchronized(lock) {
         val existing = retained
@@ -41,6 +42,7 @@ object AppSessionStore {
                 lanAddressProvider = lanAddressProvider,
                 identityStore = identityStore,
                 settingsStore = settingsStore,
+                peerStore = peerStore,
                 deviceNameProvider = deviceNameProvider,
             ).also { retained = it }
         }

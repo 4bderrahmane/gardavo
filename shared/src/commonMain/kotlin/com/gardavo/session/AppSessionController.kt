@@ -13,12 +13,15 @@ import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
 import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
+import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.protocol.ListenerTrust
+import com.gardavo.protocol.PairingToken
 import com.gardavo.protocol.normalizeDeviceName
 import com.gardavo.runtime.GuardRuntime
 import com.gardavo.sensors.Sensors
+import com.gardavo.transport.AuthenticatedPeer
 import com.gardavo.transport.LanAddressProvider
 import com.gardavo.transport.LoopbackLanAddressProvider
 import com.gardavo.transport.PairingDetails
@@ -39,6 +42,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -49,6 +56,7 @@ class AppSessionController(
     private var lanAddressProvider: LanAddressProvider = LoopbackLanAddressProvider,
     private val identityStore: IdentityStore = InMemoryIdentityStore(),
     private val settingsStore: SettingsStore = InMemorySettingsStore(),
+    private val peerStore: PeerStore = InMemoryPeerStore(),
     private val timeProvider: TimeProvider = SystemTimeProvider,
     private val requestedServerPort: Int = PairingDetails.DEFAULT_PORT,
     parentScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -78,14 +86,27 @@ class AppSessionController(
     private val _deviceFingerprint = MutableStateFlow<String?>(null)
     private val _identityError = MutableStateFlow<String?>(null)
 
+    // Written under linkLock. Screens read it on the main thread.
+    @Volatile
+    private var rememberedPeer: RememberedPeer? = decodePeer(runCatching { peerStore.read() }.getOrNull())
+    private val _pairedDevice = MutableStateFlow(rememberedPeer?.device)
+    private val _peerStoreError = MutableStateFlow<String?>(null)
+
     private var serverTransport: WebSocketServerTransport? = null
     private var clientTransport: WebSocketClientTransport? = null
-    private val listenerLock = Any()
+
+    // Guards the session that background jobs update, so a job from a session that has ended changes nothing.
+    private val linkLock = Any()
     private var listenerTrust: ListenerTrust? = null
+    private var activeLink: Transport? = null
     private var pairingWatch: Job? = null
     private var pairingExpiryJob: Job? = null
     private var peerNameWatch: Job? = null
     private var relayWatch: Job? = null
+    private var peerMemoryWatch: Job? = null
+    private var roleWatch: Job? = null
+    private var roleAssignment: Job? = null
+    private var restoreAttempted = false
 
     /** Null on the home screen and while reading a code, before the code decides the role. */
     val selectedRole: StateFlow<Role?> = _selectedRole.asStateFlow()
@@ -129,6 +150,11 @@ class AppSessionController(
     val deviceFingerprint: StateFlow<String?> = _deviceFingerprint.asStateFlow()
 
     val identityError: StateFlow<String?> = _identityError.asStateFlow()
+
+    val pairedDevice: StateFlow<PairedDevice?> = _pairedDevice.asStateFlow()
+
+    /** Set when the paired device could not be saved or deleted. The pairing then lasts until the app closes. */
+    val peerStoreError: StateFlow<String?> = _peerStoreError.asStateFlow()
 
     // If storage fails, this run can still use a temporary identity. Its fingerprint is not
     // published, because it would change on the next launch.
@@ -200,17 +226,65 @@ class AppSessionController(
         saveSettings()
     }
 
-    /** Shows a pairing code and waits for the watcher to read it. */
-    fun startGuardedSession() = startListening(Role.GUARDED)
+    /**
+     * Waits for the watcher: the paired device when this device listens for one, or else whichever device reads the
+     * pairing code shown.
+     */
+    fun startGuardedSession() = startSession(Role.GUARDED)
 
-    /** Shows a pairing code and waits for the device to be guarded to read it. */
-    fun startWatcherSession() = startListening(Role.WATCHER)
+    /**
+     * Waits for the device to be guarded: the paired device when this device listens for one, or else whichever device
+     * reads the pairing code shown.
+     */
+    fun startWatcherSession() = startSession(Role.WATCHER)
 
     /** Starts the listener again for the current role, for example after it failed to start. */
     fun restartListener() {
         val role = _selectedRole.value ?: return
         if (_runtime.value?.sessionActive?.value == true) return
-        startListening(role, _pairingDetails.value?.relayEndpoint)
+        val paired = restorablePeer()?.takeIf { it.route.side == LinkSide.LISTENER }
+        if (paired != null) {
+            startSession(role)
+        } else {
+            startListening(role, _pairingDetails.value?.relayEndpoint)
+        }
+    }
+
+    /**
+     * Reconnects to the paired device once, when the app starts on the home screen. A device that listened for it
+     * listens again with its last role; a device that connected to it connects again and takes the role opposite the
+     * listener's. Does nothing once the owner has started something else.
+     */
+    suspend fun restoreRememberedPeer() {
+        identityLoad.await()
+        deviceNameLoad.await()
+        if (restoreAttempted) return
+        restoreAttempted = true
+        if (_selectedRole.value == null && !_codeEntryOpen.value && _linkSide.value == null) {
+            reconnectToPairedDevice()
+        }
+    }
+
+    fun reconnectToPairedDevice() {
+        val peer = restorablePeer() ?: return
+        when (peer.route) {
+            is PeerRoute.Listen, is PeerRoute.ListenViaRelay -> startSession(peer.role)
+            is PeerRoute.Connect, is PeerRoute.ConnectViaRelay -> connectToKnownListener(peer)
+        }
+    }
+
+    /**
+     * Deletes the paired device on this side and ends any link with it, so it needs a new code to pair again. Returns
+     * false, and changes nothing, while a session is running.
+     */
+    fun forgetPairedDevice(): Boolean {
+        if (_runtime.value?.sessionActive?.value == true) return false
+        disposeActiveSessionResources()
+        synchronized(linkLock) { forgetRememberedPeerLocked() }
+        _setupError.value = null
+        _selectedRole.value = null
+        _codeEntryOpen.value = false
+        return true
     }
 
     fun changeListenerNetwork(relay: RelayEndpoint?) {
@@ -224,20 +298,15 @@ class AppSessionController(
     }
 
     /**
-     * Replaces the code on screen while the runtime is idle. The device paired with the old code is forgotten
-     * and disconnected.
+     * Replaces the code on screen while the runtime is idle. The device paired with the old code is forgotten, here
+     * and in the peer store, and disconnected.
      */
     fun regeneratePairingCode() {
         val trust = listenerTrust ?: return
         val role = _selectedRole.value ?: return
-        val runtime = _runtime.value
-        val busy =
-            when (role) {
-                Role.GUARDED -> runtime?.guardedState?.value != GuardedState.Idle
-                Role.WATCHER -> runtime?.watcherState?.value != WatcherState.NotWatching
-            }
-        if (runtime != null && busy) {
-            return
+        if (!runtimeIdle()) return
+        synchronized(linkLock) {
+            if (trust.knownPeer != null && trust.knownPeer == rememberedPeer?.key) forgetRememberedPeerLocked()
         }
         _pairingDetails.value?.relayEndpoint?.let {
             startListening(role, it)
@@ -303,10 +372,13 @@ class AppSessionController(
         _transport.value = client
         _peerName.value = details.listenerName
         watchPeerName(client)
+        rememberAuthenticatedPeers(client) { PeerRoute.toListenerOf(details) }
+        followRoleSwitches(client)
         _linkSide.value = LinkSide.CONNECTOR
         replaceRuntime(role, client)
         _selectedRole.value = role
         _codeEntryOpen.value = false
+        synchronized(linkLock) { activeLink = client }
         client.connect()
         return Result.success(details)
     }
@@ -348,20 +420,45 @@ class AppSessionController(
         normalizeDeviceName(runCatching { provider.deviceName() }.getOrDefault(DEFAULT_DEVICE_NAME))
     }
 
-    private fun startListening(role: Role, relay: RelayEndpoint? = null) {
+    private fun startSession(role: Role) {
+        val paired = restorablePeer()
+        when (val route = paired?.route) {
+            is PeerRoute.Listen -> startListening(role, relay = null, paired = paired)
+            is PeerRoute.ListenViaRelay -> startListening(role, relay = route.relay, paired = paired)
+            is PeerRoute.Connect, is PeerRoute.ConnectViaRelay, null -> startListening(role)
+        }
+    }
+
+    /**
+     * Listens on the LAN, or through [relay]. With [paired], only that device is admitted and no token is opened, so
+     * no code is shown; otherwise the first device to use the new code pairs.
+     */
+    private fun startListening(
+        role: Role,
+        relay: RelayEndpoint? = null,
+        paired: RememberedPeer? = null,
+    ) {
         disposeActiveSessionResources()
         _setupError.value = null
         val identity = deviceIdentity()
         val localName = localDeviceName()
-        val trust = ListenerTrust()
-        val token = trust.openPairing(nowMillis = timeProvider.nowMillis(), ttlMillis = pairingCodeTtlMillis)
+        val trust = ListenerTrust(knownPeer = paired?.key, knownPeerName = paired?.name)
+        // The screens take the address, port, and name from the details. Without an open token they draw no code, and
+        // the token they carry is one the trust never accepts.
+        val token =
+            if (paired == null) {
+                trust.openPairing(nowMillis = timeProvider.nowMillis(), ttlMillis = pairingCodeTtlMillis)
+            } else {
+                PairingToken.generate()
+            }
         val details: PairingDetails
         val transport: Transport
         if (relay == null) {
+            val port = (paired?.route as? PeerRoute.Listen)?.port ?: requestedServerPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT
             details =
                 PairingDetails.createForLan(
                     lanAddressProvider = lanAddressProvider,
-                    port = requestedServerPort.takeIf { it > 0 } ?: PairingDetails.DEFAULT_PORT,
+                    port = port,
                     listenerKey = identity.publicKey,
                     token = token,
                     listenerRole = role,
@@ -373,14 +470,15 @@ class AppSessionController(
                     role = role,
                     trust = trust,
                     bindHost = "0.0.0.0",
-                    requestedPort = requestedServerPort,
+                    requestedPort = if (paired != null) port else requestedServerPort,
                     deviceName = localName,
                     timeProvider = timeProvider,
                 )
             serverTransport = server
             transport = server
+            rememberAuthenticatedPeers(server) { PeerRoute.Listen(server.listeningPort) }
         } else {
-            val keys = RelayRoomKeys()
+            val keys = (paired?.route as? PeerRoute.ListenViaRelay)?.keys ?: RelayRoomKeys()
             details =
                 PairingDetails(
                     host = relay.host,
@@ -404,10 +502,14 @@ class AppSessionController(
                 )
             clientTransport = client
             transport = client
+            rememberAuthenticatedPeers(client) { PeerRoute.ListenViaRelay(relay, keys) }
         }
-        synchronized(listenerLock) { listenerTrust = trust }
+        synchronized(linkLock) {
+            listenerTrust = trust
+            activeLink = transport
+        }
         _pairingCodeExpired.value = false
-        _pairingCodeOpen.value = true
+        _pairingCodeOpen.value = paired == null
         pairingWatch =
             controllerScope.launch {
                 launch {
@@ -417,7 +519,7 @@ class AppSessionController(
                     trust.pairingExpired.collect { expired -> updateListener(trust) { _pairingCodeExpired.value = expired } }
                 }
             }
-        schedulePairingExpiry(trust)
+        if (paired == null) schedulePairingExpiry(trust)
         watchPeerName(transport)
         _transport.value = transport
         _pairingDetails.value = details
@@ -434,6 +536,132 @@ class AppSessionController(
             transport.connect()
         } else if (transport is WebSocketServerTransport) {
             startLanServer(transport, trust)
+        }
+    }
+
+    /**
+     * Connects to the listener this device paired with before. The listener's role decides this device's, so the
+     * runtime starts once the key exchange has run, and the home screen shows the attempt until then.
+     */
+    private fun connectToKnownListener(peer: RememberedPeer) {
+        val (host, port, room) =
+            when (val route = peer.route) {
+                is PeerRoute.Connect -> Triple(route.host, route.port, null)
+                is PeerRoute.ConnectViaRelay -> Triple(route.relay.host, route.relay.port, route.room)
+                is PeerRoute.Listen, is PeerRoute.ListenViaRelay -> return
+            }
+        disposeActiveSessionResources()
+        _setupError.value = null
+        val client =
+            WebSocketClientTransport.toKnownListener(
+                host = host,
+                port = port,
+                relayRoom = room,
+                listenerKey = peer.key,
+                listenerName = peer.name,
+                identity = deviceIdentity(),
+                scope = controllerScope,
+                deviceName = localDeviceName(),
+                timeProvider = timeProvider,
+            )
+        clientTransport = client
+        _transport.value = client
+        _peerName.value = peer.name
+        watchPeerName(client)
+        rememberAuthenticatedPeers(client) { peer.route }
+        followRoleSwitches(client)
+        _linkSide.value = LinkSide.CONNECTOR
+        _selectedRole.value = null
+        _codeEntryOpen.value = false
+        synchronized(linkLock) { activeLink = client }
+        roleAssignment =
+            controllerScope.launch {
+                val assigned = client.authenticatedPeer.filterNotNull().first()
+                updateLink(client) {
+                    replaceRuntime(assigned.localRole, client)
+                    _selectedRole.value = assigned.localRole
+                }
+            }
+        client.connect()
+    }
+
+    private fun rememberAuthenticatedPeers(transport: Transport, route: () -> PeerRoute) {
+        peerMemoryWatch?.cancel()
+        peerMemoryWatch =
+            controllerScope.launch {
+                transport.authenticatedPeer.filterNotNull().collect { peer ->
+                    updateLink(transport) { rememberPeerLocked(peer, route()) }
+                }
+            }
+    }
+
+    // A listener that has switched to this device's role refuses the pinned role. Once this device is idle, it
+    // reconnects without a role and takes the other one; while busy, it keeps the refusal on screen.
+    private fun followRoleSwitches(client: WebSocketClientTransport) {
+        roleWatch?.cancel()
+        roleWatch =
+            controllerScope.launch {
+                combine(client.securityFailure, _runtime) { failure, runtime -> failure to runtime }
+                    .collectLatest { (failure, runtime) ->
+                        if (failure == HandshakeFailure.SAME_ROLE) reconnectOnceIdle(client, runtime)
+                    }
+            }
+    }
+
+    // The runtime can turn busy again between waking up and taking the lock, so it waits again until it reconnects
+    // or the session ends.
+    private suspend fun reconnectOnceIdle(client: WebSocketClientTransport, runtime: GuardRuntime?) {
+        var busyAgain = true
+        while (busyAgain) {
+            runtime?.awaitIdle()
+            busyAgain = false
+            updateLink(client) {
+                if (!runtimeIdle()) {
+                    busyAgain = true
+                } else if (rememberedPeer?.route?.side == LinkSide.CONNECTOR) {
+                    reconnectToPairedDevice()
+                }
+            }
+        }
+    }
+
+    private fun rememberPeerLocked(peer: AuthenticatedPeer, route: PeerRoute) {
+        // A temporary identity changes on the next launch, so the peer could not recognise this device again.
+        if (_identityError.value != null) return
+        val remembered = RememberedPeer(key = peer.key, name = peer.name, role = peer.localRole, route = route)
+        if (remembered == rememberedPeer) return
+        rememberedPeer = remembered
+        _pairedDevice.value = remembered.device
+        _peerStoreError.value =
+            runCatching { peerStore.write(encodePeer(remembered)) }
+                .exceptionOrNull()
+                ?.let { "The paired device could not be saved. The pairing lasts until the app closes." }
+    }
+
+    private fun forgetRememberedPeerLocked() {
+        rememberedPeer = null
+        _pairedDevice.value = null
+        _peerStoreError.value =
+            runCatching { peerStore.clear() }
+                .exceptionOrNull()
+                ?.let { "The paired device could not be deleted from storage. It may reconnect after a restart." }
+    }
+
+    /** The paired device, unless this run uses a temporary identity that the device would not recognise. */
+    private fun restorablePeer(): RememberedPeer? = rememberedPeer.takeIf { _identityError.value == null }
+
+    private fun runtimeIdle(): Boolean {
+        val runtime = _runtime.value ?: return true
+        return when (runtime.role) {
+            Role.GUARDED -> runtime.guardedState.value == GuardedState.Idle
+            Role.WATCHER -> runtime.watcherState.value == WatcherState.NotWatching
+        }
+    }
+
+    private suspend fun GuardRuntime.awaitIdle() {
+        when (role) {
+            Role.GUARDED -> guardedState.first { it == GuardedState.Idle }
+            Role.WATCHER -> watcherState.first { it == WatcherState.NotWatching }
         }
     }
 
@@ -458,8 +686,14 @@ class AppSessionController(
     }
 
     // A completed bind or registration from the previous network must never publish over its replacement.
-    private inline fun updateListener(trust: ListenerTrust, update: () -> Unit): Boolean = synchronized(listenerLock) {
+    private inline fun updateListener(trust: ListenerTrust, update: () -> Unit): Boolean = synchronized(linkLock) {
         if (listenerTrust !== trust) return false
+        update()
+        true
+    }
+
+    private inline fun updateLink(transport: Transport, update: () -> Unit): Boolean = synchronized(linkLock) {
+        if (activeLink !== transport) return false
         update()
         true
     }
@@ -502,7 +736,10 @@ class AppSessionController(
     }
 
     private fun disposeActiveSessionResources() {
-        synchronized(listenerLock) { listenerTrust = null }
+        synchronized(linkLock) {
+            listenerTrust = null
+            activeLink = null
+        }
         alarmPlayer.stop()
         _runtime.value?.close()
         _runtime.value = null
@@ -518,6 +755,12 @@ class AppSessionController(
         pairingWatch = null
         peerNameWatch?.cancel()
         peerNameWatch = null
+        peerMemoryWatch?.cancel()
+        peerMemoryWatch = null
+        roleWatch?.cancel()
+        roleWatch = null
+        roleAssignment?.cancel()
+        roleAssignment = null
         _pairingCodeOpen.value = false
         _pairingCodeExpired.value = false
         _peerName.value = null

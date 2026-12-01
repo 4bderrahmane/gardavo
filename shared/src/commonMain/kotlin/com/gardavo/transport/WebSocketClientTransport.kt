@@ -5,6 +5,7 @@ import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
 import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
+import com.gardavo.protocol.DevicePublicKey
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.Message
@@ -205,8 +206,12 @@ class WebSocketClientTransport private constructor(
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
                             nowMillis = timeProvider::nowMillis,
                             onSecured = { result ->
-                                // Reconnect with the saved identity because the one-time token is spent.
-                                if (peer is SocketPeer.Connector) peer.expectation = PeerExpectation.KnownPeer(result.peerIdentity)
+                                // Reconnect with the proven identity because the one-time token is spent, and keep this
+                                // role, so a listener that has switched roles is refused instead of swapping them unseen.
+                                if (peer is SocketPeer.Connector) {
+                                    peer.expectation = PeerExpectation.KnownPeer(result.peerIdentity)
+                                    peer.role = result.localRole
+                                }
                                 sessionMutex.withLock {
                                     activeConnection = connection
                                     _peerName.value = result.peerName
@@ -345,6 +350,32 @@ class WebSocketClientTransport private constructor(
             timeProvider = timeProvider,
         )
 
+        /**
+         * Reconnects to a listener this device paired with before, at [host] and [port] or through the relay room
+         * [relayRoom] at that address. The listener's key must match [listenerKey], and its role decides this device's.
+         */
+        internal fun toKnownListener(
+            host: String,
+            port: Int,
+            relayRoom: RelayRoute?,
+            listenerKey: DevicePublicKey,
+            listenerName: String,
+            identity: DeviceIdentity,
+            scope: CoroutineScope,
+            trustManager: X509TrustManager? = null,
+            deviceName: String = DEFAULT_DEVICE_NAME,
+            timeProvider: TimeProvider = SystemTimeProvider,
+        ): WebSocketClientTransport = WebSocketClientTransport(
+            host = host,
+            port = port,
+            peer = SocketPeer.Connector(identity, PeerExpectation.KnownPeer(listenerKey), role = null, deviceName),
+            relay = relayRoom?.let { RelaySocket(RelayEndpoint(host, port, it.tls), "/relay/join", it.joinTicket) },
+            scope = scope,
+            trustManager = trustManager,
+            initialPeerName = listenerName,
+            timeProvider = timeProvider,
+        )
+
         internal fun relayListener(
             endpoint: RelayEndpoint,
             ownerTicket: String,
@@ -389,7 +420,7 @@ private sealed interface SocketPeer {
     class Connector(
         private val identity: DeviceIdentity,
         var expectation: PeerExpectation,
-        private val role: Role?,
+        var role: Role?,
         private val deviceName: String,
     ) : SocketPeer {
         override fun open(): SecureConnection = SecureConnection.connector(identity, expectation, role, deviceName)
