@@ -96,6 +96,8 @@ fun App(
     val serverReady by controller.serverReady.collectAsState()
     val deviceFingerprint by controller.deviceFingerprint.collectAsState()
     val identityError by controller.identityError.collectAsState()
+    val pairedDevice by controller.pairedDevice.collectAsState()
+    val peerStoreError by controller.peerStoreError.collectAsState()
 
     // Reconnects to the paired device when the app starts. The controller does this once, so recomposition and
     // activity recreation do not restart a session.
@@ -155,15 +157,33 @@ fun App(
                             onBack = controller::leaveSession,
                         )
                     } else {
+                        // Until the key exchange gives it a role, a device reconnecting to its paired device waits here.
+                        val attempt = transport?.takeIf { linkSide == LinkSide.CONNECTOR }?.let { reconnecting ->
+                            PairedLinkAttempt(
+                                connected = reconnecting.connected.collectAsState().value,
+                                connectionError = reconnecting.lastError.collectAsState().value,
+                                failure = reconnecting.securityFailure.collectAsState().value,
+                            )
+                        }
                         HomeScreen(
                             onGuard = controller::startGuardedSession,
                             onWatch = controller::startWatcherSession,
                             onPairWithCode = controller::openCodeEntry,
                             canScan = codeScanner.available,
                             onOpenSettings = controller::openSettings,
-                            onOpenDemo = onOpenDemo,
+                            onOpenDemo = onOpenDemo?.let { openDemo ->
+                                {
+                                    controller.leaveSession()
+                                    openDemo()
+                                }
+                            },
                             deviceFingerprint = deviceFingerprint,
                             identityError = identityError,
+                            pairedDevice = pairedDevice,
+                            pairedLinkAttempt = attempt,
+                            peerStoreError = peerStoreError,
+                            onReconnect = controller::reconnectToPairedDevice,
+                            onForget = { controller.forgetPairedDevice() },
                         )
                     }
                 }

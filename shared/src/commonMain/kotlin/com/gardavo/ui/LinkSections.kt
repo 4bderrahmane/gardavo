@@ -314,6 +314,26 @@ internal fun noAnswerStatus(peerName: String): String = "No answer from $peerNam
 internal fun noAnswerText(peerName: String): String =
     "$peerName accepted the connection but did not finish the key exchange in time. This device keeps retrying."
 
+internal fun knownPeerRefusalText(peerName: String, failure: HandshakeFailure): String = when (failure) {
+    HandshakeFailure.UNEXPECTED_PEER ->
+        "The device that answered is not $peerName: it presented a different identity key. If $peerName was reset or " +
+            "reinstalled, forget it on this device and pair again with a code."
+
+    HandshakeFailure.UNKNOWN_PEER -> "$peerName no longer knows this device. Forget it on this device, then pair again with a code."
+
+    HandshakeFailure.SAME_ROLE ->
+        "$peerName now holds this device's role. Once this device is idle, it reconnects and takes the other role."
+
+    else -> "$peerName refused the connection. Try again, or forget it on this device and pair again with a code."
+}
+
+internal fun knownPeerUnreachableHint(peerName: String, viaRelay: Boolean): String = if (viaRelay) {
+    "Check that both devices can reach the relay and that Gardavo is open on $peerName. This device keeps retrying."
+} else {
+    "Check that Gardavo is open on $peerName and that both devices share a network. If its address has changed, pair " +
+        "again with a code. This device keeps retrying."
+}
+
 internal fun unreachableHint(peer: Role, viaRelay: Boolean): String = if (viaRelay) {
     "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
 } else {
