@@ -1,5 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -14,6 +16,18 @@ version = libs.versions.gardavo.get()
 
 kotlin {
     jvmToolchain(25)
+
+    // OkHttp runs on both targets but on no other platform, so the code that uses it lives in a source set they share.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmAndAndroid") {
+                withJvm()
+                // withAndroidTarget() does not match the target of the Android library plugin used here.
+                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+            }
+        }
+    }
 
     android {
         namespace = "com.gardavo.shared"
@@ -53,11 +67,14 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.cio)
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.okhttp)
             implementation(libs.ktor.server.cio)
             implementation(libs.ktor.server.core)
             implementation(libs.ktor.server.websockets)
             implementation(libs.ktor.websockets)
+        }
+
+        named("jvmAndAndroidMain").dependencies {
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.okhttp)
         }
 

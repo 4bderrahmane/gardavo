@@ -13,7 +13,6 @@ import com.gardavo.protocol.PeerExpectation
 import com.gardavo.protocol.SecureConnection
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.bearerAuth
@@ -43,10 +42,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 /**
  * Reconnects using the listener identity saved after first pairing. A dropped link or silent listener is
@@ -61,7 +56,7 @@ class WebSocketClientTransport private constructor(
     private val reconnectDelayMillis: Long = DEFAULT_RECONNECT_DELAY_MILLIS,
     private val handshakeTimeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS,
     scope: CoroutineScope,
-    trustManager: X509TrustManager? = null,
+    tlsClientFactory: TlsClientFactory = platformTlsClientFactory(),
     initialPeerName: String? = null,
     private val timeProvider: TimeProvider = SystemTimeProvider,
 ) : Transport {
@@ -71,31 +66,12 @@ class WebSocketClientTransport private constructor(
     private val maxFrameBytes = if (relay != null) RELAY_MAX_FRAME_BYTES else null
     private val httpClient =
         if (tlsClient) {
-            // OkHttp uses the platform TLS stack so TLS 1.3-only proxies work; Ktor CIO stops at TLS 1.2.
-            // Cleartext LAN sockets stay on CIO so Android's default cleartext policy remains intact.
-            HttpClient(OkHttp) {
-                followRedirects = false
-                install(WebSockets)
-                engine {
-                    config {
-                        followRedirects(false)
-                        followSslRedirects(false)
-                        connectTimeout(DEFAULT_CONNECT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                        readTimeout(KEEP_ALIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                        writeTimeout(KEEP_ALIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                        // OkHttp closes the socket if a ping gets no pong by the next ping, so the interval is the deadline.
-                        pingInterval(KEEP_ALIVE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                        trustManager?.let { trusted ->
-                            val sslContext =
-                                SSLContext.getInstance("TLS").apply {
-                                    init(null, arrayOf<TrustManager>(trusted), null)
-                                }
-                            sslSocketFactory(sslContext.socketFactory, trusted)
-                        }
-                    }
-                }
-            }
+            tlsClientFactory.create(
+                connectTimeoutMillis = DEFAULT_CONNECT_TIMEOUT_MILLIS,
+                keepAliveTimeoutMillis = KEEP_ALIVE_TIMEOUT_MILLIS,
+            )
         } else {
+            // Cleartext LAN sockets stay on CIO so Android's default cleartext policy remains intact.
             HttpClient(CIO) {
                 if (relay != null) followRedirects = false
                 install(WebSockets) {
@@ -336,7 +312,7 @@ class WebSocketClientTransport private constructor(
             details: PairingDetails,
             identity: DeviceIdentity,
             scope: CoroutineScope,
-            trustManager: X509TrustManager? = null,
+            tlsClientFactory: TlsClientFactory = platformTlsClientFactory(),
             deviceName: String = DEFAULT_DEVICE_NAME,
             timeProvider: TimeProvider = SystemTimeProvider,
         ): WebSocketClientTransport = WebSocketClientTransport(
@@ -345,7 +321,7 @@ class WebSocketClientTransport private constructor(
             peer = SocketPeer.Connector(identity, details.toExpectation(), details.connectorRole, deviceName),
             relay = details.relayEndpoint?.let { RelaySocket(it, "/relay/join", checkNotNull(details.relay).joinTicket) },
             scope = scope,
-            trustManager = trustManager,
+            tlsClientFactory = tlsClientFactory,
             initialPeerName = details.listenerName,
             timeProvider = timeProvider,
         )
@@ -362,7 +338,7 @@ class WebSocketClientTransport private constructor(
             listenerName: String,
             identity: DeviceIdentity,
             scope: CoroutineScope,
-            trustManager: X509TrustManager? = null,
+            tlsClientFactory: TlsClientFactory = platformTlsClientFactory(),
             deviceName: String = DEFAULT_DEVICE_NAME,
             timeProvider: TimeProvider = SystemTimeProvider,
         ): WebSocketClientTransport = WebSocketClientTransport(
@@ -371,7 +347,7 @@ class WebSocketClientTransport private constructor(
             peer = SocketPeer.Connector(identity, PeerExpectation.KnownPeer(listenerKey), role = null, deviceName),
             relay = relayRoom?.let { RelaySocket(RelayEndpoint(host, port, it.tls), "/relay/join", it.joinTicket) },
             scope = scope,
-            trustManager = trustManager,
+            tlsClientFactory = tlsClientFactory,
             initialPeerName = listenerName,
             timeProvider = timeProvider,
         )
@@ -383,7 +359,7 @@ class WebSocketClientTransport private constructor(
             role: Role,
             trust: ListenerTrust,
             scope: CoroutineScope,
-            trustManager: X509TrustManager? = null,
+            tlsClientFactory: TlsClientFactory = platformTlsClientFactory(),
             deviceName: String = DEFAULT_DEVICE_NAME,
             timeProvider: TimeProvider = SystemTimeProvider,
         ): WebSocketClientTransport = WebSocketClientTransport(
@@ -392,7 +368,7 @@ class WebSocketClientTransport private constructor(
             peer = SocketPeer.Listener(identity, role, trust, deviceName),
             relay = RelaySocket(endpoint, "/relay/listen", ownerTicket),
             scope = scope,
-            trustManager = trustManager,
+            tlsClientFactory = tlsClientFactory,
             initialPeerName = trust.knownPeerName,
             timeProvider = timeProvider,
         )

@@ -391,8 +391,9 @@ class RelayTransportTest {
                 RelayRoute(tls = true, joinTicket = keys.joinTicket),
             )
         val untrustedListener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this)
-        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this, tls.trustManager)
-        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this, tls.trustManager)
+        val trustedClients = OkHttpTlsClientFactory(tls.trustManager)
+        val listener = WebSocketClientTransport.relayListener(endpoint, keys.ownerTicket, identity, role, trust, this, trustedClients)
+        val guest = WebSocketClientTransport.fromCode(details, DeviceIdentity.generate(), this, trustedClients)
         val redirectEndpoint = RelayEndpoint("127.0.0.1", redirectTrap.port, tls = true)
         val redirectedListener =
             WebSocketClientTransport.relayListener(
@@ -402,7 +403,7 @@ class RelayTransportTest {
                 role,
                 ListenerTrust(),
                 this,
-                tls.trustManager,
+                trustedClients,
             )
         try {
             withTimeout(25_000) {
