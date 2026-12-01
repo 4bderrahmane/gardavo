@@ -6,6 +6,7 @@ import com.gardavo.platform.TimeProvider
 import com.gardavo.protocol.DEFAULT_DEVICE_NAME
 import com.gardavo.protocol.DeviceIdentity
 import com.gardavo.protocol.HandshakeFailure
+import com.gardavo.protocol.HandshakeResult
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.Message
 import com.gardavo.protocol.SecureConnection
@@ -55,6 +56,7 @@ class WebSocketServerTransport(
     private val _connected = MutableStateFlow(false)
     private val _secured = MutableStateFlow(false)
     private val _peerName = MutableStateFlow(trust.knownPeerName)
+    private val _authenticatedPeer = MutableStateFlow<AuthenticatedPeer?>(null)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
     private val sessionMutex = Mutex()
     private val openSessions = linkedSetOf<WebSocketSession>()
@@ -69,6 +71,8 @@ class WebSocketServerTransport(
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
     override val peerName: StateFlow<String?> = _peerName.asStateFlow()
+
+    override val authenticatedPeer: StateFlow<AuthenticatedPeer?> = _authenticatedPeer.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -141,7 +145,7 @@ class WebSocketServerTransport(
                             sendFrame = { socket.send(Frame.Text(it)) },
                             handshakeTimeoutMillis = handshakeTimeoutMillis,
                             nowMillis = timeProvider::nowMillis,
-                            onSecured = { result -> promote(socket, connection, result.peerName) },
+                            onSecured = { result -> promote(socket, connection, result) },
                             onMessage = { inbox.send(it) },
                         )
                     if (failure != null) {
@@ -160,14 +164,15 @@ class WebSocketServerTransport(
     private suspend fun promote(
         socket: WebSocketSession,
         connection: SecureConnection,
-        peerName: String,
+        result: HandshakeResult,
     ) {
         val replaced =
             sessionMutex.withLock {
                 val older = securedSessions.keys.toList()
                 securedSessions.clear()
                 securedSessions[socket] = connection
-                _peerName.value = peerName
+                _peerName.value = result.peerName
+                _authenticatedPeer.value = AuthenticatedPeer(result.peerIdentity, result.peerName, result.localRole)
                 _securityFailure.value = null
                 _secured.value = true
                 older
@@ -210,7 +215,7 @@ class WebSocketServerTransport(
         }
     }
 
-    /** Disconnects all peers and clears the last refusal while keeping the listener running. */
+    /** Disconnects all peers and clears the last refusal and authenticated peer while keeping the listener running. */
     suspend fun disconnectPeer() {
         val sessions =
             sessionMutex.withLock {
@@ -220,6 +225,7 @@ class WebSocketServerTransport(
                 _connected.value = false
                 _secured.value = false
                 _peerName.value = trust.knownPeerName
+                _authenticatedPeer.value = null
                 _securityFailure.value = null
                 current
             }
@@ -236,6 +242,7 @@ class WebSocketServerTransport(
         _connected.value = false
         _secured.value = false
         _peerName.value = null
+        _authenticatedPeer.value = null
         val currentServer = server
         server = null
         currentServer?.stop(gracePeriodMillis = 50L, timeoutMillis = 200L)

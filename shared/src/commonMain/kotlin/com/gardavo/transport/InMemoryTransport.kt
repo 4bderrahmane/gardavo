@@ -100,6 +100,7 @@ internal class SecureInMemoryTransport(
     private val delivered = Channel<Message>(Channel.BUFFERED)
     private val _secured = MutableStateFlow(false)
     private val _peerName = MutableStateFlow<String?>(null)
+    private val _authenticatedPeer = MutableStateFlow<AuthenticatedPeer?>(null)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
 
     @Volatile
@@ -112,6 +113,8 @@ internal class SecureInMemoryTransport(
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
     override val peerName: StateFlow<String?> = _peerName.asStateFlow()
+
+    override val authenticatedPeer: StateFlow<AuthenticatedPeer?> = _authenticatedPeer.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -140,6 +143,7 @@ internal class SecureInMemoryTransport(
                     onSecured = { result ->
                         active = current to connection
                         _peerName.value = result.peerName
+                        _authenticatedPeer.value = AuthenticatedPeer(result.peerIdentity, result.peerName, result.localRole)
                         _secured.value = true
                     },
                     onMessage = { delivered.send(it) },

@@ -107,6 +107,7 @@ class WebSocketClientTransport private constructor(
     private val _connected = MutableStateFlow(false)
     private val _secured = MutableStateFlow(false)
     private val _peerName = MutableStateFlow(initialPeerName)
+    private val _authenticatedPeer = MutableStateFlow<AuthenticatedPeer?>(null)
     private val _securityFailure = MutableStateFlow<HandshakeFailure?>(null)
     private val _lastError = MutableStateFlow<String?>(null)
     private val sessionMutex = Mutex()
@@ -124,6 +125,8 @@ class WebSocketClientTransport private constructor(
     override val secured: StateFlow<Boolean> = _secured.asStateFlow()
 
     override val peerName: StateFlow<String?> = _peerName.asStateFlow()
+
+    override val authenticatedPeer: StateFlow<AuthenticatedPeer?> = _authenticatedPeer.asStateFlow()
 
     override val securityFailure: StateFlow<HandshakeFailure?> = _securityFailure.asStateFlow()
 
@@ -207,6 +210,7 @@ class WebSocketClientTransport private constructor(
                                 sessionMutex.withLock {
                                     activeConnection = connection
                                     _peerName.value = result.peerName
+                                    _authenticatedPeer.value = AuthenticatedPeer(result.peerIdentity, result.peerName, result.localRole)
                                     _securityFailure.value = null
                                     _secured.value = true
                                 }
@@ -310,6 +314,7 @@ class WebSocketClientTransport private constructor(
         _connected.value = false
         _secured.value = false
         _peerName.value = null
+        _authenticatedPeer.value = null
         relayRegistration.value = false
         clientScope.cancel()
         httpClient.close()
