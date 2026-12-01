@@ -88,6 +88,7 @@ internal fun ListenerLinkSection(
             listenerFailed -> "Listener failed to start" to Tone.DANGER
             peerConnected && peerVerified -> verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
             peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Rejected a device with an expired code" to Tone.DANGER
+            peerAuthFailed && securityFailure == HandshakeFailure.NO_ANSWER -> "A device connected but did not answer" to Tone.WARNING
             peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
             peerConnected -> "Verifying the ${peer.deviceName}…" to Tone.NEUTRAL
             viaRelay && !link.serverReady -> "Connecting to the relay…" to Tone.NEUTRAL
@@ -225,12 +226,16 @@ internal fun ConnectorLinkSection(
     val unreachable = connectionError != null && !peerConnected
     val peerName = link.peerName ?: link.pairingDetails?.listenerName
     val address = link.pairingDetails?.let { "${it.host}:${it.port}" }
+    // A listener that stays silent is retried, unlike one that refuses this device.
+    val unanswered = peerAuthFailed && securityFailure == HandshakeFailure.NO_ANSWER
+    val refused = peerAuthFailed && !unanswered
     val (status, tone) =
         when {
             peerConnected && peerVerified -> verifiedPeerStatus(peer, peerName) to Tone.SUCCESS
-            peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Pairing code expired" to Tone.DANGER
-            peerAuthFailed -> "Authentication failed" to Tone.DANGER
+            refused && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Pairing code expired" to Tone.DANGER
+            refused -> "Authentication failed" to Tone.DANGER
             unreachable -> "Cannot reach the ${peer.deviceName}" to Tone.DANGER
+            unanswered -> noAnswerStatus(peerName ?: "the ${peer.deviceName}") to Tone.WARNING
             peerConnected -> (if (peerName != null) "Exchanging keys with $peerName…" else "Exchanging keys…") to Tone.NEUTRAL
             address != null -> (if (peerName != null) "Connecting to $peerName ($address)…" else "Connecting to $address…") to Tone.NEUTRAL
             else -> "Not connected" to Tone.WARNING
@@ -238,11 +243,15 @@ internal fun ConnectorLinkSection(
 
     Section(title = peer.deviceTitle) {
         StatusLine(text = status, tone = tone)
-        if (peerAuthFailed) {
-            ErrorText(authenticationFailedText(peer, peerName, securityFailure))
-        } else if (unreachable) {
-            ErrorText("Connection error: $connectionError")
-            Hint(unreachableHint(peer, viaRelay = link.pairingDetails?.relay != null))
+        when {
+            refused -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
+
+            unreachable -> {
+                ErrorText("Connection error: $connectionError")
+                Hint(unreachableHint(peer, viaRelay = link.pairingDetails?.relay != null))
+            }
+
+            unanswered -> Hint(noAnswerText(peerName ?: "The ${peer.deviceName}"))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (peerAuthFailed || unreachable) SecondaryButton(text = "Retry", onClick = link.onRetryConnection)
@@ -287,14 +296,23 @@ internal fun authenticationFailedText(
     failure: HandshakeFailure? = null,
 ): String {
     val namedPeer = peerName?.let { "${peer.deviceName} ($it)" } ?: peer.deviceName
-    return if (failure == HandshakeFailure.EXPIRED_TOKEN) {
-        "Pairing code expired: the $namedPeer refused this code because its time limit passed. " +
-            "Show a new code there and read it again."
-    } else {
-        "Authentication failed: the $namedPeer refused this code, or it is not the device the code " +
-            "names. A code works once, so show a new one there and read it again."
+    return when (failure) {
+        HandshakeFailure.EXPIRED_TOKEN ->
+            "Pairing code expired: the $namedPeer refused this code because its time limit passed. " +
+                "Show a new code there and read it again."
+
+        HandshakeFailure.NO_ANSWER -> noAnswerText("The $namedPeer")
+
+        else ->
+            "Authentication failed: the $namedPeer refused this code, or it is not the device the code " +
+                "names. A code works once, so show a new one there and read it again."
     }
 }
+
+internal fun noAnswerStatus(peerName: String): String = "No answer from $peerName. Retrying…"
+
+internal fun noAnswerText(peerName: String): String =
+    "$peerName accepted the connection but did not finish the key exchange in time. This device keeps retrying."
 
 internal fun unreachableHint(peer: Role, viaRelay: Boolean): String = if (viaRelay) {
     "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."

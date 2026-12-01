@@ -78,6 +78,11 @@ fun PairingScreen(
             when {
                 codeError != null -> ErrorText("Code error: $codeError")
 
+                peer != null && peerAuthFailed && securityFailure == HandshakeFailure.NO_ANSWER -> {
+                    StatusLine(noAnswerStatus(peerName ?: "the ${peer.deviceName}"), Tone.WARNING)
+                    Hint(noAnswerText(peerName ?: "The ${peer.deviceName}"))
+                }
+
                 peer != null && peerAuthFailed -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
 
                 peer != null && unreachable -> {
