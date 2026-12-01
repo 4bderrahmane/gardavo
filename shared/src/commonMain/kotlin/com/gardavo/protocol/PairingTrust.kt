@@ -1,5 +1,7 @@
 package com.gardavo.protocol
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +41,7 @@ class ListenerTrust(
     knownPeer: DevicePublicKey? = null,
     knownPeerName: String? = null,
 ) {
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private var remembered: DevicePublicKey? = knownPeer
     private var rememberedName: String? = knownPeerName?.takeIf { knownPeer != null }
     private var openToken: PairingToken? = null

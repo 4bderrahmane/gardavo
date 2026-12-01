@@ -47,6 +47,7 @@ kotlin {
             implementation(libs.cryptography.provider.optimal)
             implementation(libs.kotlincrypto.hmac.sha2)
             implementation(libs.kotlincrypto.random.crypto.rand)
+            implementation(libs.kotlinx.atomicfu)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.core)
             implementation(libs.kotlinx.serialization.json)

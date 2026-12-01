@@ -8,10 +8,12 @@ import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.sensors.Sensors
 import com.gardavo.transport.LanAddressProvider
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /** Retains the controller across recomposition and Android activity recreation within one process. */
 object AppSessionStore {
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private var retained: AppSessionController? = null
 
     fun getOrCreate(

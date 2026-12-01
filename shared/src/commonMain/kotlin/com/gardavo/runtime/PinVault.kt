@@ -2,6 +2,8 @@ package com.gardavo.runtime
 
 import com.gardavo.protocol.SessionKey
 import com.gardavo.protocol.constantTimeEquals
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import org.kotlincrypto.macs.hmac.sha2.HmacSHA256
 
 /**
@@ -9,7 +11,7 @@ import org.kotlincrypto.macs.hmac.sha2.HmacSHA256
  * even if the configured PIN changes.
  */
 internal class PinVault {
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private val saltKey = SessionKey.generate()
     private var configuredDigest: ByteArray? = null
     private var activeDigest: ByteArray? = null

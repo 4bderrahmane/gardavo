@@ -4,6 +4,8 @@ import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.DelicateCryptographyApi
 import dev.whyoleg.cryptography.algorithms.AES
 import dev.whyoleg.cryptography.operations.IvAuthenticatedCipher
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -30,7 +32,7 @@ class SessionCipher(
     sendKey: SessionKey,
     receiveKey: SessionKey,
 ) {
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private val sealer = gcm(sendKey)
     private val opener = gcm(receiveKey)
     private var lastSealed = 0L

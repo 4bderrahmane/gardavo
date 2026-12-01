@@ -31,6 +31,8 @@ import com.gardavo.transport.RelayRoute
 import com.gardavo.transport.Transport
 import com.gardavo.transport.WebSocketClientTransport
 import com.gardavo.transport.WebSocketServerTransport
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +99,7 @@ class AppSessionController(
     private var clientTransport: WebSocketClientTransport? = null
 
     // Guards the session that background jobs update, so a job from a session that has ended changes nothing.
-    private val linkLock = Any()
+    private val linkLock = SynchronizedObject()
     private var listenerTrust: ListenerTrust? = null
     private var activeLink: Transport? = null
     private var pairingWatch: Job? = null

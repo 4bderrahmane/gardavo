@@ -21,6 +21,8 @@ import com.gardavo.protocol.Message
 import com.gardavo.sensors.SensorEvent
 import com.gardavo.sensors.Sensors
 import com.gardavo.transport.Transport
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +65,7 @@ class GuardRuntime(
 
     // Guard the idle check and the command it authorizes together. Acquire this lock before the PIN vault's
     // lock.
-    private val idleCommandLock = Any()
+    private val idleCommandLock = SynchronizedObject()
 
     private val pendingGuardedEvents = ArrayDeque<GuardedEvent>()
     private val pendingWatcherEvents = ArrayDeque<WatcherEvent>()
