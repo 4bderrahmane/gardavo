@@ -1,6 +1,7 @@
 package com.gardavo.protocol
 
 import com.gardavo.engine.Role
+import kotlin.concurrent.Volatile
 
 internal sealed interface Inbound {
     /** Send any [reply]. A non-null [secured] marks the end of the handshake. */

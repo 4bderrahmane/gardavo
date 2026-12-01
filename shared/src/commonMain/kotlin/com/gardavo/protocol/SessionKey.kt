@@ -1,6 +1,7 @@
 package com.gardavo.protocol
 
 import org.kotlincrypto.random.CryptoRand
+import kotlin.concurrent.Volatile
 
 class SessionKey(
     bytes: ByteArray,
