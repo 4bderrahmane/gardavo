@@ -82,12 +82,20 @@ internal fun ListenerLinkSection(
     val relayFailure = link.relayError?.takeIf { viaRelay && !link.serverReady }
     val showCode = details != null && link.serverReady && link.pairingCodeOpen
 
+    // With no code on screen, the listener admits only the device it paired with, so a device refused for sending no
+    // code is a stranger. With a code on screen, it is any device that did not read it, such as one this one forgot.
+    val awaitedPeer = pairedName?.takeIf { !link.pairingCodeOpen }
+    val refusedWithoutCode = peerAuthFailed && securityFailure == HandshakeFailure.UNKNOWN_PEER
+
     val (status, tone) =
         when {
             relayFailure != null -> "Relay unavailable. Retrying…" to Tone.DANGER
             listenerFailed -> "Listener failed to start" to Tone.DANGER
             peerConnected && peerVerified -> verifiedPeerStatus(peer, pairedName) to Tone.SUCCESS
             peerAuthFailed && securityFailure == HandshakeFailure.EXPIRED_TOKEN -> "Rejected a device with an expired code" to Tone.DANGER
+            refusedWithoutCode && awaitedPeer != null -> "Refused an unknown device" to Tone.DANGER
+            refusedWithoutCode -> "Refused a device that sent no code" to Tone.DANGER
+            peerAuthFailed && securityFailure == HandshakeFailure.SAME_ROLE -> "Refused a device that holds the same role" to Tone.DANGER
             peerAuthFailed && securityFailure == HandshakeFailure.NO_ANSWER -> "A device connected but did not answer" to Tone.WARNING
             peerAuthFailed -> "Rejected a device with a wrong or used code" to Tone.DANGER
             peerConnected -> "Verifying the ${peer.deviceName}…" to Tone.NEUTRAL
@@ -128,12 +136,19 @@ internal fun ListenerLinkSection(
             }
 
             details != null && !link.pairingCodeOpen && !peerConnected -> {
-                val usedBy = pairedName?.let { " by $it" }.orEmpty()
+                val paired = pairedName ?: "The paired ${peer.deviceName}"
                 Hint(
-                    "The code has been used$usedBy. The paired ${peer.deviceName} reconnects on its own. A new code " +
+                    "$paired reconnects on its own, with no code, including after either app restarts. A new code " +
                         "forgets it and pairs another device.",
                 )
             }
+        }
+
+        if (refusedWithoutCode && awaitedPeer != null) {
+            ErrorText(
+                "A device that is not $awaitedPeer tried to connect without a code. If $awaitedPeer was reset or " +
+                    "reinstalled, press New code and pair it again.",
+            )
         }
 
         if (details != null && link.serverReady) {
@@ -225,7 +240,9 @@ internal fun ConnectorLinkSection(
 ) {
     val unreachable = connectionError != null && !peerConnected
     val peerName = link.peerName ?: link.pairingDetails?.listenerName
-    val address = link.pairingDetails?.let { "${it.host}:${it.port}" }
+    val address = link.connectAddress
+    // Without a code, this device reconnects to the device it paired with before.
+    val knownPeer = link.pairingDetails == null && link.pairedDevice != null
     // A listener that stays silent is retried, unlike one that refuses this device.
     val unanswered = peerAuthFailed && securityFailure == HandshakeFailure.NO_ANSWER
     val refused = peerAuthFailed && !unanswered
@@ -244,18 +261,27 @@ internal fun ConnectorLinkSection(
     Section(title = peer.deviceTitle) {
         StatusLine(text = status, tone = tone)
         when {
+            refused && securityFailure != null && (knownPeer || securityFailure == HandshakeFailure.SAME_ROLE) -> {
+                ErrorText(knownPeerRefusalText(peerName ?: "The ${peer.deviceName}", securityFailure))
+            }
+
             refused -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
+
+            unreachable && knownPeer && peerName != null -> {
+                ErrorText("Connection error: $connectionError")
+                Hint(knownPeerUnreachableHint(peerName, viaRelay = link.viaRelay))
+            }
 
             unreachable -> {
                 ErrorText("Connection error: $connectionError")
-                Hint(unreachableHint(peer, viaRelay = link.pairingDetails?.relay != null))
+                Hint(unreachableHint(peer, viaRelay = link.viaRelay))
             }
 
             unanswered -> Hint(noAnswerText(peerName ?: "The ${peer.deviceName}"))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (peerAuthFailed || unreachable) SecondaryButton(text = "Retry", onClick = link.onRetryConnection)
-            SecondaryButton(text = "Change code", onClick = link.onChangeCode)
+            SecondaryButton(text = if (knownPeer) "Pair with a code" else "Change code", onClick = link.onChangeCode)
         }
     }
 }

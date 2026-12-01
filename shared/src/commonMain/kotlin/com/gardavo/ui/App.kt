@@ -119,6 +119,7 @@ fun App(
                 pairingCodeExpired = pairingCodeExpired,
                 pairingCodeTtlMillis = controller.pairingCodeTtlMillis,
                 peerName = peerName,
+                pairedDevice = pairedDevice,
                 serverReady = serverReady,
                 setupError = setupError,
                 relayError = relayError,

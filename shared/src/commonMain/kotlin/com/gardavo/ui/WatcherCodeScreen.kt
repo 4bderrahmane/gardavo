@@ -18,9 +18,14 @@ fun WatcherCodeScreen(
     SystemBackHandler(enabled = onBack != null) { onBack?.invoke() }
 
     ScreenColumn {
+        val pairedName = link.pairedDevice?.name?.takeIf { !link.pairingCodeOpen && !link.pairingCodeExpired }
         ScreenHeader(
             title = "Watch the other device",
-            subtitle = "Keep this device with you. The device that reads this code becomes the guarded one.",
+            subtitle = if (pairedName != null) {
+                "Keep this device with you. $pairedName reconnects as the guarded device."
+            } else {
+                "Keep this device with you. The device that reads this code becomes the guarded one."
+            },
             onBack = onBack,
         ) {
             if (onOpenSettings != null) SettingsButton(onClick = onOpenSettings)

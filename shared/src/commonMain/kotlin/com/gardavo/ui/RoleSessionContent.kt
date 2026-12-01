@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
 import com.gardavo.engine.WatcherState
+import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.runtime.GuardRuntime
 import com.gardavo.sensors.Sensors
 import com.gardavo.session.LinkSide
@@ -153,20 +154,23 @@ fun WatcherRoleContent(
                         )
                     }
 
-                    link != null && link.side == LinkSide.CONNECTOR && notPaired && (link.setupError != null || connectionDown) -> {
+                    // A device reconnecting to its paired device has no code to show, so it stays on the watching screen.
+                    link != null && link.side == LinkSide.CONNECTOR && link.pairingDetails != null && notPaired &&
+                        (link.setupError != null || connectionDown) -> {
+                        val details = link.pairingDetails
                         PairingScreen(
                             codeScanner = link.codeScanner,
                             joiningAs = Role.WATCHER,
-                            initialCode = link.pairingDetails?.toPairingCode().orEmpty(),
+                            initialCode = details.toPairingCode(),
                             peerConnected = peerConnected,
                             peerVerified = peerVerified,
                             peerAuthFailed = peerAuthFailed,
                             securityFailure = securityFailure,
-                            peerName = link.peerName ?: link.pairingDetails?.listenerName,
+                            peerName = link.peerName ?: details.listenerName,
                             codeError = link.setupError,
                             connectionError = connectionError,
-                            viaRelay = link.pairingDetails?.relay != null,
-                            connectingTo = link.pairingDetails?.let { "${it.host}:${it.port}" },
+                            viaRelay = details.relay != null,
+                            connectingTo = "${details.host}:${details.port}",
                             onConnectCode = link.onConnectCode,
                             onRetryConnection = link.onRetryConnection,
                             onBack = onBack,
@@ -175,21 +179,32 @@ fun WatcherRoleContent(
 
                     else -> {
                         val connector = link?.side == LinkSide.CONNECTOR
+                        val fromCode = connector && link.pairingDetails != null
+                        // This screen follows a verified link, so the connector reconnects on identity alone and stops
+                        // at any refusal. Only a silent guard is retried, so it is not shown as one.
+                        val refusal =
+                            securityFailure
+                                ?.takeIf { failure -> peerAuthFailed && connector && failure != HandshakeFailure.NO_ANSWER }
+                                ?.let { failure ->
+                                    val guardName = link?.peerName ?: link?.pairedDevice?.name ?: "The ${Role.GUARDED.deviceName}"
+                                    knownPeerRefusalText(guardName, failure)
+                                }
                         WatchingScreen(
                             state = current,
                             currentTimeMillis = currentTimeMillis,
                             config = config,
                             guardName = link?.peerName,
-                            guardAddress = link?.pairingDetails?.takeIf { connector }?.let { "${it.host}:${it.port}" },
+                            guardAddress = link?.takeIf { connector }?.connectAddress,
                             peerConnected = peerConnected,
                             peerVerified = peerVerified,
                             remoteDisarmPending = remoteDisarmPending,
                             connectionError = connectionError,
+                            refusal = refusal,
                             onStartWatching = runtime::startWatching,
                             peerArmed = session?.armed == true,
                             canDisarmPeer = session != null,
                             onRequestDisarm = { runtime.requestDisarm(session?.id) },
-                            onChangeCode = link?.onChangeCode?.takeIf { connector },
+                            onChangeCode = link?.onChangeCode?.takeIf { fromCode },
                             onBack = onBack,
                         )
                     }

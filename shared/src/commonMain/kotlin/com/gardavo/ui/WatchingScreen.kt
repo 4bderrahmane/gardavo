@@ -22,6 +22,8 @@ fun WatchingScreen(
     peerVerified: Boolean = false,
     remoteDisarmPending: Boolean = false,
     connectionError: String? = null,
+    /** Why the guard refused this device when it last reconnected. */
+    refusal: String? = null,
     onStartWatching: () -> Unit = {},
     onRequestDisarm: () -> Unit = {},
     onChangeCode: (() -> Unit)? = null,
@@ -32,6 +34,7 @@ fun WatchingScreen(
     val (linkStatus, linkTone) =
         when {
             peerConnected && peerVerified -> "Connected and verified" to Tone.SUCCESS
+            refusal != null -> "The guard refused this device" to Tone.DANGER
             peerConnected -> "Exchanging keys…" to Tone.NEUTRAL
             guardAddress == null -> "Disconnected. Waiting for the guard to reconnect…" to Tone.DANGER
             else -> "Disconnected. Reconnecting…" to Tone.DANGER
@@ -56,7 +59,11 @@ fun WatchingScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusLine(linkStatus, linkTone)
-            if (!peerConnected && connectionError != null) ErrorText(connectionError)
+            if (refusal != null) {
+                ErrorText(refusal)
+            } else if (!peerConnected && connectionError != null) {
+                ErrorText(connectionError)
+            }
         }
 
         if (remoteDisarmPending) {

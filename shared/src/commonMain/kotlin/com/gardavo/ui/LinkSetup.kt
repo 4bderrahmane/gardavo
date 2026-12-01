@@ -5,6 +5,7 @@ import com.gardavo.platform.CodeScanner
 import com.gardavo.platform.UnavailableCodeScanner
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.session.LinkSide
+import com.gardavo.session.PairedDevice
 import com.gardavo.transport.PairingDetails
 import com.gardavo.transport.RelayEndpoint
 
@@ -21,6 +22,7 @@ class LinkSetup(
     val pairingCodeTtlMillis: Long = ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS,
     /** Authenticated name of the paired peer, or the name in the code while first connecting. */
     val peerName: String? = null,
+    val pairedDevice: PairedDevice? = null,
     val serverReady: Boolean = false,
     val setupError: String? = null,
     /** Relay listener only: why the relay is not holding this device's room. The transport keeps retrying. */
@@ -33,7 +35,15 @@ class LinkSetup(
     val onNewCode: () -> Unit = {},
     val onChangeNetwork: ((RelayEndpoint?) -> Unit)? = null,
     val onRestartListener: () -> Unit = {},
-)
+) {
+
+    /** Connector only: where this device connects, from the code it read or the paired device it reconnects to. */
+    val connectAddress: String?
+        get() = pairingDetails?.let { "${it.host}:${it.port}" } ?: pairedDevice?.address?.takeIf { side == LinkSide.CONNECTOR }
+
+    val viaRelay: Boolean
+        get() = pairingDetails?.let { it.relay != null } ?: (pairedDevice?.viaRelay == true)
+}
 
 /** How the screens name the other device. */
 internal val Role.deviceName: String

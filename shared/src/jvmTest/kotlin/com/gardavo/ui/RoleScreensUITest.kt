@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
@@ -22,26 +25,39 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.gardavo.engine.GuardConfig
+import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.DeviceIdentity
+import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.PairingToken
 import com.gardavo.relay.gardavoRelay
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
 import com.gardavo.session.Appearance
+import com.gardavo.session.InMemoryPeerStore
+import com.gardavo.session.PeerRoute
+import com.gardavo.session.RememberedPeer
+import com.gardavo.session.encodePeer
 import com.gardavo.transport.PairingDetails
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -159,6 +175,13 @@ class RoleScreensUITest {
 
     private fun startRelay(port: Int) =
         embeddedServer(CIO, host = "127.0.0.1", port = port, module = Application::gardavoRelay).start(wait = false)
+
+    private fun startSilentListener(port: Int) = embeddedServer(CIO, host = PairingDetails.DEFAULT_HOST, port = port) {
+        install(WebSockets)
+        routing {
+            webSocket(PairingDetails.WEBSOCKET_PATH) { awaitCancellation() }
+        }
+    }.start(wait = false)
 
     @Test
     fun malformedCodeWrongOrExpiredTokenAndUnreachableAddressKeepTheReaderOnTheCodeScreenWithRetry() {
@@ -346,6 +369,172 @@ class RoleScreensUITest {
             assertEquals(Appearance.SYSTEM, guardController.appearance.value)
         }
 
+    @Test
+    fun pairedDevicesReconnectAfterARestartSwapRolesAndCanBeForgotten() {
+        val laptop = RestartableDevice("ThinkPad")
+        val phone = RestartableDevice("Pixel 8")
+        runDesktopComposeUiTest(WINDOW_WIDTH, WINDOW_HEIGHT) {
+            var guardController by mutableStateOf(laptop.launch())
+            var watchController by mutableStateOf(phone.launch())
+            var demoOpened = false
+            try {
+                setContent {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().testTag(GUARD_PANE)) {
+                            App(controller = guardController)
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().testTag(WATCH_PANE)) {
+                            App(controller = watchController, onOpenDemo = { demoOpened = true })
+                        }
+                    }
+                }
+                val guard = Pane(this, GUARD_PANE)
+                val watch = Pane(this, WATCH_PANE)
+                pair(guard, watch, guardController)
+
+                guardController.close()
+                watchController.close()
+                guardController = laptop.launch()
+                watchController = phone.launch()
+                guard.await("Watcher verified: Pixel 8")
+                watch.await("Connected and verified")
+                watch.await("Guard: ThinkPad")
+                assertFalse(guard.showsQRCode())
+
+                guard.click(BACK_LABEL)
+                guard.await("Paired device")
+                guard.click("Watch the other device")
+                watch.await("Watcher verified: ThinkPad")
+                guard.await("Connected and verified")
+                assertFalse(guard.showsQRCode())
+
+                guardController.close()
+                watch.click(BACK_LABEL)
+                watch.await("ThinkPad chooses the roles")
+                watch.click("Reconnect")
+                assertNotNull(watchController.transport.value)
+                watch.click("Try both roles on this computer")
+                assertTrue(demoOpened)
+                assertNull(watchController.transport.value)
+
+                watch.click("Forget this device")
+                watch.awaitGone(hasText("Paired device"))
+                watch.await("Guard this device")
+            } finally {
+                watchController.close()
+                guardController.close()
+            }
+        }
+    }
+
+    @Test
+    fun aListenerThatForgetsItsPairedDeviceRefusesItUntilItReadsTheNewCode() {
+        val laptop = RestartableDevice("ThinkPad")
+        val phone = RestartableDevice("Pixel 8")
+        runTwoDeviceUITest(launchGuard = laptop::launch, launchWatch = phone::launch) { guard, watch, guardController, _ ->
+            pair(guard, watch, guardController)
+
+            guard.click(BACK_LABEL)
+            guard.click("Forget this device")
+            guard.awaitGone(hasText("Paired device"))
+            guard.click("Guard this device")
+            guard.await("Refused a device that sent no code")
+            assertTrue(guard.showsQRCode())
+            assertFalse(guard.shows("tried to connect without a code"))
+
+            watch.type(CODE_LABEL, assertNotNull(guardController.pairingDetails.value).toPairingCode())
+            watch.click("Connect")
+            watch.await("Connected and verified")
+            guard.await("Watcher verified: Pixel 8")
+        }
+    }
+
+    @Test
+    fun aWatchingWatcherShowsWhyTheGuardRefusedItAndTakesTheOtherRoleOnceStopped() {
+        val laptop = RestartableDevice("ThinkPad")
+        val phone = RestartableDevice("Pixel 8")
+        runTwoDeviceUITest(launchGuard = laptop::launch, launchWatch = phone::launch) { guard, watch, guardController, watchController ->
+            pair(guard, watch, guardController)
+            // An idle guard sends no heartbeats, so a long link-loss time keeps this manual watch from raising its alarm.
+            assertTrue(watchController.updateSettings(watchController.config.value.copy(missedHeartbeatThreshold = 60)))
+            watch.click("Start heartbeat timer")
+            watch.await("Monitoring heartbeats manually")
+
+            guard.click(BACK_LABEL)
+            guard.click("Watch the other device")
+            watch.await("The guard refused this device")
+            watch.await("ThinkPad now holds this device's role")
+
+            watch.click("Stop monitoring")
+            watch.await("Watcher verified: ThinkPad")
+            guard.await("Connected and verified")
+        }
+    }
+
+    @Test
+    fun aListenerThatAcceptsTheConnectionButNeverAnswersIsRetriedNotReportedAsRefusing() {
+        val silentPort = ServerSocket(0).use { it.localPort }
+        val silentListener = startSilentListener(silentPort)
+        val listenerKey = DeviceIdentity.generate().publicKey
+        val rememberedRoute = PeerRoute.Connect(PairingDetails.DEFAULT_HOST, silentPort)
+        val phoneStore = InMemoryPeerStore(encodePeer(RememberedPeer(listenerKey, "Office PC", Role.WATCHER, rememberedRoute)))
+        try {
+            // The left pane reads a code that names the silent listener; the right one reconnects to it as its paired device.
+            runTwoDeviceUITest(
+                launchWatch = {
+                    AppSessionController(
+                        sensors = SimulatedSensors(),
+                        alarmPlayer = SilentAlarmPlayer,
+                        lanAddressProvider = { PairingDetails.DEFAULT_HOST },
+                        peerStore = phoneStore,
+                        deviceNameProvider = { "Pixel 8" },
+                    )
+                },
+            ) { guard, watch, _, _ ->
+                val code =
+                    PairingDetails(
+                        host = PairingDetails.DEFAULT_HOST,
+                        port = silentPort,
+                        listenerKey = listenerKey,
+                        token = PairingToken.generate(),
+                        listenerRole = Role.WATCHER,
+                        listenerName = "Office PC",
+                    ).toPairingCode()
+                guard.click("Enter a pairing code")
+                guard.type(CODE_LABEL, code)
+                guard.click("Connect")
+
+                guard.await("No answer from Office PC. Retrying")
+                watch.await("No answer from Office PC. Retrying")
+                assertTrue(guard.shows("Set up the guard"))
+                assertFalse(guard.shows("Authentication failed"))
+                assertFalse(guard.shows("refused"))
+                assertFalse(watch.shows("refused"))
+            }
+        } finally {
+            silentListener.stop(0, 500)
+        }
+    }
+
+    /** One device across app restarts: the same identity, paired device, and listening port each launch. */
+    private class RestartableDevice(
+        private val name: String,
+    ) {
+        private val identityStore = InMemoryIdentityStore()
+        private val peerStore = InMemoryPeerStore()
+        private val port = ServerSocket(0).use { it.localPort }
+
+        fun launch(): AppSessionController = AppSessionController(
+            sensors = SimulatedSensors().apply { setPower(true) },
+            alarmPlayer = SilentAlarmPlayer,
+            lanAddressProvider = { PairingDetails.DEFAULT_HOST },
+            identityStore = identityStore,
+            peerStore = peerStore,
+            requestedServerPort = port,
+            deviceNameProvider = { name },
+        )
+    }
+
     private fun pair(
         guard: Pane,
         watch: Pane,
@@ -369,14 +558,7 @@ class RoleScreensUITest {
 
     private fun runTwoDeviceUITest(
         timeProvider: TimeProvider = SystemTimeProvider,
-        block: ComposeUiTest.(
-            guard: Pane,
-            watch: Pane,
-            guardController: AppSessionController,
-            watchController: AppSessionController,
-        ) -> Unit,
-    ) = runDesktopComposeUiTest(WINDOW_WIDTH, WINDOW_HEIGHT) {
-        val guardController =
+        launchGuard: () -> AppSessionController = {
             AppSessionController(
                 sensors = SimulatedSensors().apply { setPower(true) },
                 alarmPlayer = SilentAlarmPlayer,
@@ -385,7 +567,8 @@ class RoleScreensUITest {
                 requestedServerPort = 0,
                 deviceNameProvider = { "ThinkPad" },
             )
-        val watchController =
+        },
+        launchWatch: () -> AppSessionController = {
             AppSessionController(
                 sensors = SimulatedSensors(),
                 alarmPlayer = SilentAlarmPlayer,
@@ -394,6 +577,16 @@ class RoleScreensUITest {
                 requestedServerPort = 0,
                 deviceNameProvider = { "Pixel 8" },
             )
+        },
+        block: ComposeUiTest.(
+            guard: Pane,
+            watch: Pane,
+            guardController: AppSessionController,
+            watchController: AppSessionController,
+        ) -> Unit,
+    ) = runDesktopComposeUiTest(WINDOW_WIDTH, WINDOW_HEIGHT) {
+        val guardController = launchGuard()
+        val watchController = launchWatch()
         try {
             setContent {
                 Row(modifier = Modifier.fillMaxSize()) {
