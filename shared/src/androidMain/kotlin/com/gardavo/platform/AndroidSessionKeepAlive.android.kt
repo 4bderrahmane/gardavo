@@ -1,15 +1,15 @@
 package com.gardavo.platform
 
 import android.app.Activity
-import android.app.Service
 import android.content.Context
-import android.content.Intent
 import android.net.wifi.WifiManager
-import android.os.IBinder
 import android.os.PowerManager
 import android.view.WindowManager
 
-/** Keeps the CPU and Wi-Fi awake during a session and the activity window awake while visible. */
+/**
+ * Runs [GuardSessionService] while a role screen holds the link or a session runs, and keeps the CPU and Wi-Fi awake
+ * and the activity window on during a session.
+ */
 class AndroidSessionKeepAlive(
     context: Context,
     private val activity: Activity? = context as? Activity,
@@ -17,6 +17,14 @@ class AndroidSessionKeepAlive(
     private val appContext: Context = context.applicationContext
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+
+    override fun holdLink() {
+        GuardSessionService.holdLink(appContext)
+    }
+
+    override fun releaseLink() {
+        GuardSessionService.releaseLink(appContext)
+    }
 
     @Synchronized
     override fun acquire() {
@@ -46,9 +54,7 @@ class AndroidSessionKeepAlive(
         activity?.runOnUiThread {
             activity.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        runCatching {
-            appContext.startService(Intent(appContext, GuardSessionService::class.java))
-        }
+        GuardSessionService.startSession(appContext)
     }
 
     @Synchronized
@@ -70,22 +76,10 @@ class AndroidSessionKeepAlive(
         activity?.runOnUiThread {
             activity.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        runCatching {
-            appContext.stopService(Intent(appContext, GuardSessionService::class.java))
-        }
+        GuardSessionService.endSession(appContext)
     }
 
     private companion object {
         private const val MAX_SESSION_LOCK_MILLIS = 60L * 60L * 1_000L
     }
-}
-
-class GuardSessionService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int,
-    ): Int = START_STICKY
 }

@@ -733,6 +733,7 @@ class AppSessionController(
                 keepAlive = keepAlive,
                 scope = controllerScope,
             )
+        keepAlive.holdLink()
     }
 
     private fun disposeActiveSessionResources() {
@@ -741,7 +742,10 @@ class AppSessionController(
             activeLink = null
         }
         alarmPlayer.stop()
-        _runtime.value?.close()
+        _runtime.value?.let { runtime ->
+            runtime.close()
+            keepAlive.releaseLink()
+        }
         _runtime.value = null
         clientTransport?.close()
         clientTransport = null

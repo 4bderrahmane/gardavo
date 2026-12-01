@@ -6,7 +6,7 @@ import com.gardavo.engine.GuardedEvent
 import com.gardavo.engine.GuardedState
 import com.gardavo.engine.Role
 import com.gardavo.engine.WatcherState
-import com.gardavo.platform.SessionKeepAlive
+import com.gardavo.platform.RecordingKeepAlive
 import com.gardavo.platform.TimeProvider
 import com.gardavo.sensors.SensorEvent
 import com.gardavo.sensors.Sensors
@@ -146,18 +146,5 @@ class GuardRuntimeSnapshotTest {
             guarded.dispatchGuarded(GuardedEvent.Tick)
         }
         assertEquals(GuardedState.Arming(endsAt = 100L, snapshotRequested = true), guarded.guardedState.value)
-    }
-
-    private class RecordingKeepAlive : SessionKeepAlive {
-        var active: Boolean = false
-            private set
-
-        override fun acquire() {
-            active = true
-        }
-
-        override fun release() {
-            active = false
-        }
     }
 }

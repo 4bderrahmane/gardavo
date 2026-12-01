@@ -7,6 +7,7 @@ import com.gardavo.engine.TriggerReason
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.NoOpSessionKeepAlive
+import com.gardavo.platform.RecordingKeepAlive
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
@@ -293,6 +294,49 @@ class AppSessionControllerTest {
             }
         } finally {
             AppSessionStore.clear()
+        }
+    }
+
+    @Test
+    fun roleScreenHoldsTheLinkFromOpeningUntilTheOwnerLeavesIt() = runBlocking {
+        val listenerKeepAlive = RecordingKeepAlive()
+        val connectorKeepAlive = RecordingKeepAlive()
+        val listener =
+            AppSessionController(
+                sensors = SimulatedSensors(),
+                alarmPlayer = RecordingUIAlarmPlayer(),
+                keepAlive = listenerKeepAlive,
+                lanAddressProvider = { "127.0.0.1" },
+                requestedServerPort = 0,
+            )
+        val connector =
+            AppSessionController(
+                sensors = SimulatedSensors(),
+                alarmPlayer = RecordingUIAlarmPlayer(),
+                keepAlive = connectorKeepAlive,
+                lanAddressProvider = { "127.0.0.1" },
+            )
+        try {
+            listener.startGuardedSession()
+            assertTrue(listenerKeepAlive.linkHeld)
+            assertFalse(listenerKeepAlive.active)
+            withTimeout(5_000L) {
+                listener.serverReady.first { it }
+            }
+
+            connector.openCodeEntry()
+            assertFalse(connectorKeepAlive.linkHeld)
+            val code = assertNotNull(listener.pairingDetails.value).toPairingCode()
+            assertTrue(connector.connectWithCode(code).isSuccess)
+            assertTrue(connectorKeepAlive.linkHeld)
+
+            connector.changeCode()
+            assertFalse(connectorKeepAlive.linkHeld)
+            listener.leaveSession()
+            assertFalse(listenerKeepAlive.linkHeld)
+        } finally {
+            connector.close()
+            listener.close()
         }
     }
 
