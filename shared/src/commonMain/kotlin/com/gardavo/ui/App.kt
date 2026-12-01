@@ -26,8 +26,10 @@ import com.gardavo.sensors.Sensors
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
 import com.gardavo.session.AppSessionStore
+import com.gardavo.session.InMemoryPeerStore
 import com.gardavo.session.InMemorySettingsStore
 import com.gardavo.session.LinkSide
+import com.gardavo.session.PeerStore
 import com.gardavo.session.SettingsStore
 import com.gardavo.transport.LanAddressProvider
 import com.gardavo.transport.LoopbackLanAddressProvider
@@ -41,6 +43,7 @@ fun App(
     deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
     identityStore: IdentityStore = remember { InMemoryIdentityStore() },
     settingsStore: SettingsStore = remember { InMemorySettingsStore() },
+    peerStore: PeerStore = remember { InMemoryPeerStore() },
     systemBars: SystemBars = NoOpSystemBars,
     systemTheme: SystemThemeSource = ComposeSystemThemeSource,
     codeScanner: CodeScanner = UnavailableCodeScanner,
@@ -55,6 +58,7 @@ fun App(
                 lanAddressProvider = lanAddressProvider,
                 identityStore = identityStore,
                 settingsStore = settingsStore,
+                peerStore = peerStore,
                 deviceNameProvider = deviceNameProvider,
             )
         }
@@ -92,6 +96,10 @@ fun App(
     val serverReady by controller.serverReady.collectAsState()
     val deviceFingerprint by controller.deviceFingerprint.collectAsState()
     val identityError by controller.identityError.collectAsState()
+
+    // Reconnects to the paired device when the app starts. The controller does this once, so recomposition and
+    // activity recreation do not restart a session.
+    LaunchedEffect(controller) { controller.restoreRememberedPeer() }
 
     val relayError =
         if (pairingDetails?.relay != null && linkSide == LinkSide.LISTENER) {

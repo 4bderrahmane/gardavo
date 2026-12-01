@@ -17,6 +17,7 @@ import com.gardavo.resources.Res
 import com.gardavo.resources.gardavo_icon
 import com.gardavo.sensors.DesktopSensors
 import com.gardavo.session.AppSessionStore
+import com.gardavo.session.DesktopPeerStore
 import com.gardavo.session.DesktopSettingsStore
 import com.gardavo.session.decodeSettings
 import com.gardavo.transport.DesktopLanAddressProvider
@@ -64,6 +65,7 @@ fun main(args: Array<String>) {
                     deviceNameProvider = remember { DesktopDeviceNameProvider() },
                     identityStore = remember { DesktopIdentityStore() },
                     settingsStore = settingsStore,
+                    peerStore = remember { DesktopPeerStore() },
                     systemTheme = systemTheme,
                     onOpenDemo = { inDemo = true },
                 )

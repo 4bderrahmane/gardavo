@@ -11,6 +11,7 @@ import com.gardavo.platform.AndroidSessionKeepAlive
 import com.gardavo.platform.AndroidSystemBars
 import com.gardavo.protocol.AndroidIdentityStore
 import com.gardavo.sensors.AndroidSensors
+import com.gardavo.session.AndroidPeerStore
 import com.gardavo.session.AndroidSettingsStore
 import com.gardavo.transport.AndroidLanAddressProvider
 import com.gardavo.ui.App
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
             val deviceNameProvider = remember { AndroidDeviceNameProvider(applicationContext) }
             val identityStore = remember { AndroidIdentityStore(applicationContext) }
             val settingsStore = remember { AndroidSettingsStore(applicationContext) }
+            val peerStore = remember { AndroidPeerStore(applicationContext) }
             val systemBars = remember { AndroidSystemBars(this) }
             val codeScanner = remember { AndroidCodeScanner(applicationContext) }
             App(
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 deviceNameProvider = deviceNameProvider,
                 identityStore = identityStore,
                 settingsStore = settingsStore,
+                peerStore = peerStore,
                 systemBars = systemBars,
                 codeScanner = codeScanner,
             )
