@@ -10,18 +10,19 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.Role
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.session.LinkSide
 import com.gardavo.transport.PairingDetails
 import com.gardavo.transport.RelayEndpoint
+import kotlinx.coroutines.launch
 
 /** The link to [peer] as the role screens show it, whichever side of the link this device is. */
 @Composable
@@ -76,7 +77,8 @@ internal fun ListenerLinkSection(
     val pairedName = link.peerName
     var revealCode by rememberSaveable { mutableStateOf(false) }
     var codeCopied by rememberSaveable(details) { mutableStateOf(false) }
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val viaRelay = details?.relay != null
     val listenerFailed = link.setupError != null && !link.serverReady
     val relayFailure = link.relayError?.takeIf { viaRelay && !link.serverReady }
@@ -161,7 +163,8 @@ internal fun ListenerLinkSection(
                     SecondaryButton(
                         text = if (codeCopied) "Copied" else "Copy code",
                         onClick = {
-                            runCatching { clipboardManager.setText(AnnotatedString(details.toPairingCode())) }
+                            val code = details.toPairingCode()
+                            scope.launch { runCatching { clipboard.setClipEntry(plainTextClipEntry(code)) } }
                             codeCopied = true
                         },
                     )

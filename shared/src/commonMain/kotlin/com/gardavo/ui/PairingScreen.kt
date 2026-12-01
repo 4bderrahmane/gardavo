@@ -14,11 +14,12 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -27,6 +28,7 @@ import com.gardavo.engine.Role
 import com.gardavo.platform.CodeScanner
 import com.gardavo.platform.UnavailableCodeScanner
 import com.gardavo.protocol.HandshakeFailure
+import kotlinx.coroutines.launch
 
 /**
  * Reads the pairing code another device shows, with the camera where there is one and as text everywhere.
@@ -58,7 +60,8 @@ fun PairingScreen(
     var showCode by rememberSaveable(initialCode) { mutableStateOf(initialCode.isEmpty()) }
     var scanning by rememberSaveable { mutableStateOf(startScanning && codeScanner.available) }
     var scannerProblem by rememberSaveable { mutableStateOf<String?>(null) }
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val unreachable = connectionError != null && !peerConnected
     val peer = joiningAs?.opposite
 
@@ -160,8 +163,10 @@ fun PairingScreen(
                 SecondaryButton(
                     text = "Paste",
                     onClick = {
-                        val pasted = runCatching { clipboardManager.getText()?.text?.trim() }.getOrNull()
-                        if (!pasted.isNullOrEmpty()) codeInput = pasted
+                        scope.launch {
+                            val pasted = runCatching { clipboard.getClipEntry()?.plainText()?.trim() }.getOrNull()
+                            if (!pasted.isNullOrEmpty()) codeInput = pasted
+                        }
                     },
                 )
                 if (codeInput.isNotBlank()) SecondaryButton(text = "Clear", onClick = { codeInput = "" })
