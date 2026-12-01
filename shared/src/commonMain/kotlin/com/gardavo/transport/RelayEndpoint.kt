@@ -1,5 +1,6 @@
 package com.gardavo.transport
 
+import com.gardavo.protocol.hexOrNull
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
 import org.kotlincrypto.random.CryptoRand
@@ -48,8 +49,10 @@ data class RelayRoute(
     }
 }
 
-internal class RelayRoomKeys {
-    private val secret = ByteArray(16).also { CryptoRand.nextBytes(it) }
+/** A relay room's tickets. The listener keeps the owner ticket; the code carries only the join ticket derived from it. */
+internal class RelayRoomKeys private constructor(
+    private val secret: ByteArray,
+) {
     val ownerTicket = secret.toHexString()
     val joinTicket =
         CryptographyProvider.Default
@@ -57,4 +60,20 @@ internal class RelayRoomKeys {
             .hasher()
             .hashBlocking(secret)
             .toHexString()
+
+    constructor() : this(ByteArray(SECRET_BYTES).also { CryptoRand.nextBytes(it) })
+
+    override fun equals(other: Any?): Boolean = other is RelayRoomKeys && ownerTicket == other.ownerTicket
+
+    override fun hashCode(): Int = ownerTicket.hashCode()
+
+    override fun toString(): String = "RelayRoomKeys(REDACTED)"
+
+    companion object {
+        private const val SECRET_BYTES = 16
+
+        fun fromOwnerTicket(ownerTicket: String): RelayRoomKeys = RelayRoomKeys(
+            requireNotNull(hexOrNull(ownerTicket, SECRET_BYTES)) { "A relay owner ticket is $SECRET_BYTES bytes of hexadecimal." },
+        )
+    }
 }

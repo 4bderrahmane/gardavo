@@ -74,7 +74,7 @@ data class PairingDetails(
         private const val RELAY_VERSION = "2"
         private const val RELAY_FIELDS = 10
         private const val CODE_FIELDS_AROUND_HOST: Int = 7
-        private const val MAX_PORT: Int = 65_535
+        internal const val MAX_PORT: Int = 65_535
         private const val MASK: String = "••••••••••••••••"
 
         fun createForLan(
