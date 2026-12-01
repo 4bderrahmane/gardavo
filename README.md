@@ -1,7 +1,3 @@
-```
-
-```
-
 # Gardavo
 
 Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren. If the guarded device goes silent, the watcher raises the alarm anyway.
@@ -71,8 +67,9 @@ Either device can take either role. On the guarded device, **Cancel** stops the 
 ### Pairing and security
 
 - **One code, one device.** The device on which you pick a role shows a pairing code as a QR code and as text. The other device scans it (Android) or pastes it (desktop) and takes the other role. The code works once and expires after 5 minutes.
+- **Remembered.** After pairing, both devices remember each other. Restart either app and they reconnect with no code. The device that showed the code picks the roles from its home screen, and the other one follows. **Forget this device** on a home screen unpairs that side; the two then need a new code to pair again.
 - **Authenticated and encrypted.** Each device has its own identity key. Every connection starts with a key exchange signed by both devices, and every message after it is encrypted with AES-256-GCM. Altered or replayed messages are dropped before they reach the state machines.
-- **What it does not hide.** The key exchange itself is readable, so anyone on the network, or the relay, can see both device names. Whoever reads the code first pairs in your place, so show it only where you can see who scans it. A restarted app needs a new code.
+- **What it does not hide.** The key exchange itself is readable, so anyone on the network, or the relay, can see both device names. Whoever reads the code first pairs in your place, so show it only where you can see who scans it. A paired device whose network address has changed needs a new code.
 
 [docs/PROTOCOL.md](docs/PROTOCOL.md) walks through the handshake step by step.
 
@@ -141,14 +138,28 @@ Without audio output, the red alarm panels still show which role triggered and w
 
 This pairs two real app windows over the encrypted link.
 
-1. Run `./gradlew desktop` in two terminals.
+1. Run the first window in one terminal, and the second in another with its own data folder, so that each window has its own identity and paired device:
+
+   ```bash
+   ./gradlew desktop
+   ```
+
+   ```bash
+   GARDAVO_DATA_DIR=/tmp/gardavo-second ./gradlew desktop
+   ```
 2. In the first window, choose **Guard this device**. When it reads "Listening on …", a QR code appears. Press **Copy code**.
 3. In the second window, choose **Enter a pairing code**, press **Paste**, then **Connect**. It becomes the watcher and shows "Connected and verified". The first window's QR code disappears, because the code works once.
 4. In the first window, enter a PIN of at least four characters and press **Arm in …**. The gear lets you shorten the countdown first.
 5. Once armed, click anywhere in the first window. The PIN window opens and the watcher raises the alarm. Enter the PIN to disarm both.
 6. Arm again and close the first window. After 6 seconds the watcher raises the alarm with "Connection lost (missed heartbeats)".
 
-To pair in the other direction, choose **Watch the other device** in the first window. The second window then becomes the guarded device.
+Either window can hold either role, and the two windows now remember each other:
+
+1. Close both windows and run the same two commands again. With no code, each window returns to the role it last held: when the first window guarded, it opens **Set up the guard** and shows "Watcher verified", and the second shows "Connected and verified".
+2. In the first window, press the back arrow. The home screen names the paired device. Choose **Watch the other device**: the second window becomes the guarded device on its own, with no code.
+3. In the first window, go back, press **Forget this device**, and choose a role. A new code appears. The second window still remembers the first and reports that it "no longer knows this device". Read the new code there to pair again; it takes the other role.
+
+The desktop keeps its identity, settings, and paired device in `~/.config/gardavo` (or `$XDG_CONFIG_HOME/gardavo`); `GARDAVO_DATA_DIR` replaces that folder.
 
 On an Ubuntu laptop, unplugging the charger or a USB device while armed raises the same alarm.
 
@@ -180,6 +191,7 @@ If pairing fails, the screen states why. On a LAN, also check that no firewall b
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Shared session & encrypted link | Working, tested. Signed key exchange on every connection, AES-256-GCM, replay protection, and automated UI tests driving both roles end to end.                          |
 | QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                      |
+| Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code. |
 | Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                |
 | Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. Doze has not been measured.                            |
 | Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                     |
