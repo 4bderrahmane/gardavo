@@ -104,6 +104,25 @@ class DesktopIdentityStoreTest {
         )
     }
 
+    @Test
+    fun dataDirectoryVariableOverridesTheConventionOnEveryOperatingSystem() {
+        val environment: (String) -> String? = { name ->
+            when (name) {
+                DATA_DIRECTORY_VARIABLE -> "/tmp/gardavo-second"
+                "XDG_CONFIG_HOME", "APPDATA" -> "/data/config"
+                else -> null
+            }
+        }
+
+        for (os in listOf("Linux", "Mac OS X", "Windows 11")) {
+            assertEquals(Paths.get("/tmp/gardavo-second"), desktopConfigDirectory(os, "/home/sam", environment))
+        }
+        assertEquals(
+            Paths.get("/home/sam", ".config", "gardavo"),
+            desktopConfigDirectory("Linux", "/home/sam") { name -> " ".takeIf { name == DATA_DIRECTORY_VARIABLE } },
+        )
+    }
+
     private fun withTemporaryDirectory(block: (Path) -> Unit) {
         val directory = Files.createTempDirectory("gardavo-identity-test")
         try {

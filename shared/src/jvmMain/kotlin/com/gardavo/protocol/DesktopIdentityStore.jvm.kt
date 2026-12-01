@@ -22,13 +22,16 @@ class DesktopIdentityStore(
 }
 
 /**
- * Uses the per-user configuration directory on Linux, Application Support on macOS, and AppData on Windows.
+ * Uses [DATA_DIRECTORY_VARIABLE] when it is set, so a second window on one machine can have its own identity and
+ * paired device. Otherwise it uses the per-user configuration directory on Linux, Application Support on macOS, and
+ * AppData on Windows.
  */
 fun desktopConfigDirectory(
     osName: String = System.getProperty("os.name").orEmpty(),
     userHome: String = System.getProperty("user.home").orEmpty(),
     environment: (String) -> String? = System::getenv,
 ): Path {
+    environment(DATA_DIRECTORY_VARIABLE)?.takeIf { it.isNotBlank() }?.let { return Paths.get(it) }
     val os = osName.lowercase()
     return when {
         "win" in os -> {
@@ -44,3 +47,5 @@ fun desktopConfigDirectory(
         }
     }
 }
+
+const val DATA_DIRECTORY_VARIABLE: String = "GARDAVO_DATA_DIR"
