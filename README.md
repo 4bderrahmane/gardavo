@@ -2,7 +2,7 @@
 
 Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren. If the guarded device goes silent, the watcher raises the alarm anyway.
 
-It is built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for **Android** and **desktop**. The desktop app targets Linux and is tested on Ubuntu (macOS and Windows have never been run), and the Android app is tested on a physical phone. All the logic and every screen are common code: about 86% of the production Kotlin is in `commonMain`.
+It is built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for **Android** and **desktop**. The desktop app targets Linux and is tested on Ubuntu (macOS and Windows have never been run), and the Android app is tested on a physical phone. All the logic and every screen are common code: about 84% of the production Kotlin is in `commonMain`.
 
 Gardavo is an entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/) (KotlinConf 2027).
 
@@ -171,6 +171,8 @@ Install the app on the phone and start the desktop app on the laptop, both on th
 - **The laptop watches the phone.** On the laptop, choose **Watch the other device** and scan its code with the phone. The phone opens **Set up the guard**; arm it there, and moving the phone becomes a trigger.
 - **Without using the camera**, open **Scan a pairing code** (or **Enter a pairing code** if there is no camera) and type the code in the text field below.
 
+On Android 13 and later, allow notifications when the phone asks. While a role screen is open, the phone shows "Gardavo is running" and keeps the link open with the screen off or another app in front; tap the notification to return.
+
 If pairing fails, the screen states why. On a LAN, also check that no firewall blocks the port in the code; if the camera struggles with glare, press **New code** to draw a different symbol.
 
 ### 4. Across networks, through a relay
@@ -187,16 +189,16 @@ If pairing fails, the screen states why. On a LAN, also check that no firewall b
 ## Current status
 
 
-| Area                            | State                                                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Shared session & encrypted link | Working, tested. Signed key exchange on every connection, AES-256-GCM, replay protection, and automated UI tests driving both roles end to end.                          |
-| QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                      |
-| Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code. |
-| Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                |
-| Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. Doze has not been measured.                            |
-| Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                     |
-| Internet relay                  | Working. Tested locally and verified between an Ubuntu laptop and a physical Android phone; not verified across Wi-Fi and cellular networks.                             |
-| Installers & other OSes         | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers. |
+| Area                            | State                                                                                                                                                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared session & encrypted link | Working, tested. Signed key exchange on every connection, AES-256-GCM, replay protection, and automated UI tests driving both roles end to end.                                                                              |
+| QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                                                                          |
+| Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code.                                                |
+| Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                                                                    |
+| Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. The foreground service that keeps a role screen running in the background was checked on an emulator only. |
+| Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                                                                         |
+| Internet relay                  | Working. Tested locally and verified between an Ubuntu laptop and a physical Android phone; not verified across Wi-Fi and cellular networks.                                                                                 |
+| Installers & other OSes         | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers.                                                     |
 
 Other limits: the desktop sees input only inside the Gardavo window, Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.
 
@@ -212,9 +214,9 @@ Other limits: the desktop sees input only inside the Gardavo window, Bluetooth h
 
 ## How the code is shared
 
-About **86%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay).
+About **84%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay). Although both targets run on the JVM, `commonMain` imports no Java API and depends on no JVM-only library.
 
-- **`:shared`** — the Kotlin Multiplatform module: `commonMain` holds the state machines, protocol and encryption, QR encoder, synthesized siren, runtime, session controller, and all Compose screens; `androidMain` and `jvmMain` supply small platform interfaces (`Sensors`, `AlarmPlayer`, `IdentityStore`, `CodeScanner`, etc.) and the desktop entry point.
+- **`:shared`** — the Kotlin Multiplatform module: `commonMain` holds the state machines, protocol and encryption, QR encoder, synthesized siren, runtime, session controller, and all Compose screens; `androidMain` and `jvmMain` supply small platform interfaces (`Sensors`, `AlarmPlayer`, `IdentityStore`, `CodeScanner`, etc.) and the desktop entry point. `jvmAndAndroidMain` holds the one piece both targets use that only runs on the JVM: the OkHttp client that reaches a relay over TLS.
 - **`:androidApp`** — thin Android host containing only `MainActivity` and the manifest, calling the shared `App()` composable.
 - **`:relay`** — standalone Kotlin/JVM WebSocket relay for pairing across networks.
 
@@ -225,7 +227,7 @@ The state machines are pure functions: each reducer takes a state, an event, the
 ## Technology
 
 - [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for the shared code and UI
-- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines) and [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) for concurrency and the message protocol
+- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx-atomicfu](https://github.com/Kotlin/kotlinx-atomicfu), and [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) for concurrency and the message protocol
 - [cryptography-kotlin](https://github.com/whyoleg/cryptography-kotlin) and [KotlinCrypto](https://github.com/KotlinCrypto) for the keys, the key exchange, encryption, and HMAC
 - [Ktor](https://ktor.io/) and [OkHttp](https://square.github.io/okhttp/) for the WebSocket link and the relay
 - [OSHI](https://github.com/oshi/oshi) and [JNA](https://github.com/java-native-access/jna) for desktop power, USB, and headphone readings
