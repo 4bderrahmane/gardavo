@@ -320,8 +320,8 @@ class AppSessionController(
         synchronized(linkLock) {
             if (trust.knownPeer != null && trust.knownPeer == rememberedPeer?.key) forgetRememberedPeerLocked()
         }
-        _pairingDetails.value?.relayEndpoint?.let {
-            startListening(role, it)
+        if (_pairingDetails.value?.relay != null) {
+            startListening(role, _relayEndpoint.value)
             return
         }
         val server = serverTransport ?: return

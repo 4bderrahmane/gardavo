@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.navigationevent.DirectNavigationEventInput
@@ -49,6 +50,23 @@ class SystemBackUITest {
         back.press()
 
         await(GUARD_OPTION)
+        assertEquals(0, back.unhandledPresses)
+    }
+
+    @Test
+    fun backFromSettingsSavesARelayAddressThatParsesAndDropsOneThatDoesNot() = runAppWithBack { back, controller ->
+        fun typeRelayAddressAndGoBack(address: String) {
+            onNodeWithContentDescription(SETTINGS_LABEL).performClick()
+            await("Relay address")
+            onNodeWithText("Relay address").performTextReplacement(address)
+            back.press()
+            await(GUARD_OPTION)
+        }
+
+        typeRelayAddressAndGoBack("wss://relay.example.org")
+        assertEquals("wss://relay.example.org", controller.relayEndpoint.value.address)
+        typeRelayAddressAndGoBack("wss://relay example")
+        assertEquals("wss://relay.example.org", controller.relayEndpoint.value.address)
         assertEquals(0, back.unhandledPresses)
     }
 

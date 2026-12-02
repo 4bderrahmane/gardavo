@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import com.gardavo.engine.Role
 import com.gardavo.protocol.HandshakeFailure
 import com.gardavo.session.LinkSide
 import com.gardavo.transport.PairingDetails
-import com.gardavo.transport.RelayEndpoint
 import kotlinx.coroutines.launch
 
 /** The link to [peer] as the role screens show it, whichever side of the link this device is. */
@@ -79,7 +77,10 @@ internal fun ListenerLinkSection(
     var codeCopied by rememberSaveable(details) { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val viaRelay = details?.relay != null
+    val relay = details?.relayEndpoint
+    val viaRelay = relay != null
+    val unpaired = link.pairingCodeOpen || link.pairingCodeExpired
+    val changeRelay = if (unpaired && relay != null && relay != link.preferredRelay) link.onChangeNetwork else null
     val listenerFailed = link.setupError != null && !link.serverReady
     val relayFailure = link.relayError?.takeIf { viaRelay && !link.serverReady }
     val showCode = details != null && link.serverReady && link.pairingCodeOpen
@@ -153,7 +154,7 @@ internal fun ListenerLinkSection(
             )
         }
 
-        if (details != null && link.serverReady) {
+        if (details != null && (link.serverReady || changeRelay != null)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showCode) {
                     SecondaryButton(
@@ -170,17 +171,20 @@ internal fun ListenerLinkSection(
                     )
                 }
                 SecondaryButton(
-                    text = "New code",
+                    text = if (changeRelay != null) "Use new relay address" else "New code",
                     onClick = {
                         codeCopied = false
-                        link.onNewCode()
+                        if (changeRelay != null) changeRelay(link.preferredRelay) else link.onNewCode()
                     },
                 )
             }
         }
 
-        if (link.onChangeNetwork != null && (link.pairingCodeOpen || link.pairingCodeExpired)) {
-            RelayNetworkChoice(viaRelay = viaRelay, onChangeNetwork = link.onChangeNetwork)
+        if (link.onChangeNetwork != null && unpaired) {
+            SecondaryButton(
+                text = if (viaRelay) "Use local network" else "Use Internet relay",
+                onClick = { link.onChangeNetwork(if (viaRelay) null else link.preferredRelay) },
+            )
         }
         // A restart would replace the room and the pairing token, so a relay failure only reports and keeps retrying.
         if (relayFailure != null) {
@@ -189,43 +193,6 @@ internal fun ListenerLinkSection(
         if (link.setupError != null) {
             ErrorText(link.setupError)
             SecondaryButton(text = "Restart listener", onClick = link.onRestartListener)
-        }
-    }
-}
-
-@Composable
-private fun RelayNetworkChoice(viaRelay: Boolean, onChangeNetwork: (RelayEndpoint?) -> Unit) {
-    var editing by rememberSaveable(viaRelay) { mutableStateOf(false) }
-    var address by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    when {
-        viaRelay -> SecondaryButton("Use local network", onClick = { onChangeNetwork(null) })
-
-        !editing -> SecondaryButton("Use Internet relay", onClick = { editing = true })
-
-        else -> {
-            OutlinedTextField(
-                value = address,
-                onValueChange = {
-                    address = it
-                    error = null
-                },
-                label = { Text("Relay address") },
-                placeholder = { Text("wss://relay.example.org") },
-                singleLine = true,
-                isError = error != null,
-                colors = gardavoFieldColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            error?.let { ErrorText(it) }
-            SecondaryButton(
-                text = "Connect to relay",
-                onClick = {
-                    runCatching { RelayEndpoint.parse(address) }
-                        .onSuccess(onChangeNetwork)
-                        .onFailure { error = it.message }
-                },
-            )
         }
     }
 }

@@ -35,6 +35,7 @@ class LinkSetup(
     val onNewCode: () -> Unit = {},
     val onChangeNetwork: ((RelayEndpoint?) -> Unit)? = null,
     val onRestartListener: () -> Unit = {},
+    val preferredRelay: RelayEndpoint = RelayEndpoint.DEFAULT,
 ) {
 
     /** Connector only: where this device connects, from the code it read or the paired device it reconnects to. */

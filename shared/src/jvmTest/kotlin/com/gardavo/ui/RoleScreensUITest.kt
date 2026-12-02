@@ -43,6 +43,7 @@ import com.gardavo.session.PeerRoute
 import com.gardavo.session.RememberedPeer
 import com.gardavo.session.encodePeer
 import com.gardavo.transport.PairingDetails
+import com.gardavo.transport.RelayEndpoint
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
@@ -129,27 +130,48 @@ class RoleScreensUITest {
                         .single()
                         .port
                 }
+            val unavailablePort = ServerSocket(0).use { it.localPort }
             runTwoDeviceUITest { guard, watch, _, watchController ->
                 watch.click("Watch the other device")
-                watch.click("Use Internet relay")
+                watch.await("Listening on")
+                watch.click("Settings")
+                watch.await(RelayEndpoint.DEFAULT.address)
                 watch.type("Relay address", "ws://relay.example.org")
-                watch.click("Connect to relay")
+                watch.click("Done")
                 watch.await("Use wss://")
+                assertEquals(RelayEndpoint.DEFAULT, watchController.relayEndpoint.value)
+                watch.type("Relay address", "ws://127.0.0.1:$unavailablePort")
+                watch.click("Done")
+                watch.await("Listening on")
+                watch.click("Use Internet relay")
+                watch.await("Relay unavailable. Retrying…")
+                watch.await("Internet relay connection to ws://127.0.0.1:$unavailablePort failed")
+                val unavailableCode = assertNotNull(watchController.pairingDetails.value)
+                assertEquals(unavailablePort, unavailableCode.port)
+                watch.click("Settings")
                 watch.type("Relay address", "ws://127.0.0.1:$port")
-                watch.click("Connect to relay")
+                watch.click("Done")
+                assertEquals(unavailableCode, watchController.pairingDetails.value)
+                watch.click("Use new relay address")
                 watch.await("Waiting for the guarded device via")
                 val firstCode = assertNotNull(watchController.pairingDetails.value)
+                assertEquals(RelayEndpoint.parse("ws://127.0.0.1:$port"), firstCode.relayEndpoint)
                 watch.click("Use local network")
                 watch.await("Listening on")
                 assertTrue(watchController.pairingDetails.value?.relay == null)
                 watch.click("Use Internet relay")
-                watch.type("Relay address", "ws://127.0.0.1:$port")
-                watch.click("Connect to relay")
                 watch.await("Waiting for the guarded device via")
-                assertTrue(firstCode != watchController.pairingDetails.value)
+                val invitation = assertNotNull(watchController.pairingDetails.value)
+                assertTrue(firstCode != invitation)
                 assertTrue(watch.showsQRCode())
+                watch.click("Settings")
+                watch.await("ws://127.0.0.1:$port")
+                watch.type("Relay address", "")
+                watch.click("Done")
+                assertEquals(RelayEndpoint.DEFAULT, watchController.relayEndpoint.value)
+                assertEquals(invitation, watchController.pairingDetails.value)
                 guard.click("Enter a pairing code")
-                guard.type(CODE_LABEL, assertNotNull(watchController.pairingDetails.value).toPairingCode())
+                guard.type(CODE_LABEL, invitation.toPairingCode())
                 guard.click("Connect")
                 guard.await("Watcher verified")
                 guard.chooseCountdown("3s")
@@ -336,7 +358,9 @@ class RoleScreensUITest {
             guard.clickIn(GRACE_LABEL, "15s")
             assertTrue(guard.shows(COUNTDOWN_LABEL, "3s", selected = true))
             guard.click("Movement")
+            guard.type("Relay address", "wss://relay.example.org")
             guard.click("Done")
+            assertEquals("wss://relay.example.org", guardController.relayEndpoint.value.address)
             assertEquals(
                 GuardConfig(countdownMillis = 3_000L, graceMillis = 15_000L, triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.MOTION),
                 guardController.config.value,
@@ -368,6 +392,7 @@ class RoleScreensUITest {
             guard.await("Arm in 10s")
             assertEquals(GuardConfig(), guardController.config.value)
             assertEquals(Appearance.SYSTEM, guardController.appearance.value)
+            assertEquals(RelayEndpoint.DEFAULT, guardController.relayEndpoint.value)
         }
 
     @Test

@@ -77,6 +77,8 @@ Either device can take either role. On the guarded device, **Cancel** stops the 
 
 The gear at the top right opens per-device settings for the arming countdown, PIN window, watcher link-loss timeout, theme (System, Light, or Dark), and which hardware triggers to watch (input always stays on so the owner can reach the PIN prompt). Settings cannot change while a session runs, and the desktop demo uses its own short timings.
 
+Under **Internet relay**, you can set the server this device uses for new relay codes. Press **Done** to save the address, or clear the field and press **Done** to restore the Gardavo relay. If a new pairing was already waiting on another relay, press **Use new relay address** to replace its code.
+
 ## Requirements
 
 
@@ -177,14 +179,17 @@ If the connection fails, the screen names the route and destination. For **Direc
 
 ### 4. Across networks, through a relay
 
+On the device showing the code, choose a role and press **Use Internet relay**. When the relay accepts the room, scan or paste the code on the other device and arm as above. The code includes the server address, so only the device showing it needs the relay setting.
+
+Gardavo's default address is `wss://relay.4bderrahmane.com`. If it is unavailable or you prefer to host your own relay, configure one before pairing.
+
 1. On the relay host, run `./gradlew runRelay`. It listens on `127.0.0.1:8080`; set `GARDAVO_RELAY_HOST` and `GARDAVO_RELAY_PORT` to change that.
 2. For devices on different networks, give the host a DNS name and put a TLS reverse proxy in front of it, for example with [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy/):
 
    ```bash
    caddy reverse-proxy --from relay.example.org --to 127.0.0.1:8080
    ```
-3. On the device showing the code, pick a role, press **Use Internet relay**, enter `wss://relay.example.org` with your hostname, and press **Connect to relay**. For two windows on the relay host, enter `ws://127.0.0.1:8080` instead.
-4. Scan or paste the code on the other device, then arm as above.
+3. On the device showing the code, open **Settings → Internet relay**, enter `wss://relay.example.org` with your hostname, and press **Done**. For two windows on the relay host, use `ws://127.0.0.1:8080`. Choose **Use Internet relay** to pair.
 
 ## Current status
 
@@ -197,7 +202,7 @@ If the connection fails, the screen names the route and destination. For **Direc
 | Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                                                                    |
 | Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. The foreground service that keeps a role screen running in the background was checked on an emulator only. |
 | Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                                                                         |
-| Internet relay                  | Working. Tested locally and verified between an Ubuntu laptop and a physical Android phone; not verified across Wi-Fi and cellular networks.                                                                                 |
+| Internet relay                  | Relay pairing was tested locally and between an Ubuntu laptop and a physical Android phone. The built-in hostname and pairing across Wi-Fi and cellular networks still need a live test.                                     |
 | Installers & other OSes         | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers.                                                     |
 
 Other limits: the desktop sees input only inside the Gardavo window, Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.

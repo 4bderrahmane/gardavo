@@ -1,9 +1,22 @@
 package com.gardavo.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
 import com.gardavo.session.Appearance
+import com.gardavo.transport.RelayEndpoint
 
 private val COUNTDOWN_CHOICES_MILLIS = listOf(3_000L, 5_000L, 10_000L, 20_000L)
 private val GRACE_CHOICES_MILLIS = listOf(5_000L, 10_000L, 15_000L, 30_000L)
@@ -39,13 +52,32 @@ fun SettingsScreen(
     appearance: Appearance = Appearance.SYSTEM,
     onAppearanceChange: (Appearance) -> Unit = {},
     saveError: String? = null,
+    relayEndpoint: RelayEndpoint = RelayEndpoint.DEFAULT,
+    onRelayChange: (RelayEndpoint) -> Boolean = { true },
 ) {
-    SystemBackHandler(onBack = onDone)
+    var relayAddress by rememberSaveable(relayEndpoint.address) { mutableStateOf(relayEndpoint.address) }
+    var relayError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun enteredRelay(): Result<RelayEndpoint> = runCatching {
+        if (relayAddress.isBlank()) RelayEndpoint.DEFAULT else RelayEndpoint.parse(relayAddress)
+    }
+
+    fun saveAndClose(endpoint: RelayEndpoint) {
+        if (endpoint == relayEndpoint || onRelayChange(endpoint)) onDone()
+    }
+
+    fun finish() {
+        enteredRelay().onSuccess(::saveAndClose).onFailure { relayError = it.message }
+    }
+
+    SystemBackHandler { saveAndClose(enteredRelay().getOrDefault(relayEndpoint)) }
 
     ScreenColumn {
         ScreenHeader(title = "Settings", subtitle = "Saved on this device and used by every session it starts.") {
-            SecondaryButton("Done", onClick = onDone)
+            SecondaryButton("Done", onClick = ::finish)
         }
+
+        if (saveError != null) ErrorText(saveError)
 
         Section(title = "Appearance") {
             ChoiceRow(
@@ -55,6 +87,26 @@ fun SettingsScreen(
                 choiceText = { it.label },
                 onSelect = onAppearanceChange,
             )
+        }
+
+        Section(title = "Internet relay") {
+            OutlinedTextField(
+                value = relayAddress,
+                onValueChange = {
+                    relayAddress = it
+                    relayError = null
+                },
+                label = { Text("Relay address") },
+                placeholder = { Text(RelayEndpoint.DEFAULT.address) },
+                singleLine = true,
+                isError = relayError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { finish() }),
+                colors = gardavoFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            relayError?.let { ErrorText(it) }
+            Hint("Used when this device creates a relay code. Clear the address to use the Gardavo relay.")
         }
 
         Section(title = "Timing") {
@@ -100,15 +152,17 @@ fun SettingsScreen(
             Hint("A longer time rides out a weak Wi-Fi link, but reports a guard that went silent later.")
         }
 
-        if (saveError != null) ErrorText(saveError)
-
         SecondaryButton(
             text = "Restore defaults",
             onClick = {
-                onChange(GuardConfig())
-                onAppearanceChange(Appearance.SYSTEM)
+                if (settings != GuardConfig()) onChange(GuardConfig())
+                if (appearance != Appearance.SYSTEM) onAppearanceChange(Appearance.SYSTEM)
+                if (relayEndpoint != RelayEndpoint.DEFAULT) onRelayChange(RelayEndpoint.DEFAULT)
+                relayAddress = RelayEndpoint.DEFAULT.address
+                relayError = null
             },
-            enabled = settings != GuardConfig() || appearance != Appearance.SYSTEM,
+            enabled = settings != GuardConfig() || appearance != Appearance.SYSTEM ||
+                relayEndpoint != RelayEndpoint.DEFAULT || relayAddress != RelayEndpoint.DEFAULT.address,
         )
     }
 }

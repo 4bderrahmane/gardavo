@@ -89,6 +89,7 @@ fun App(
     val settings by controller.config.collectAsState()
     val settingsError by controller.settingsError.collectAsState()
     val appearance by controller.appearance.collectAsState()
+    val relayEndpoint by controller.relayEndpoint.collectAsState()
     val runtime by controller.runtime.collectAsState()
     val transport by controller.transport.collectAsState()
     val pairingDetails by controller.pairingDetails.collectAsState()
@@ -123,6 +124,7 @@ fun App(
                 serverReady = serverReady,
                 setupError = setupError,
                 relayError = relayError,
+                preferredRelay = relayEndpoint,
                 onChangeNetwork = controller::changeListenerNetwork,
                 codeScanner = codeScanner,
                 onConnectCode = connectCode,
@@ -143,6 +145,8 @@ fun App(
                 appearance = appearance,
                 onChange = { controller.updateSettings(it) },
                 onAppearanceChange = controller::updateAppearance,
+                relayEndpoint = relayEndpoint,
+                onRelayChange = controller::updateRelayEndpoint,
                 onDone = controller::closeSettings,
                 saveError = settingsError,
             )
