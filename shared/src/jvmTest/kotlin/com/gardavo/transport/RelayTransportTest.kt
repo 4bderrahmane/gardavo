@@ -18,6 +18,7 @@ import io.ktor.client.request.url
 import io.ktor.server.application.Application
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
+import io.ktor.websocket.Frame
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,8 +28,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.PrintStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -58,6 +61,51 @@ import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 class RelayTransportTest {
     private fun server(port: Int, module: Application.() -> Unit = { gardavoRelay() }) =
         embeddedServer(CIO, host = "127.0.0.1", port = port, module = module).start(wait = false)
+
+    @Test
+    fun relayLogsBothSocketsAndFailuresUnderAnIndependentRoomId() = runBlocking {
+        val relay = server(0)
+        val port = relay.engine.resolvedConnectors().single().port
+        val client = HttpClient(ClientCIO) { install(ClientWebSockets) }
+        val keys = RelayRoomKeys()
+        val payload = "private frame contents"
+        val output = ByteArrayOutputStream()
+        val stderr = System.err
+        try {
+            System.setErr(PrintStream(output, true, Charsets.UTF_8))
+            withTimeout(10_000) {
+                client.webSocket("ws://127.0.0.1:$port/relay/join", { bearerAuth(keys.joinTicket) }) {
+                    assertEquals("Room unavailable", closeReason.await()?.message)
+                }
+                client.webSocket("ws://127.0.0.1:$port/relay/listen", { bearerAuth(keys.ownerTicket) }) {
+                    val listener = this
+                    assertEquals("WAITING", incoming.nextText())
+                    client.webSocket("ws://127.0.0.1:$port/relay/join", { bearerAuth(keys.joinTicket) }) {
+                        assertEquals("READY", incoming.nextText())
+                        assertEquals("READY", listener.incoming.nextText())
+                        send(Frame.Text(payload))
+                        assertEquals(payload, listener.incoming.nextText())
+                        send(Frame.Binary(true, byteArrayOf(1)))
+                        closeReason.await()
+                    }
+                }
+            }
+        } finally {
+            try {
+                client.close()
+                relay.stop(0, 500)
+            } finally {
+                System.setErr(stderr)
+            }
+        }
+        val logs = output.toString(Charsets.UTF_8)
+        val room = assertNotNull(Regex("""room_opened room=([0-9a-f-]{36})""").find(logs)).groupValues[1]
+        assertTrue("socket_refused side=guest reason=room_missing" in logs)
+        assertTrue("sockets_connected room=$room" in logs)
+        assertTrue("frame_rejected room=$room direction=guest_to_listener" in logs)
+        assertTrue("room_closed room=$room" in logs)
+        assertTrue(listOf(keys.ownerTicket, keys.joinTicket, payload, "Authorization").none { it in logs })
+    }
 
     @Test
     fun onlyThePairedDevicesExchangeMessagesAndReconnectAfterTheRelayRestarts() = runBlocking {

@@ -191,6 +191,8 @@ Gardavo's default address is `wss://relay.4bderrahmane.com`. If it is unavailabl
    ```
 3. On the device showing the code, open **Settings → Internet relay**, enter `wss://relay.example.org` with your hostname, and press **Done**. For two windows on the relay host, use `ws://127.0.0.1:8080`. Choose **Use Internet relay** to pair.
 
+On a self-hosted relay, follow the process's stderr in the terminal or service log. Look for `room_opened` when the device showing the code reaches the relay, then `sockets_connected` with the same room ID when both sockets are ready. The apps authenticate each other next. If only the first event appears, look for `socket_refused` or `guest_wait_expired`. If the reader shows **Direct LAN connection**, its attempt bypassed the relay. The relay generates a fresh diagnostic ID for each room and keeps tickets, device names, and frame contents out of its connection logs.
+
 ## Current status
 
 

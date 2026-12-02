@@ -13,31 +13,32 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
+import org.slf4j.LoggerFactory
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.system.exitProcess
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val DEFAULT_HOST = "127.0.0.1"
 private const val DEFAULT_PORT = 8080
+private val logger = LoggerFactory.getLogger("com.gardavo.relay")
 
 fun main() {
     val address =
         try {
             relayBindAddress(System.getenv("GARDAVO_RELAY_HOST"), System.getenv("GARDAVO_RELAY_PORT"))
         } catch (e: IllegalArgumentException) {
-            System.err.println(e.message)
+            logger.error("{}", e.message)
             exitProcess(2)
         }
-    println("Starting Gardavo relay on ${address.host}:${address.port}")
+    logger.info("Starting Gardavo relay on {}:{}", address.host, address.port)
     embeddedServer(CIO, host = address.host, port = address.port, module = Application::gardavoRelay)
         .start(wait = true)
 }
@@ -60,6 +61,7 @@ fun relayBindAddress(rawHost: String?, rawPort: String?): RelayBindAddress {
 }
 
 private class Room {
+    val logId: UUID = UUID.randomUUID()
     val guest = CompletableDeferred<WebSocketSession>()
     val replaced = CompletableDeferred<Unit>()
     val finished = CompletableDeferred<Unit>()
@@ -100,10 +102,11 @@ fun Application.gardavoRelay(
 }
 
 /** Opens a room for the owner ticket's holder and bridges it to the first guest that joins. */
+@OptIn(ExperimentalCoroutinesApi::class)
 private suspend fun DefaultWebSocketServerSession.hostRoom(rooms: MutableMap<String, Room>, waitForGuestMillis: Long) {
     val ticket =
         OWNER_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
-            ?: return refuse()
+            ?: return refuse("listener", "invalid_ticket")
     val joinTicket = MessageDigest.getInstance("SHA-256").digest(ticket.hexToByteArray()).toHexString()
     val room = Room()
     // Only the holder of the owner ticket can present this preimage, so a reconnect replaces any stale
@@ -118,49 +121,56 @@ private suspend fun DefaultWebSocketServerSession.hostRoom(rooms: MutableMap<Str
                 true to existing
             }
         }
-    if (!registered) return refuse()
+    if (!registered) return refuse("listener", "capacity_reached")
+    logger.info("room_opened room={}", room.logId)
+    if (previous != null) logger.info("room_replaced room={} replacement={}", previous.logId, room.logId)
     previous?.replaced?.complete(Unit)
 
     try {
         send(Frame.Text("WAITING"))
         val guest =
-            withTimeoutOrNull(waitForGuestMillis.milliseconds) {
-                select<WebSocketSession?> {
-                    room.replaced.onAwait { null }
-                    room.guest.onAwait { it }
-                    incoming.onReceiveCatching { null }
+            select<WebSocketSession?> {
+                room.replaced.onAwait { null }
+                room.guest.onAwait { it }
+                incoming.onReceiveCatching { null }
+                onTimeout(waitForGuestMillis) {
+                    logger.info("guest_wait_expired room={}", room.logId)
+                    null
                 }
             } ?: return
         if (room.replaced.isCompleted) return
         send(Frame.Text("READY"))
         guest.send(Frame.Text("READY"))
-        bridge(this, guest, room.replaced)
+        logger.info("sockets_connected room={}", room.logId)
+        room.bridge(this, guest)
     } finally {
         synchronized(rooms) { rooms.remove(joinTicket, room) }
         room.finished.complete(Unit)
+        logger.info("room_closed room={}", room.logId)
     }
 }
 
 private suspend fun DefaultWebSocketServerSession.joinRoom(rooms: MutableMap<String, Room>) {
     val ticket =
         JOIN_AUTH.matchEntire(call.request.headers["Authorization"].orEmpty())?.groupValues?.get(1)
-            ?: return refuse()
-    val room = synchronized(rooms) { rooms[ticket] }
-    if (room == null || !room.guest.complete(this)) return refuse()
+            ?: return refuse("guest", "invalid_ticket")
+    val room = synchronized(rooms) { rooms[ticket] } ?: return refuse("guest", "room_missing")
+    if (!room.guest.complete(this)) return refuse("guest", "room_occupied", room.logId)
     room.finished.await()
 }
 
-private suspend fun WebSocketSession.refuse() {
+private suspend fun WebSocketSession.refuse(
+    side: String,
+    reason: String,
+    roomId: UUID? = null,
+) {
+    logger.warn("socket_refused side={} reason={} room={}", side, reason, roomId ?: "-")
     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Room unavailable"))
 }
 
-private suspend fun bridge(
-    listener: WebSocketSession,
-    guest: WebSocketSession,
-    replaced: Deferred<Unit>,
-) = coroutineScope {
-    val toGuest = async { forward(listener, guest) }
-    val toListener = async { forward(guest, listener) }
+private suspend fun Room.bridge(listener: WebSocketSession, guest: WebSocketSession) = coroutineScope {
+    val toGuest = async { forward(listener, guest, "listener_to_guest") }
+    val toListener = async { forward(guest, listener, "guest_to_listener") }
     try {
         select {
             toGuest.onAwait {}
@@ -173,16 +183,22 @@ private suspend fun bridge(
     }
 }
 
-private suspend fun forward(from: WebSocketSession, to: WebSocketSession) {
+private suspend fun Room.forward(
+    from: WebSocketSession,
+    to: WebSocketSession,
+    direction: String,
+) {
     try {
         for (frame in from.incoming) {
-            if (frame !is Frame.Text || frame.data.size > MAX_FRAME_BYTES) return
+            if (frame !is Frame.Text || frame.data.size > MAX_FRAME_BYTES) {
+                logger.warn("frame_rejected room={} direction={} reason=invalid_frame", logId, direction)
+                return
+            }
             to.send(frame)
         }
-    } catch (_: CancellationException) {
-        // A peer ping timeout cancels that socket's channel; only this coroutine's own cancellation propagates.
+    } catch (error: Exception) {
+        // A peer timeout can cancel a socket channel while the forwarding coroutine is still active.
         currentCoroutineContext().ensureActive()
-    } catch (_: Throwable) {
-        // Returning normally lets bridge end the room and close the surviving peer cleanly.
+        logger.warn("forward_failed room={} direction={} exception={}", logId, direction, error.javaClass.simpleName)
     }
 }

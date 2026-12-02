@@ -13,6 +13,8 @@ dependencies {
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.websockets)
     implementation(libs.ktor.websockets)
+    implementation(libs.slf4j.api)
+    runtimeOnly(libs.slf4j.simple)
 }
 
 application {
