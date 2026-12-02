@@ -26,9 +26,6 @@ fun GracePinScreen(
     config: GuardConfig,
     onSubmitPin: (String) -> Unit,
 ) {
-    val remainingMillis = (state.deadline - currentTimeMillis).coerceAtLeast(0L)
-    val progress = remainingMillis.toFloat() / config.graceMillis.coerceAtLeast(1L).toFloat()
-
     var pinInput by rememberSaveable(state.deadline) { mutableStateOf("") }
     var attempted by rememberSaveable(state.deadline) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -53,9 +50,10 @@ fun GracePinScreen(
             Text(text = "Trigger detected", style = MaterialTheme.typography.h4)
             Hint(state.reason.description)
         }
-        CountdownDisplay(
-            remainingMillis = remainingMillis,
-            progress = progress,
+        CaptionedCountdownDial(
+            deadlineMillis = state.deadline,
+            totalMillis = config.graceMillis,
+            currentTimeMillis = currentTimeMillis,
             caption = "until the siren starts",
             tone = Tone.DANGER,
         )

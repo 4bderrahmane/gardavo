@@ -16,9 +16,6 @@ fun CountdownScreen(
     config: GuardConfig,
     onCancelArming: () -> Unit,
 ) {
-    val remainingMillis = (state.endsAt - currentTimeMillis).coerceAtLeast(0L)
-    val progress = remainingMillis.toFloat() / config.countdownMillis.coerceAtLeast(1L).toFloat()
-
     // Back cancels while Cancel is offered. Once the baseline is being recorded, back cannot interrupt arming.
     SystemBackHandler { if (!state.snapshotRequested) onCancelArming() }
 
@@ -29,9 +26,10 @@ fun CountdownScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        CountdownDisplay(
-            remainingMillis = remainingMillis,
-            progress = progress,
+        CaptionedCountdownDial(
+            deadlineMillis = state.endsAt,
+            totalMillis = config.countdownMillis,
+            currentTimeMillis = currentTimeMillis,
             caption = if (state.snapshotRequested) {
                 "Recording the power and USB baseline…"
             } else {
