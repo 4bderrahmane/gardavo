@@ -179,6 +179,15 @@ class AppSessionController(
     @Volatile
     private var deviceNameLoad: Deferred<String> = loadDeviceName(deviceNameProvider)
 
+    // The other device can pair and arm while Settings is open, and Settings would cover the alarm.
+    init {
+        controllerScope.launch {
+            _runtime.collectLatest { runtime ->
+                runtime?.sessionActive?.collect { active -> if (active) closeSettings() }
+            }
+        }
+    }
+
     /** Screen input goes to the active runtime. The next session uses the latest host adapters. */
     val currentSensors: Sensors
         get() = _runtime.value?.sensors ?: sensors
@@ -203,9 +212,9 @@ class AppSessionController(
 
     /** Opens the settings page over the current screen. Ignored while a session is running. */
     fun openSettings() {
-        if (_runtime.value?.sessionActive?.value != true) {
-            _settingsOpen.value = true
-        }
+        // Opened before the check, so a session that starts in between still closes it.
+        _settingsOpen.value = true
+        if (_runtime.value?.sessionActive?.value == true) closeSettings()
     }
 
     fun closeSettings() {

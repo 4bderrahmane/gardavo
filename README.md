@@ -75,7 +75,7 @@ Either device can take either role. On the guarded device, **Cancel** stops the 
 
 ### Settings
 
-The gear at the top right opens per-device settings for the arming countdown, PIN window, watcher link-loss timeout, theme (System, Light, or Dark), and which hardware triggers to watch (input always stays on so the owner can reach the PIN prompt). Settings cannot change while a session runs, and the desktop demo uses its own short timings.
+The gear at the top right opens per-device settings for the arming countdown, PIN window, watcher link-loss timeout, theme (System, Light, or Dark), and which hardware triggers to watch (input always stays on so the owner can reach the PIN prompt). Settings cannot change while a session runs, the page closes when one starts, and the desktop demo uses its own short timings.
 
 Under **Internet relay**, you can set the server this device uses for new relay codes. Press **Done** to save the address, or clear the field and press **Done** to restore the Gardavo relay. If a new pairing was already waiting on another relay, press **Use new relay address** to replace its code.
 

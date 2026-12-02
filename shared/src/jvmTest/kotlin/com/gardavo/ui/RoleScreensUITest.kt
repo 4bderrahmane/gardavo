@@ -195,6 +195,32 @@ class RoleScreensUITest {
         }
     }
 
+    @Test
+    fun aSessionThatStartsWhileSettingsIsOpenClosesItSoTheAlarmShows() = runTwoDeviceUITest { guard, watch, _, watchController ->
+        watch.click("Watch the other device")
+        watch.await("Listening on")
+        val code = assertNotNull(watchController.pairingDetails.value).toPairingCode()
+        watch.click("Settings")
+        watch.type("Relay address", "wss://relay example")
+        watch.click("Done")
+        watch.await("Enter a relay address")
+
+        guard.click("Enter a pairing code")
+        guard.type(CODE_LABEL, code)
+        guard.click("Connect")
+        guard.await("Watcher verified")
+        guard.chooseCountdown("3s")
+        guard.type("Session PIN", "4826")
+        guard.click("Arm in 3s")
+        guard.await("This device is armed")
+        watch.await("Guard is armed")
+        assertFalse(watch.shows("Relay address"))
+        assertEquals(RelayEndpoint.DEFAULT, watchController.relayEndpoint.value)
+
+        guard.click("Enter PIN")
+        watch.await(ALARM_TITLE)
+    }
+
     private fun startRelay(port: Int) =
         embeddedServer(CIO, host = "127.0.0.1", port = port, module = Application::gardavoRelay).start(wait = false)
 

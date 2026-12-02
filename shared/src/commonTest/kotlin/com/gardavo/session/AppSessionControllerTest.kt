@@ -234,11 +234,16 @@ class AppSessionControllerTest {
                 assertEquals(8_000L, guardedController.config.value.graceMillis)
                 assertTrue(guardedRuntime.peerVerified.value)
 
+                watcherController.openSettings()
+                assertTrue(watcherController.settingsOpen.value)
                 guardedRuntime.requestArm(pin = "4826")
                 withTimeout(5_000L) {
                     guardedRuntime.guardedState.first { it is GuardedState.Armed }
                     watcherRuntime.watcherState.first { it is WatcherState.Watching }
+                    watcherController.settingsOpen.first { !it }
                 }
+                watcherController.openSettings()
+                assertFalse(watcherController.settingsOpen.value)
 
                 assertFalse(guardedController.updateSettings(GuardConfig(countdownMillis = 5_000L)))
                 assertEquals(idleSettings, guardedController.config.value)
