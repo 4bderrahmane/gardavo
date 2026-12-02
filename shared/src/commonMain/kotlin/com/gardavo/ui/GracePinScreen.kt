@@ -30,10 +30,6 @@ fun GracePinScreen(
     var attempted by rememberSaveable(state.deadline) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(state.deadline) {
-        runCatching { focusRequester.requestFocus() }
-    }
-
     fun submit() {
         // The runtime leaves this screen on a correct PIN, so any attempt still shown here was wrong.
         attempted = true
@@ -65,6 +61,8 @@ fun GracePinScreen(
             isError = attempted,
             modifier = Modifier.focusRequester(focusRequester),
         )
+        // The column composes its content during layout, so an effect outside it would run before the field exists.
+        LaunchedEffect(state.deadline) { focusRequester.requestFocus() }
         if (attempted) ErrorText("Incorrect PIN. The countdown continues.")
         PrimaryButton(text = "Disarm", onClick = ::submit)
     }
