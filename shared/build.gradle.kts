@@ -47,6 +47,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.androidx.navigationevent.compose)
+            implementation(libs.compose.animation.core)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.foundation)
             implementation(libs.compose.foundation.layout)
