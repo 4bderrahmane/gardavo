@@ -1,7 +1,9 @@
 package com.gardavo.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -41,9 +44,39 @@ fun GracePinScreen(
     // Only the PIN leaves this prompt.
     SystemBackHandler {}
 
-    ScreenColumn(centered = true) {
+    BoxWithConstraints {
+        val compact = maxHeight < FULL_PROMPT_HEIGHT
+        ScreenColumn(centered = true) {
+            if (compact) {
+                CompactTriggerCountdown(state, currentTimeMillis, config)
+            } else {
+                TriggerCountdown(state, currentTimeMillis, config)
+            }
+            PinField(
+                value = pinInput,
+                onValueChange = { pinInput = it },
+                label = "Disarm PIN",
+                onDone = ::submit,
+                isError = attempted,
+                modifier = Modifier.focusRequester(focusRequester),
+            )
+            // The column composes its content during layout, so an effect outside it would run before the field exists.
+            LaunchedEffect(state.deadline) { focusRequester.requestFocus() }
+            if (attempted) ErrorText("Incorrect PIN. The countdown continues.")
+            PrimaryButton(text = "Disarm", onClick = ::submit)
+        }
+    }
+}
+
+@Composable
+private fun TriggerCountdown(
+    state: GuardedState.Suspicious,
+    currentTimeMillis: Long,
+    config: GuardConfig,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = "Trigger detected", style = MaterialTheme.typography.h4)
+            Text(text = TITLE, style = MaterialTheme.typography.h4)
             Hint(state.reason.description)
         }
         CaptionedCountdownDial(
@@ -53,17 +86,36 @@ fun GracePinScreen(
             caption = "until the siren starts",
             tone = Tone.DANGER,
         )
-        PinField(
-            value = pinInput,
-            onValueChange = { pinInput = it },
-            label = "Disarm PIN",
-            onDone = ::submit,
-            isError = attempted,
-            modifier = Modifier.focusRequester(focusRequester),
-        )
-        // The column composes its content during layout, so an effect outside it would run before the field exists.
-        LaunchedEffect(state.deadline) { focusRequester.requestFocus() }
-        if (attempted) ErrorText("Incorrect PIN. The countdown continues.")
-        PrimaryButton(text = "Disarm", onClick = ::submit)
     }
 }
+
+@Composable
+private fun CompactTriggerCountdown(
+    state: GuardedState.Suspicious,
+    currentTimeMillis: Long,
+    config: GuardConfig,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CountdownDial(
+            deadlineMillis = state.deadline,
+            totalMillis = config.graceMillis,
+            currentTimeMillis = currentTimeMillis,
+            tone = Tone.DANGER,
+            size = COMPACT_DIAL_SIZE,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = TITLE, style = MaterialTheme.typography.h5)
+            Hint(state.reason.description)
+            Hint("The siren starts at zero.")
+        }
+    }
+}
+
+private const val TITLE = "Trigger detected"
+
+/** The height the full-size prompt needs, with the line that reports a wrong PIN. */
+private val FULL_PROMPT_HEIGHT = 620.dp
+private val COMPACT_DIAL_SIZE = 96.dp
