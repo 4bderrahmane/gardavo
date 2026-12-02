@@ -2,7 +2,7 @@
 
 Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren. If the guarded device goes silent, the watcher raises the alarm anyway.
 
-It is built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for **Android** and **desktop**. The desktop app targets Linux and is tested on Ubuntu (macOS and Windows have never been run), and the Android app is tested on a physical phone. All the logic and every screen are common code: about 84% of the production Kotlin is in `commonMain`.
+It is built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for **Android** and **desktop**. The desktop app targets Linux and is tested on Ubuntu (macOS and Windows have never been run), and the Android app is tested on a physical phone. All the logic and every screen are common code: about 85% of the production Kotlin is in `commonMain`.
 
 Gardavo is an entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/) (KotlinConf 2027).
 
@@ -221,7 +221,7 @@ Other limits: the desktop sees input only inside the Gardavo window, Bluetooth h
 
 ## How the code is shared
 
-About **84%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay). Although both targets run on the JVM, `commonMain` imports no Java API and depends on no JVM-only library.
+About **85%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay). Although both targets run on the JVM, `commonMain` imports no Java API and depends on no JVM-only library.
 
 - **`:shared`** — the Kotlin Multiplatform module: `commonMain` holds the state machines, protocol and encryption, QR encoder, synthesized siren, runtime, session controller, and all Compose screens; `androidMain` and `jvmMain` supply small platform interfaces (`Sensors`, `AlarmPlayer`, `IdentityStore`, `CodeScanner`, etc.) and the desktop entry point. `jvmAndAndroidMain` holds the one piece both targets use that only runs on the JVM: the OkHttp client that reaches a relay over TLS.
 - **`:androidApp`** — thin Android host containing only `MainActivity` and the manifest, calling the shared `App()` composable.
