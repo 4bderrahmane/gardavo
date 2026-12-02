@@ -155,7 +155,7 @@ private fun PairedDeviceSection(
                     attempt?.refusal != null -> ErrorText(knownPeerRefusalText(device.name, attempt.refusal))
 
                     unreachable -> {
-                        ErrorText("Connection error: ${attempt.connectionError}")
+                        ErrorText(attempt.connectionError)
                         Hint(knownPeerUnreachableHint(device.name, viaRelay = device.viaRelay))
                     }
 

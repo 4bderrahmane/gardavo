@@ -21,6 +21,7 @@ import com.gardavo.sensors.SensorEvent
 import com.gardavo.sensors.SimulatedSensors
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
@@ -43,6 +44,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebSocketTransportTest {
+    @Test
+    fun connectionTimeoutNamesTheRouteAndOmitsEngineDiagnostics() {
+        val error = ConnectTimeoutException("Connect timeout has expired [connect_timeout=unknown ms]")
+        val lan = connectionErrorText("192.168.0.180", 8947, null, error)
+        assertEquals("Direct LAN connection to 192.168.0.180:8947 timed out.", lan)
+        val relay = RelayEndpoint.parse("wss://relay.example.org:9443")
+        assertEquals(
+            "Internet relay connection to wss://relay.example.org:9443 timed out.",
+            connectionErrorText(relay.host, relay.port, relay, error),
+        )
+    }
+
     @Test
     fun webSocketServerAndClientSecureTheLinkExchangeMessagesAndReconnectWithoutTheToken() {
         runBlocking {

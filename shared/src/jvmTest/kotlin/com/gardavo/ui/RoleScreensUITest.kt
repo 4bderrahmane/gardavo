@@ -210,10 +210,11 @@ class RoleScreensUITest {
             val closedPort = ServerSocket(0).use { it.localPort }
             watch.type(CODE_LABEL, pairing.copy(port = closedPort).toPairingCode())
             watch.click("Connect")
-            watch.await("Connection error:")
+            watch.await("Direct LAN connection to ${pairing.host}:$closedPort failed")
+            assertTrue(watch.shows("on that device and scan its new code"))
             assertTrue(watch.shows("Pair with a code"))
             watch.click("Retry")
-            watch.await("Connection error:")
+            watch.await("Direct LAN connection to ${pairing.host}:$closedPort failed")
 
             now += ListenerTrust.DEFAULT_PAIRING_TTL_MILLIS
             watch.type(CODE_LABEL, pairing.toPairingCode())

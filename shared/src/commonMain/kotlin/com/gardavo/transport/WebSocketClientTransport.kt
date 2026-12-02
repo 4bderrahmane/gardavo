@@ -13,6 +13,8 @@ import com.gardavo.protocol.PeerExpectation
 import com.gardavo.protocol.SecureConnection
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.bearerAuth
@@ -210,13 +212,7 @@ class WebSocketClientTransport private constructor(
             _secured.value = false
             relayRegistration.value = false
             if (failure == null) {
-                val reason = error.message?.takeIf { it.isNotBlank() }
-                _lastError.value =
-                    if (reason != null) {
-                        "Cannot reach $host:$port ($reason)."
-                    } else {
-                        "Cannot reach $host:$port."
-                    }
+                _lastError.value = connectionErrorText(host, port, relay?.endpoint, error)
             }
         }
         return failure
@@ -372,6 +368,20 @@ class WebSocketClientTransport private constructor(
             initialPeerName = trust.knownPeerName,
             timeProvider = timeProvider,
         )
+    }
+}
+
+internal fun connectionErrorText(
+    host: String,
+    port: Int,
+    relay: RelayEndpoint?,
+    error: Throwable,
+): String {
+    val connection = if (relay == null) "Direct LAN connection to $host:$port" else "Internet relay connection to ${relay.address}"
+    return when {
+        error is ConnectTimeoutException || error is SocketTimeoutException -> "$connection timed out."
+        error.message.isNullOrBlank() -> "$connection failed."
+        else -> "$connection failed (${error.message})."
     }
 }
 

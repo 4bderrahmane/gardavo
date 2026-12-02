@@ -271,12 +271,12 @@ internal fun ConnectorLinkSection(
             refused -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
 
             unreachable && knownPeer && peerName != null -> {
-                ErrorText("Connection error: $connectionError")
+                ErrorText(connectionError)
                 Hint(knownPeerUnreachableHint(peerName, viaRelay = link.viaRelay))
             }
 
             unreachable -> {
-                ErrorText("Connection error: $connectionError")
+                ErrorText(connectionError)
                 Hint(unreachableHint(peer, viaRelay = link.viaRelay))
             }
 
@@ -366,8 +366,8 @@ internal fun knownPeerUnreachableHint(peerName: String, viaRelay: Boolean): Stri
 internal fun unreachableHint(peer: Role, viaRelay: Boolean): String = if (viaRelay) {
     "Check that both devices can reach the relay and the other device still has this session open. This device keeps retrying."
 } else {
-    "Check that the ${peer.deviceName} still shows its code and that both devices share a network. This " +
-        "device keeps retrying."
+    "On the same network, keep the code open on the ${peer.deviceName}. On different networks, choose Use Internet relay " +
+        "on that device and scan its new code. This device keeps retrying."
 }
 
 private val QR_MAX_WIDTH = 280.dp

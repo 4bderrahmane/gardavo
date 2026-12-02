@@ -173,7 +173,7 @@ Install the app on the phone and start the desktop app on the laptop, both on th
 
 On Android 13 and later, allow notifications when the phone asks. While a role screen is open, the phone shows "Gardavo is running" and keeps the link open with the screen off or another app in front; tap the notification to return.
 
-If pairing fails, the screen states why. On a LAN, also check that no firewall blocks the port in the code; if the camera struggles with glare, press **New code** to draw a different symbol.
+If the connection fails, the screen names the route and destination. For **Direct LAN connection**, check that both devices share a network and that the firewall allows the port in the code. If one device is on mobile data, select **Use Internet relay** on the device showing the code and scan its new QR code. **Retry** uses the same destination. If the camera struggles with glare, press **New code** to draw a different symbol.
 
 ### 4. Across networks, through a relay
 

@@ -89,7 +89,7 @@ fun PairingScreen(
                 peer != null && peerAuthFailed -> ErrorText(authenticationFailedText(peer, peerName, securityFailure))
 
                 peer != null && unreachable -> {
-                    ErrorText("Connection error: $connectionError")
+                    ErrorText(connectionError)
                     Hint(unreachableHint(peer, viaRelay))
                 }
 

@@ -18,6 +18,8 @@ data class RelayEndpoint(
 
     internal val scheme: String get() = if (tls) "wss" else "ws"
 
+    val address: String get() = if (port == defaultPort(tls)) "$scheme://$host" else "$scheme://$host:$port"
+
     companion object {
         private val ORIGIN = Regex("""(wss?)://([a-z0-9.-]+)(?::([0-9]{1,5}))?/?""")
         private val HOST_LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
@@ -29,8 +31,10 @@ data class RelayEndpoint(
                 }
             val (scheme, host, port) = match.destructured
             val tls = scheme == "wss"
-            return RelayEndpoint(host, port.toIntOrNull() ?: if (tls) 443 else 80, tls)
+            return RelayEndpoint(host, port.toIntOrNull() ?: defaultPort(tls), tls)
         }
+
+        private fun defaultPort(tls: Boolean): Int = if (tls) 443 else 80
     }
 }
 
