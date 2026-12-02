@@ -94,7 +94,7 @@ class RoleScreensUITest {
         guard.await("Connected (Pixel 8)")
         watch.await("Guard: ThinkPad")
         watch.await("Guard is armed")
-        watch.await("Last heartbeat")
+        watch.await("Heartbeats arriving on time")
 
         guard.click("Enter PIN")
         guard.await("Trigger detected")

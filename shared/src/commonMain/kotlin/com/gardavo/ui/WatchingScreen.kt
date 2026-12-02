@@ -2,8 +2,6 @@ package com.gardavo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.gardavo.engine.GuardConfig
@@ -111,23 +109,23 @@ private fun WatchingSection(
     canDisarmPeer: Boolean,
     onRequestDisarm: () -> Unit,
 ) {
-    val linkLossMillis = config.heartbeatMillis * config.missedHeartbeatThreshold
+    val linkLossMillis = config.linkLossMillis
     val sinceHeartbeatMillis = (currentTimeMillis - state.lastHeartbeatAt).coerceAtLeast(0L)
-    val tone =
+    val (tone, heartbeatState) =
         when {
-            sinceHeartbeatMillis <= config.heartbeatMillis * FRESH_FACTOR -> Tone.SUCCESS
-            sinceHeartbeatMillis <= config.heartbeatMillis * LATE_FACTOR -> Tone.WARNING
-            else -> Tone.DANGER
+            sinceHeartbeatMillis <= config.heartbeatMillis * FRESH_FACTOR -> Tone.SUCCESS to "Heartbeats arriving on time"
+            sinceHeartbeatMillis <= config.heartbeatMillis * LATE_FACTOR -> Tone.WARNING to "Heartbeat late"
+            else -> Tone.DANGER to "Heartbeats missing"
         }
 
     Section(title = if (peerArmed) "Guard is armed" else "Monitoring heartbeats manually") {
-        Text(
-            text = "Last heartbeat ${formatRemainingSeconds(sinceHeartbeatMillis)} ago",
-            style = MaterialTheme.typography.subtitle1,
-        )
-        ThinProgress(
-            progress = 1f - sinceHeartbeatMillis.toFloat() / linkLossMillis.coerceAtLeast(1L).toFloat(),
-            color = tone.color(),
+        HeartbeatTrace(
+            lastHeartbeatAt = state.lastHeartbeatAt,
+            currentTimeMillis = currentTimeMillis,
+            heartbeatMillis = config.heartbeatMillis,
+            windowMillis = linkLossMillis,
+            tone = tone,
+            description = heartbeatState,
         )
         Hint(
             "A heartbeat every ${config.heartbeatMillis / 1000}s. The alarm sounds after " +

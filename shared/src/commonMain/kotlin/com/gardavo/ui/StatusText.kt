@@ -40,7 +40,7 @@ internal fun StatusLine(text: String, tone: Tone) {
         Text(
             text = text,
             style = MaterialTheme.typography.body2,
-            color = if (tone == Tone.DANGER || tone == Tone.WARNING) tone.color() else GardavoTheme.colors.text,
+            color = tone.inkColor(),
         )
     }
 }

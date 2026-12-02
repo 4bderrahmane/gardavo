@@ -128,11 +128,11 @@ To build the APK only, run `./gradlew :androidApp:assembleDebug`. It is written 
 
 This needs no second device. Run `./gradlew demo`. The guarded device is on the left, the watcher on the right, and they start paired. The buttons above the panels simulate the hardware. The demo uses a 3-second countdown, 8 seconds for the PIN, and 1-second heartbeats.
 
-1. In **Set up the guard**, enter a PIN of at least four characters and press **Arm in 3s**. Wait for **This device is armed** on the left and **Guard is armed** on the right.
+1. In **Set up the guard**, enter a PIN of at least four characters and press **Arm in 3s**. Wait for **This device is armed** on the left and **Guard is armed** on the right. The watcher draws each heartbeat on a moving trace as it arrives.
 2. Press **Unplug charger**. The watcher raises the alarm at once and names the reason. Enter the PIN on the left and press **Disarm** within 8 seconds.
 3. Arm again, press **Remove USB drive**, and let the PIN window run out. Both panels raise the alarm. Press **Silence and disarm guard** on the watcher.
 4. Try **Unplug headphones**, **Send input**, and **Move device** the same way. **Plug in charger**, **Attach USB drive**, and **Plug in headphones** restore the readings.
-5. Arm once more and press **Cut link**. Three seconds later, only the watcher raises the alarm. Press **Silence and request disarm**: the watcher shows **Disarm not confirmed**, because the guard cannot hear it. Press **Restore link**, then **Disarm guard**.
+5. Arm once more and press **Cut link**. The watcher's trace runs flat and turns amber, then red, and three seconds after the last heartbeat only the watcher raises the alarm. Press **Silence and request disarm**: the watcher shows **Disarm not confirmed**, because the guard cannot hear it. Press **Restore link**, then **Disarm guard**.
 
 Without audio output, the red alarm panels still show which role triggered and why.
 

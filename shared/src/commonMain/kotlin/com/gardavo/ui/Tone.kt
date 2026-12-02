@@ -17,3 +17,6 @@ internal fun Tone.color(): Color = when (this) {
     Tone.WARNING -> GardavoTheme.colors.warning
     Tone.DANGER -> GardavoTheme.colors.danger
 }
+
+@Composable
+internal fun Tone.inkColor(): Color = if (this == Tone.WARNING || this == Tone.DANGER) color() else GardavoTheme.colors.text
