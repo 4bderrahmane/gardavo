@@ -77,6 +77,7 @@ class AppSessionController(
     private val savedSettings = decodeSettings(runCatching { settingsStore.read() }.getOrNull())
     private val _config = MutableStateFlow(savedSettings.config)
     private val _appearance = MutableStateFlow(savedSettings.appearance)
+    private val _relayEndpoint = MutableStateFlow(savedSettings.relayEndpoint)
     private val _settingsError = MutableStateFlow<String?>(null)
     private val _runtime = MutableStateFlow<GuardRuntime?>(null)
     private val _transport = MutableStateFlow<Transport?>(null)
@@ -125,6 +126,9 @@ class AppSessionController(
     val config: StateFlow<GuardConfig> = _config.asStateFlow()
 
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
+    /** The relay this device uses when it next creates a relay invitation. */
+    val relayEndpoint: StateFlow<RelayEndpoint> = _relayEndpoint.asStateFlow()
 
     /** Set when the latest settings could not be saved. They still apply until the app closes. */
     val settingsError: StateFlow<String?> = _settingsError.asStateFlow()
@@ -227,6 +231,11 @@ class AppSessionController(
     fun updateAppearance(appearance: Appearance) {
         _appearance.value = appearance
         saveSettings()
+    }
+
+    fun updateRelayEndpoint(endpoint: RelayEndpoint): Boolean {
+        _relayEndpoint.value = endpoint
+        return saveSettings()
     }
 
     /**
@@ -406,12 +415,11 @@ class AppSessionController(
         controllerScope.cancel()
     }
 
-    private fun saveSettings() {
-        val settings = StoredSettings(config = _config.value, appearance = _appearance.value)
-        _settingsError.value =
-            runCatching { settingsStore.write(encodeSettings(settings)) }
-                .exceptionOrNull()
-                ?.let { "These settings could not be saved. They apply until the app closes." }
+    private fun saveSettings(): Boolean {
+        val settings = StoredSettings(config = _config.value, appearance = _appearance.value, relayEndpoint = _relayEndpoint.value)
+        val result = runCatching { settingsStore.write(encodeSettings(settings)) }
+        _settingsError.value = result.exceptionOrNull()?.let { "These settings could not be saved. They apply until the app closes." }
+        return result.isSuccess
     }
 
     // Startup begins loading the identity. A session started immediately may still need to wait.

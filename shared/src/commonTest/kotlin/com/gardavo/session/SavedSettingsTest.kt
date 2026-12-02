@@ -2,6 +2,7 @@ package com.gardavo.session
 
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
+import com.gardavo.transport.RelayEndpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,7 +10,7 @@ import kotlin.test.assertTrue
 
 class SavedSettingsTest {
     @Test
-    fun savedSettingsRoundTripTheEditableFieldsAndTheAppearance() {
+    fun savedPreferencesRoundTrip() {
         val settings =
             StoredSettings(
                 config = GuardConfig(
@@ -19,6 +20,7 @@ class SavedSettingsTest {
                     triggers = setOf(TriggerReason.INPUT, TriggerReason.DEVICE_CHANGED),
                 ),
                 appearance = Appearance.DARK,
+                relayEndpoint = RelayEndpoint.parse("wss://relay.example.org:8443"),
             )
         assertEquals(settings, decodeSettings(encodeSettings(settings)))
         for (appearance in Appearance.entries) {
@@ -70,6 +72,21 @@ class SavedSettingsTest {
         val newer = decodeSettings(savedText(triggers = """["INPUT"]""", extra = ""","appearance":"SEPIA""""))
         assertEquals(Appearance.SYSTEM, newer.appearance)
         assertEquals(3_000L, newer.config.countdownMillis)
+    }
+
+    @Test
+    fun missingOrInvalidRelayAddressUsesTheBuiltInRelayAndKeepsOtherSettings() {
+        val expected =
+            StoredSettings(
+                config = GuardConfig(countdownMillis = 3_000L, triggers = setOf(TriggerReason.INPUT)),
+                appearance = Appearance.DARK,
+            )
+        for (relay in listOf("", ""","relayAddress":"ws://relay.example.org"""")) {
+            val text = savedText(triggers = """["INPUT"]""", extra = ""","appearance":"DARK"""" + relay)
+            assertEquals(expected, decodeSettings(text))
+        }
+        assertEquals("wss://relay.4bderrahmane.com", expected.relayEndpoint.address)
+        assertFalse("relayAddress" in encodeSettings(expected))
     }
 
     @Test

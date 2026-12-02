@@ -2,15 +2,17 @@ package com.gardavo.session
 
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
+import com.gardavo.transport.RelayEndpoint
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal data class StoredSettings(
     val config: GuardConfig = GuardConfig(),
     val appearance: Appearance = Appearance.SYSTEM,
+    val relayEndpoint: RelayEndpoint = RelayEndpoint.DEFAULT,
 )
 
-/** The fields of [GuardConfig] the owner can change. The heartbeat interval is fixed, so both devices agree on it. */
+/** Leaves out the heartbeat interval, which is fixed so both devices agree on it. */
 @Serializable
 private data class SavedSettings(
     val countdownMillis: Long,
@@ -20,6 +22,7 @@ private data class SavedSettings(
     val appearance: Appearance = Appearance.SYSTEM,
     /** The triggers the saving version could switch on or off. Null in files written before it was saved. */
     val knownTriggers: Set<TriggerReason>? = null,
+    val relayAddress: String? = null,
 )
 
 /** What a version that did not save [SavedSettings.knownTriggers] could switch. */
@@ -52,14 +55,11 @@ internal fun encodeSettings(settings: StoredSettings): String = settingsJson.enc
         triggers = settings.config.triggers,
         appearance = settings.appearance,
         knownTriggers = GuardConfig.GUARD_TRIGGERS,
+        relayAddress = settings.relayEndpoint.takeUnless { it == RelayEndpoint.DEFAULT }?.address,
     ),
 )
 
-/**
- * Applies saved settings to [defaults]. Missing or unreadable text gives the defaults. Guard settings that could
- * not run are replaced by [defaults] while a valid appearance is kept. A trigger added after the settings were saved
- * takes its default, so an older file does not switch it off.
- */
+/** A trigger added after the settings were saved takes its default, so an older file does not switch it off. */
 internal fun decodeSettings(encoded: String?, defaults: GuardConfig = GuardConfig()): StoredSettings {
     val saved =
         encoded?.let { text -> runCatching { settingsJson.decodeFromString(SavedSettings.serializer(), text) }.getOrNull() }
@@ -71,8 +71,10 @@ internal fun decodeSettings(encoded: String?, defaults: GuardConfig = GuardConfi
             missedHeartbeatThreshold = saved.missedHeartbeatThreshold,
             triggers = saved.triggers + (defaults.triggers - (saved.knownTriggers ?: TRIGGERS_KNOWN_BEFORE_HEADPHONES)),
         )
+    val relay = saved.relayAddress?.let { address -> runCatching { RelayEndpoint.parse(address) }.getOrNull() }
     return StoredSettings(
         config = if (isUsableSettings(restored)) restored else defaults,
         appearance = saved.appearance,
+        relayEndpoint = relay ?: RelayEndpoint.DEFAULT,
     )
 }

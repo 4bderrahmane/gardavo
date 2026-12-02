@@ -24,6 +24,8 @@ data class RelayEndpoint(
         private val ORIGIN = Regex("""(wss?)://([a-z0-9.-]+)(?::([0-9]{1,5}))?/?""")
         private val HOST_LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
+        val DEFAULT = parse("wss://relay.4bderrahmane.com")
+
         fun parse(address: String): RelayEndpoint {
             val match =
                 requireNotNull(ORIGIN.matchEntire(address.trim().lowercase())) {

@@ -13,6 +13,7 @@ import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.sensors.SimulatedSensors
+import com.gardavo.transport.RelayEndpoint
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -349,6 +350,7 @@ class AppSessionControllerTest {
         )
 
         val store = InMemorySettingsStore()
+        val relay = RelayEndpoint.parse("wss://relay.example.org:8443")
         val changed =
             GuardConfig(
                 countdownMillis = 3_000L,
@@ -361,6 +363,8 @@ class AppSessionControllerTest {
             val firstLaunch = launch(store).also { controllers += it }
             assertEquals(GuardConfig(), firstLaunch.config.value)
             assertEquals(Appearance.SYSTEM, firstLaunch.appearance.value)
+            assertEquals(RelayEndpoint.DEFAULT, firstLaunch.relayEndpoint.value)
+            assertTrue(firstLaunch.updateRelayEndpoint(relay))
             assertTrue(firstLaunch.updateSettings(changed))
             firstLaunch.updateAppearance(Appearance.DARK)
             assertEquals(changed, firstLaunch.config.value)
@@ -376,6 +380,9 @@ class AppSessionControllerTest {
             val secondLaunch = launch(store).also { controllers += it }
             assertEquals(changed, secondLaunch.config.value)
             assertEquals(Appearance.DARK, secondLaunch.appearance.value)
+            assertEquals(relay, secondLaunch.relayEndpoint.value)
+            assertTrue(secondLaunch.updateRelayEndpoint(RelayEndpoint.DEFAULT))
+            assertEquals(RelayEndpoint.DEFAULT, decodeSettings(store.read()).relayEndpoint)
 
             val readOnlyDevice = launch(UnwritableSettingsStore).also { controllers += it }
             readOnlyDevice.updateAppearance(Appearance.LIGHT)
@@ -383,6 +390,9 @@ class AppSessionControllerTest {
             assertNotNull(readOnlyDevice.settingsError.value)
             assertTrue(readOnlyDevice.updateSettings(changed))
             assertEquals(changed, readOnlyDevice.config.value)
+            assertFalse(readOnlyDevice.updateRelayEndpoint(relay))
+            assertEquals(relay, readOnlyDevice.relayEndpoint.value)
+            assertNotNull(readOnlyDevice.settingsError.value)
         } finally {
             for (controller in controllers) controller.close()
         }
