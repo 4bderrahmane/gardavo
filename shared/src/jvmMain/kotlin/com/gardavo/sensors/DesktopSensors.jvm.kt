@@ -15,7 +15,6 @@ import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
-import java.io.File
 
 /**
  * Reads peripherals and power through OSHI. On Linux, ALSA reports whether wired headphones are plugged into the
@@ -149,32 +148,3 @@ internal fun externalPowerFrom(sources: List<PowerSourceFlags>): Boolean? = when
     sources.any { it.powerOnLine || it.charging } -> true
     else -> null
 }
-
-/**
- * Prefers the charger's online flag. If it is unavailable, a full or charge-limited system battery counts as
- * plugged in. Unusable readings return null.
- */
-internal fun readLinuxExternalPower(powerSupplyDir: File): Boolean? {
-    val supplies = powerSupplyDir.listFiles()?.filter { it.isDirectory }.orEmpty()
-    val chargers = supplies.filter { it.attribute("type") in LINUX_CHARGER_TYPES }
-    val chargerStates = chargers.mapNotNull { it.attribute("online") }
-    if (chargerStates.isNotEmpty()) {
-        return chargerStates.any { it == "1" }
-    }
-    val batteryStatuses =
-        supplies
-            .filter { it.attribute("type") == "Battery" && it.attribute("scope") != "Device" }
-            .mapNotNull { it.attribute("status") }
-    return when {
-        batteryStatuses.any { it == "Discharging" } -> false
-        batteryStatuses.any { it in LINUX_PLUGGED_BATTERY_STATUSES } -> true
-        else -> null
-    }
-}
-
-private fun File.attribute(name: String): String? = runCatching {
-    File(this, name).readText().trim()
-}.getOrNull()?.takeIf { it.isNotEmpty() }
-
-private val LINUX_CHARGER_TYPES = setOf("Mains", "USB", "Wireless")
-private val LINUX_PLUGGED_BATTERY_STATUSES = setOf("Charging", "Full", "Not charging")
