@@ -114,6 +114,21 @@ class DesktopSensorsTest {
         assertEquals(false, externalPowerFrom(listOf(idle.copy(discharging = true))))
     }
 
+    @Test
+    fun dischargingBatteryOutweighsOneThatOnlyLooksPluggedIn() {
+        val discharging = PowerSourceFlags(powerOnLine = false, charging = false, discharging = true)
+        val idleSecondBattery = PowerSourceFlags(powerOnLine = true, charging = false, discharging = false)
+        val mouseOnItsCable = PowerSourceFlags(powerOnLine = true, charging = true, discharging = false)
+        assertEquals(false, externalPowerFrom(listOf(idleSecondBattery, discharging)))
+        assertEquals(false, externalPowerFrom(listOf(discharging, mouseOnItsCable)))
+    }
+
+    @Test
+    fun batteryDrainingOnAWeakChargerCountsAsPluggedIn() {
+        val draining = PowerSourceFlags(powerOnLine = true, charging = false, discharging = true)
+        assertEquals(true, externalPowerFrom(listOf(draining)))
+    }
+
     private fun supply(
         dir: File,
         name: String,

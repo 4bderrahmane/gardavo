@@ -18,8 +18,8 @@ import java.awt.event.MouseEvent
 import java.io.File
 
 /**
- * Reads peripherals and power through OSHI. On Linux the kernel exposes the charger directly, including when
- * the battery is full, and ALSA reports whether wired headphones are plugged into the sound card's jack.
+ * Reads peripherals and power through OSHI. On Linux, ALSA reports whether wired headphones are plugged into the
+ * sound card's jack.
  */
 class DesktopSensors internal constructor(
     private val powerReader: () -> Boolean?,
@@ -110,18 +110,15 @@ class DesktopSensors internal constructor(
     private companion object {
         val defaultSystemInfo: SystemInfo by lazy { SystemInfo() }
 
-        val linuxPowerSupplyDir = File("/sys/class/power_supply")
-
-        fun readExternalPower(systemInfo: SystemInfo): Boolean? = readLinuxExternalPower(linuxPowerSupplyDir)
-            ?: externalPowerFrom(
-                systemInfo.hardware.powerSources.map { source ->
-                    PowerSourceFlags(
-                        powerOnLine = source.isPowerOnLine,
-                        charging = source.isCharging,
-                        discharging = source.isDischarging,
-                    )
-                },
-            )
+        fun readExternalPower(systemInfo: SystemInfo): Boolean? = externalPowerFrom(
+            systemInfo.hardware.powerSources.map { source ->
+                PowerSourceFlags(
+                    powerOnLine = source.isPowerOnLine,
+                    charging = source.isCharging,
+                    discharging = source.isDischarging,
+                )
+            },
+        )
 
         fun readOshiUsbDevices(systemInfo: SystemInfo): Set<String> = systemInfo.hardware
             .getUsbDevices(false)
@@ -143,9 +140,13 @@ internal data class PowerSourceFlags(
     val discharging: Boolean,
 )
 
+/**
+ * A battery discharging with no charger decides first. With the charger out, OSHI on Linux still calls a battery
+ * online while its status is "Charging" or "Not charging", as a mouse on its cable or an idle second battery reports.
+ */
 internal fun externalPowerFrom(sources: List<PowerSourceFlags>): Boolean? = when {
+    sources.any { it.discharging && !it.powerOnLine } -> false
     sources.any { it.powerOnLine || it.charging } -> true
-    sources.any { it.discharging } -> false
     else -> null
 }
 
