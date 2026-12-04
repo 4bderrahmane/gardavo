@@ -100,6 +100,8 @@ From the project directory:
 
 A window titled **Gardavo** opens on the home screen. **Try both roles on this computer** opens the two-panel demo, which `./gradlew demo` also opens directly.
 
+While a guard or watch session runs, the app keeps Linux from suspending the idle computer, so the power settings cannot cut the link. The screen still blanks and locks after the desktop's idle delay, and closing a laptop's lid can still suspend it, which the watcher reports as a lost connection.
+
 To build a `.deb` package, run `./gradlew :shared:packageDistributionForCurrentOS`. It is written under `shared/build/compose/binaries/main/`.
 
 ## Run on Android
@@ -202,6 +204,7 @@ On a self-hosted relay, follow the process's stderr in the terminal or service l
 | QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                                                                          |
 | Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code.                                                |
 | Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                                                                    |
+| Desktop idle suspend            | Blocked during a session: on Ubuntu with GNOME, `gnome-session-inhibit --list` shows Gardavo from arming to disarm or window close. No idle timeout or lid close was tried. Other desktops are untested.                     |
 | Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. The foreground service that keeps a role screen running in the background was checked on an emulator only. |
 | Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                                                                         |
 | Internet relay                  | Relay pairing was tested locally and between an Ubuntu laptop and a physical Android phone. The built-in hostname and pairing across Wi-Fi and cellular networks still need a live test.                                     |
