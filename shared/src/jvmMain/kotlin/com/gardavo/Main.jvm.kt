@@ -11,6 +11,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.gardavo.demo.DemoScreen
 import com.gardavo.platform.DesktopAlarmPlayer
 import com.gardavo.platform.DesktopDeviceNameProvider
+import com.gardavo.platform.DesktopSessionKeepAlive
 import com.gardavo.platform.DesktopSystemThemeSource
 import com.gardavo.protocol.DesktopIdentityStore
 import com.gardavo.resources.Res
@@ -29,12 +30,14 @@ fun main(args: Array<String>) {
         val startedInDemo = "--demo" in args
         var inDemo by remember { mutableStateOf(startedInDemo) }
         val alarmPlayer = remember { DesktopAlarmPlayer() }
+        val keepAlive = remember { DesktopSessionKeepAlive() }
         val settingsStore = remember { DesktopSettingsStore() }
         val systemTheme = remember { DesktopSystemThemeSource() }
         Window(
             onCloseRequest = {
                 AppSessionStore.clear()
                 alarmPlayer.stop()
+                keepAlive.release()
                 systemTheme.close()
                 exitApplication()
             },
@@ -61,6 +64,7 @@ fun main(args: Array<String>) {
                 App(
                     sensors = remember { DesktopSensors() },
                     alarmPlayer = alarmPlayer,
+                    keepAlive = keepAlive,
                     lanAddressProvider = remember { DesktopLanAddressProvider() },
                     deviceNameProvider = remember { DesktopDeviceNameProvider() },
                     identityStore = remember { DesktopIdentityStore() },
