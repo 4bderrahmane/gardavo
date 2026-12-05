@@ -23,6 +23,7 @@ private data class SavedSettings(
     /** The triggers the saving version could switch on or off. Null in files written before it was saved. */
     val knownTriggers: Set<TriggerReason>? = null,
     val relayAddress: String? = null,
+    val sirenEnabled: Boolean = true,
 )
 
 /** What a version that did not save [SavedSettings.knownTriggers] could switch. */
@@ -56,6 +57,7 @@ internal fun encodeSettings(settings: StoredSettings): String = settingsJson.enc
         appearance = settings.appearance,
         knownTriggers = GuardConfig.GUARD_TRIGGERS,
         relayAddress = settings.relayEndpoint.takeUnless { it == RelayEndpoint.DEFAULT }?.address,
+        sirenEnabled = settings.config.sirenEnabled,
     ),
 )
 
@@ -70,6 +72,7 @@ internal fun decodeSettings(encoded: String?, defaults: GuardConfig = GuardConfi
             graceMillis = saved.graceMillis,
             missedHeartbeatThreshold = saved.missedHeartbeatThreshold,
             triggers = saved.triggers + (defaults.triggers - (saved.knownTriggers ?: TRIGGERS_KNOWN_BEFORE_HEADPHONES)),
+            sirenEnabled = saved.sirenEnabled,
         )
     val relay = saved.relayAddress?.let { address -> runCatching { RelayEndpoint.parse(address) }.getOrNull() }
     return StoredSettings(

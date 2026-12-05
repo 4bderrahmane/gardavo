@@ -18,6 +18,7 @@ class SavedSettingsTest {
                     graceMillis = 15_000L,
                     missedHeartbeatThreshold = 10,
                     triggers = setOf(TriggerReason.INPUT, TriggerReason.DEVICE_CHANGED),
+                    sirenEnabled = false,
                 ),
                 appearance = Appearance.DARK,
                 relayEndpoint = RelayEndpoint.parse("wss://relay.example.org:8443"),
@@ -61,6 +62,12 @@ class SavedSettingsTest {
 
         val headphonesOff = StoredSettings(GuardConfig(triggers = GuardConfig.GUARD_TRIGGERS - TriggerReason.HEADPHONES_CHANGED))
         assertEquals(headphonesOff, decodeSettings(encodeSettings(headphonesOff)))
+    }
+
+    @Test
+    fun settingsSavedBeforeTheSirenSwitchKeepTheSirenOn() {
+        assertTrue(decodeSettings(savedText(triggers = """["INPUT"]""")).config.sirenEnabled)
+        assertFalse(decodeSettings(savedText(triggers = """["INPUT"]""", extra = ""","sirenEnabled":false""")).config.sirenEnabled)
     }
 
     @Test
