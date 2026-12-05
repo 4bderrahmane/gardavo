@@ -101,7 +101,7 @@ From the project directory:
 
 A window titled **Gardavo** opens on the home screen. **Try both roles on this computer** opens the two-panel demo, which `./gradlew demo` also opens directly.
 
-While a guard or watch session runs, the app keeps Linux from suspending the idle computer, so the power settings cannot cut the link. Once a guard is armed, the app also locks the screen, so whoever touches the computer meets the lock screen. Unlock it as usual before pressing **Enter PIN**, or disarm from the watcher. A watching computer still locks after the desktop's idle delay, and closing a laptop's lid can still suspend it, which the watcher reports as a lost connection.
+While a guard or watch session runs, the app keeps Linux from suspending the idle computer, so the power settings cannot cut the link. Once a guard is armed, the app also locks the screen, so whoever touches the computer meets the lock screen. On GNOME, that touch already counts as input: the watcher raises the alarm and the PIN window starts. Disarm from the watcher before you come back, or set **Time to enter the PIN after a trigger** to 30 seconds in Settings to leave time to unlock the screen and enter the PIN. On other desktops, unlock as usual, then press **Enter PIN**. A watching computer still locks after the desktop's idle delay, and closing a laptop's lid can still suspend it, which the watcher reports as a lost connection.
 
 To build a `.deb` package, run `./gradlew :shared:packageDistributionForCurrentOS`. It is written under `shared/build/compose/binaries/main/`.
 
