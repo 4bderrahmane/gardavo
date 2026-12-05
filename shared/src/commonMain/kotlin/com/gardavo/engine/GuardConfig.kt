@@ -7,6 +7,8 @@ data class GuardConfig(
     val missedHeartbeatThreshold: Int = 3,
     /** Conditions that open the grace window while armed. The guarded reducer ignores every other reason. */
     val triggers: Set<TriggerReason> = GUARD_TRIGGERS,
+    /** Whether the guard sounds its own siren when the grace window ends. The watcher raises its alarm either way. */
+    val sirenEnabled: Boolean = true,
 ) {
 
     val linkLossMillis: Long

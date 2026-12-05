@@ -246,6 +246,15 @@ class GuardedReducerTest {
     }
 
     @Test
+    fun aGuardWithItsSirenOffRaisesTheAlarmSilently() {
+        val suspicious = GuardedState.Suspicious(reason = TriggerReason.POWER_CHANGED, deadline = 6_000L)
+
+        val atDeadline = reduceGuarded(suspicious, GuardedEvent.Tick, 6_000L, GuardConfig(sirenEnabled = false))
+
+        assertEquals(Transition<GuardedState>(GuardedState.Alarm(reason = TriggerReason.POWER_CHANGED)), atDeadline)
+    }
+
+    @Test
     fun correctPinOrRemoteDisarmReturnsToIdleAndSilencesSiren() {
         val config = GuardConfig()
         val baseline = DeviceSnapshot(onExternalPower = true, attachedDevices = emptySet())

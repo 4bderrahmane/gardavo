@@ -118,7 +118,7 @@ fun reduceGuarded(
                 if (now >= state.deadline) {
                     Transition(
                         state = GuardedState.Alarm(reason = state.reason),
-                        effects = listOf(Effect.StartSiren),
+                        effects = if (config.sirenEnabled) listOf(Effect.StartSiren) else emptyList(),
                     )
                 } else {
                     Transition(state)
