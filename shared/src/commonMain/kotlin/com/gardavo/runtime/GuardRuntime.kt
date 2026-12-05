@@ -20,18 +20,21 @@ import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
 import com.gardavo.protocol.Message
+import com.gardavo.sensors.InputCoverage
 import com.gardavo.sensors.SensorEvent
 import com.gardavo.sensors.Sensors
 import com.gardavo.transport.Transport
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,6 +90,10 @@ class GuardRuntime(
     private val _currentTimeMillis = MutableStateFlow(timeProvider.nowMillis())
 
     private var sessionJob: Job? = null
+    private var inputJob: Job? = null
+    private val activeInputCoverage = MutableStateFlow<InputCoverage?>(null)
+
+    internal val inputCoverage: StateFlow<InputCoverage?> = activeInputCoverage.asStateFlow()
 
     // Keep the last ID while idle so a reconnect can confirm which session ended.
     private var guardedSessionId: Long? = null
@@ -372,6 +379,13 @@ class GuardRuntime(
             _currentTimeMillis.value = now
             val previous = _guardedState.value
             val transition = reduceGuarded(previous, next, now, _config.value)
+            if (previous !is GuardedState.Armed && transition.state is GuardedState.Armed) {
+                startInputMonitor()
+            } else if (previous is GuardedState.Armed && transition.state !is GuardedState.Armed) {
+                inputJob?.cancel()
+                inputJob = null
+                activeInputCoverage.value = null
+            }
             _guardedState.value = transition.state
             val sessionEnded = previous != GuardedState.Idle && transition.state == GuardedState.Idle
             if (previous == GuardedState.Idle && transition.state != GuardedState.Idle) {
@@ -515,6 +529,35 @@ class GuardRuntime(
         throw cancelled
     } catch (_: Throwable) {
         null
+    }
+
+    // Hold the event mutex until the watch is installed. Even an immediate interaction then reaches
+    // the reducer after Armed, and cancellation prevents an old watch from triggering a later session.
+    private suspend fun startInputMonitor() {
+        val monitor = sensors.inputMonitor ?: return
+        if (TriggerReason.INPUT !in _config.value.triggers) return
+        val ready = CompletableDeferred<InputCoverage>()
+        inputJob = runtimeScope.launch {
+            val reason =
+                try {
+                    monitor.watch { ready.complete(it) }
+                    TriggerReason.INPUT
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    TriggerReason.INPUT_MONITOR_LOST
+                }
+            if (!ready.isCompleted) return@launch
+            eventMutex.withLock {
+                ensureActive()
+                // The watch has already closed. Leaving Armed must not cancel this coroutine during the peer send.
+                inputJob = null
+                processGuardedEventLocked(GuardedEvent.TriggerDetected(reason))
+            }
+        }.also { job ->
+            job.invokeOnCompletion { ready.complete(InputCoverage.SCREEN_CONTROLS) }
+        }
+        activeInputCoverage.value = ready.await()
     }
 
     private fun startSessionJob(): Job {
