@@ -235,7 +235,7 @@ Bluetooth headphones are not counted, and the key exchange has had no outside re
 
 ## How the code is shared
 
-About **85%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay). Although both targets run on the JVM, `commonMain` imports no Java API and depends on no JVM-only library.
+About **83%** of the app's production Kotlin lives in `commonMain` (excluding tests, build scripts, and the standalone relay). Although both targets run on the JVM, `commonMain` imports no Java API and depends on no JVM-only library.
 
 - **`:shared`** — the Kotlin Multiplatform module: `commonMain` holds the state machines, protocol and encryption, QR encoder, synthesized siren, runtime, session controller, and all Compose screens; `androidMain` and `jvmMain` supply small platform interfaces (`Sensors`, `AlarmPlayer`, `IdentityStore`, `CodeScanner`, etc.) and the desktop entry point. `jvmAndAndroidMain` holds the one piece both targets use that only runs on the JVM: the OkHttp client that reaches a relay over TLS.
 - **`:androidApp`** — thin Android host containing only `MainActivity` and the manifest, calling the shared `App()` composable.
