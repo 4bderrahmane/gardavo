@@ -17,6 +17,8 @@ sealed interface Effect {
 
     data object HideArmedScreen : Effect
 
+    data object LockScreen : Effect
+
     data class Notify(
         val text: String,
     ) : Effect

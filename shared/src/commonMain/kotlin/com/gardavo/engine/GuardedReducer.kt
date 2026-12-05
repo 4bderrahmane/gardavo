@@ -40,7 +40,7 @@ fun reduceGuarded(
                 if (state.snapshotRequested) {
                     Transition(
                         state = GuardedState.Armed(snapshot = event.snapshot, lastHeartbeatAt = now),
-                        effects = listOf(Effect.ShowArmedScreen, Effect.PublishGuardedState),
+                        effects = listOf(Effect.ShowArmedScreen, Effect.PublishGuardedState, Effect.LockScreen),
                     )
                 } else {
                     Transition(state)

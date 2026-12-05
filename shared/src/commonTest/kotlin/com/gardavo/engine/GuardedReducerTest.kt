@@ -37,7 +37,7 @@ class GuardedReducerTest {
         val armed = reduceGuarded(atDeadline.state, reading, 1_620L, config)
         assertEquals(GuardedState.Armed(snapshot = baseline, lastHeartbeatAt = 1_620L), armed.state)
         assertEquals(
-            listOf(Effect.ShowArmedScreen, Effect.PublishGuardedState),
+            listOf(Effect.ShowArmedScreen, Effect.PublishGuardedState, Effect.LockScreen),
             armed.effects,
         )
     }

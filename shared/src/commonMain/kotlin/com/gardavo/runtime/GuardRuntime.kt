@@ -12,8 +12,10 @@ import com.gardavo.engine.WatcherState
 import com.gardavo.engine.reduceGuarded
 import com.gardavo.engine.reduceWatcher
 import com.gardavo.platform.AlarmPlayer
+import com.gardavo.platform.NoOpScreenLocker
 import com.gardavo.platform.NoOpSessionKeepAlive
 import com.gardavo.platform.NotificationSink
+import com.gardavo.platform.ScreenLocker
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
@@ -56,6 +58,7 @@ class GuardRuntime(
     private val timeProvider: TimeProvider = SystemTimeProvider,
     private val notificationSink: NotificationSink = NotificationSink {},
     private val keepAlive: SessionKeepAlive = NoOpSessionKeepAlive,
+    private val screenLocker: ScreenLocker = NoOpScreenLocker,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val tickIntervalMillis: Long? = null,
 ) {
@@ -436,6 +439,8 @@ class GuardRuntime(
                 Effect.ShowArmedScreen -> _armedScreenVisible.value = true
 
                 Effect.HideArmedScreen -> _armedScreenVisible.value = false
+
+                Effect.LockScreen -> screenLocker.lockScreen()
 
                 is Effect.Notify -> {
                     _lastNotification.value = effect.text
