@@ -3,6 +3,8 @@ package com.gardavo.session
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.DefaultDeviceNameProvider
 import com.gardavo.platform.DeviceNameProvider
+import com.gardavo.platform.NoOpScreenLocker
+import com.gardavo.platform.ScreenLocker
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.protocol.IdentityStore
 import com.gardavo.protocol.InMemoryIdentityStore
@@ -21,6 +23,7 @@ object AppSessionStore {
         alarmPlayer: AlarmPlayer,
         keepAlive: SessionKeepAlive,
         lanAddressProvider: LanAddressProvider,
+        screenLocker: ScreenLocker = NoOpScreenLocker,
         identityStore: IdentityStore = InMemoryIdentityStore(),
         settingsStore: SettingsStore = InMemorySettingsStore(),
         peerStore: PeerStore = InMemoryPeerStore(),
@@ -32,6 +35,7 @@ object AppSessionStore {
                 sensors = sensors,
                 alarmPlayer = alarmPlayer,
                 keepAlive = keepAlive,
+                screenLocker = screenLocker,
                 lanAddressProvider = lanAddressProvider,
                 deviceNameProvider = deviceNameProvider,
             )
@@ -41,6 +45,7 @@ object AppSessionStore {
                 sensors = sensors,
                 alarmPlayer = alarmPlayer,
                 keepAlive = keepAlive,
+                screenLocker = screenLocker,
                 lanAddressProvider = lanAddressProvider,
                 identityStore = identityStore,
                 settingsStore = settingsStore,

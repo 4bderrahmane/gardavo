@@ -14,8 +14,10 @@ import com.gardavo.platform.ComposeSystemThemeSource
 import com.gardavo.platform.DefaultDeviceNameProvider
 import com.gardavo.platform.DeviceNameProvider
 import com.gardavo.platform.NoOpAlarmPlayer
+import com.gardavo.platform.NoOpScreenLocker
 import com.gardavo.platform.NoOpSessionKeepAlive
 import com.gardavo.platform.NoOpSystemBars
+import com.gardavo.platform.ScreenLocker
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemBars
 import com.gardavo.platform.SystemThemeSource
@@ -39,6 +41,7 @@ fun App(
     sensors: Sensors = SimulatedSensors(),
     alarmPlayer: AlarmPlayer = NoOpAlarmPlayer,
     keepAlive: SessionKeepAlive = NoOpSessionKeepAlive,
+    screenLocker: ScreenLocker = NoOpScreenLocker,
     lanAddressProvider: LanAddressProvider = LoopbackLanAddressProvider,
     deviceNameProvider: DeviceNameProvider = DefaultDeviceNameProvider,
     identityStore: IdentityStore = remember { InMemoryIdentityStore() },
@@ -50,12 +53,13 @@ fun App(
     onOpenDemo: (() -> Unit)? = null,
 ) {
     val controller =
-        remember(sensors, alarmPlayer, keepAlive, lanAddressProvider, deviceNameProvider) {
+        remember(sensors, alarmPlayer, keepAlive, screenLocker, lanAddressProvider, deviceNameProvider) {
             AppSessionStore.getOrCreate(
                 sensors = sensors,
                 alarmPlayer = alarmPlayer,
                 keepAlive = keepAlive,
                 lanAddressProvider = lanAddressProvider,
+                screenLocker = screenLocker,
                 identityStore = identityStore,
                 settingsStore = settingsStore,
                 peerStore = peerStore,

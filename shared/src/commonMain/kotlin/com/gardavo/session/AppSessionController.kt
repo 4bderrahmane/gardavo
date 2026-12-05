@@ -7,7 +7,9 @@ import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.DefaultDeviceNameProvider
 import com.gardavo.platform.DeviceNameProvider
+import com.gardavo.platform.NoOpScreenLocker
 import com.gardavo.platform.NoOpSessionKeepAlive
+import com.gardavo.platform.ScreenLocker
 import com.gardavo.platform.SessionKeepAlive
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
@@ -56,6 +58,7 @@ class AppSessionController(
     private var sensors: Sensors,
     private var alarmPlayer: AlarmPlayer,
     private var keepAlive: SessionKeepAlive = NoOpSessionKeepAlive,
+    private var screenLocker: ScreenLocker = NoOpScreenLocker,
     private var lanAddressProvider: LanAddressProvider = LoopbackLanAddressProvider,
     private val identityStore: IdentityStore = InMemoryIdentityStore(),
     private val settingsStore: SettingsStore = InMemorySettingsStore(),
@@ -197,12 +200,14 @@ class AppSessionController(
         sensors: Sensors,
         alarmPlayer: AlarmPlayer,
         keepAlive: SessionKeepAlive,
+        screenLocker: ScreenLocker = this.screenLocker,
         lanAddressProvider: LanAddressProvider,
         deviceNameProvider: DeviceNameProvider = this.deviceNameProvider,
     ) {
         this.sensors = sensors
         this.alarmPlayer = alarmPlayer
         this.keepAlive = keepAlive
+        this.screenLocker = screenLocker
         this.lanAddressProvider = lanAddressProvider
         if (deviceNameProvider !== this.deviceNameProvider) {
             this.deviceNameProvider = deviceNameProvider
@@ -751,6 +756,7 @@ class AppSessionController(
                 alarmPlayer = alarmPlayer,
                 timeProvider = timeProvider,
                 keepAlive = keepAlive,
+                screenLocker = screenLocker,
                 scope = controllerScope,
             )
         keepAlive.holdLink()
