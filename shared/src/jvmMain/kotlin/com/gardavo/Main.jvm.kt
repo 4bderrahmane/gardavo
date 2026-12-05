@@ -11,6 +11,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.gardavo.demo.DemoScreen
 import com.gardavo.platform.DesktopAlarmPlayer
 import com.gardavo.platform.DesktopDeviceNameProvider
+import com.gardavo.platform.DesktopScreenLocker
 import com.gardavo.platform.DesktopSessionKeepAlive
 import com.gardavo.platform.DesktopSystemThemeSource
 import com.gardavo.protocol.DesktopIdentityStore
@@ -65,6 +66,7 @@ fun main(args: Array<String>) {
                     sensors = remember { DesktopSensors() },
                     alarmPlayer = alarmPlayer,
                     keepAlive = keepAlive,
+                    screenLocker = remember { DesktopScreenLocker() },
                     lanAddressProvider = remember { DesktopLanAddressProvider() },
                     deviceNameProvider = remember { DesktopDeviceNameProvider() },
                     identityStore = remember { DesktopIdentityStore() },
