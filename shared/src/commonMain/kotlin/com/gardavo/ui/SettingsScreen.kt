@@ -139,6 +139,15 @@ fun SettingsScreen(
             }
         }
 
+        Section(title = "Alarm") {
+            ToggleRow(
+                title = "Siren on this device",
+                description = "Sounds when this device is guarding and the PIN is not entered in time. The watcher alerts you either way.",
+                checked = settings.sirenEnabled,
+                onCheckedChange = { onChange(settings.copy(sirenEnabled = it)) },
+            )
+        }
+
         Section(title = "Watcher") {
             DurationChoiceRow(
                 label = "Raise the alarm when the guard has been silent for",
