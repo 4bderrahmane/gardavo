@@ -2,19 +2,10 @@ package com.gardavo.sensors
 
 import com.gardavo.engine.DeviceSnapshot
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import oshi.SystemInfo
 import oshi.hardware.UsbDevice
-import java.awt.AWTEvent
-import java.awt.GraphicsEnvironment
-import java.awt.Toolkit
-import java.awt.event.AWTEventListener
-import java.awt.event.KeyEvent
-import java.awt.event.MouseEvent
 
 /**
  * Reads peripherals and power through OSHI. On Linux, ALSA reports whether wired headphones are plugged into the
@@ -37,39 +28,8 @@ class DesktopSensors internal constructor(
     @Volatile
     private var lastPluggedHeadphones: Set<String>? = null
 
-    private val awtInput: Flow<SensorEvent> =
-        callbackFlow {
-            if (GraphicsEnvironment.isHeadless()) {
-                awaitClose {}
-                return@callbackFlow
-            }
-            val listener =
-                AWTEventListener { event ->
-                    val isInputTrigger =
-                        when (event.id) {
-                            KeyEvent.KEY_PRESSED,
-                            MouseEvent.MOUSE_PRESSED,
-                            MouseEvent.MOUSE_WHEEL,
-                            -> true
-
-                            else -> false
-                        }
-                    if (isInputTrigger) {
-                        trySend(SensorEvent.InputDetected)
-                    }
-                }
-            val mask =
-                AWTEvent.KEY_EVENT_MASK or
-                    AWTEvent.MOUSE_EVENT_MASK or
-                    AWTEvent.MOUSE_WHEEL_EVENT_MASK
-            val toolkit = runCatching { Toolkit.getDefaultToolkit() }.getOrNull()
-            toolkit?.addAWTEventListener(listener, mask)
-            awaitClose {
-                toolkit?.removeAWTEventListener(listener)
-            }
-        }
-
-    override val events: Flow<SensorEvent> = merge(signals.events, awtInput)
+    override val events: Flow<SensorEvent> = signals.events
+    override val inputMonitor: InputActivityMonitor = DesktopInputActivityMonitor()
 
     constructor() : this(
         powerReader = { readExternalPower(defaultSystemInfo) },
