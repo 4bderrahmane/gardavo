@@ -1,6 +1,6 @@
 # Gardavo
 
-Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren. If the guarded device goes silent, the watcher raises the alarm anyway.
+Gardavo is a two-device anti-theft guard. You leave one device guarded and keep the other with you as the watcher. If someone unplugs the guarded laptop's charger, plugs in a USB device, touches it, or moves the guarded phone, the watcher raises the alarm at once. The guarded device gives its owner a few seconds to enter a PIN before it sounds its own siren, which Settings can switch off. If the guarded device goes silent, the watcher raises the alarm anyway.
 
 It is built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) for **Android** and **desktop**. The desktop app targets Linux and is tested on Ubuntu (macOS and Windows have never been run), and the Android app is tested on a physical phone. All the logic and every screen are common code: about 85% of the production Kotlin is in `commonMain`.
 
@@ -75,7 +75,7 @@ Either device can take either role. On the guarded device, **Cancel** stops the 
 
 ### Settings
 
-The gear at the top right opens per-device settings for the arming countdown, PIN window, watcher link-loss timeout, theme (System, Light, or Dark), and which hardware triggers to watch (input always stays on so the owner can reach the PIN prompt). Settings cannot change while a session runs, the page closes when one starts, and the desktop demo uses its own short timings.
+The gear at the top right opens per-device settings for the arming countdown, PIN window, the guard's own siren, watcher link-loss timeout, theme (System, Light, or Dark), and which hardware triggers to watch (input always stays on so the owner can reach the PIN prompt). With **Siren on this device** off, a guard that is not disarmed in time stays silent and only the watcher raises the alarm. Settings cannot change while a session runs, the page closes when one starts, and the desktop demo uses its own short timings.
 
 Under **Internet relay**, you can set the server this device uses for new relay codes. Press **Done** to save the address, or clear the field and press **Done** to restore the Gardavo relay. If a new pairing was already waiting on another relay, press **Use new relay address** to replace its code.
 
@@ -100,7 +100,7 @@ From the project directory:
 
 A window titled **Gardavo** opens on the home screen. **Try both roles on this computer** opens the two-panel demo, which `./gradlew demo` also opens directly.
 
-While a guard or watch session runs, the app keeps Linux from suspending the idle computer, so the power settings cannot cut the link. The screen still blanks and locks after the desktop's idle delay, and closing a laptop's lid can still suspend it, which the watcher reports as a lost connection.
+While a guard or watch session runs, the app keeps Linux from suspending the idle computer, so the power settings cannot cut the link. Once a guard is armed, the app also locks the screen, so whoever touches the computer meets the lock screen. Unlock it as usual before pressing **Enter PIN**, or disarm from the watcher. A watching computer still locks after the desktop's idle delay, and closing a laptop's lid can still suspend it, which the watcher reports as a lost connection.
 
 To build a `.deb` package, run `./gradlew :shared:packageDistributionForCurrentOS`. It is written under `shared/build/compose/binaries/main/`.
 
@@ -205,6 +205,8 @@ On a self-hosted relay, follow the process's stderr in the terminal or service l
 | Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code.                                                |
 | Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                                                                    |
 | Desktop idle suspend            | Blocked during a session: on Ubuntu with GNOME, `gnome-session-inhibit --list` shows Gardavo from arming to disarm or window close. No idle timeout or lid close was tried. Other desktops are untested.                     |
+| Desktop screen lock             | Locks when the guard arms, through GNOME Shell or `loginctl lock-session`. Checked in the app with logging stand-ins for those commands, not on a real screen. Other desktops are untested.                                  |
+| Guard siren switch              | Tested in the desktop app: with the siren off, the guard reached the alarm without starting its siren, and the setting was saved. Not tried on a phone.                                                                      |
 | Android (physical phone)        | Charger, motion, and headphone triggers, two-tone siren, and locked-screen watching verified on a physical phone. The foreground service that keeps a role screen running in the background was checked on an emulator only. |
 | Laptop and phone together       | Verified in both roles between an Ubuntu laptop and a physical Android phone: QR pairing over Wi-Fi, triggers, alarms, remote disarm, and link loss.                                                                         |
 | Internet relay                  | Relay pairing was tested locally and between an Ubuntu laptop and a physical Android phone. The built-in hostname and pairing across Wi-Fi and cellular networks still need a live test.                                     |
