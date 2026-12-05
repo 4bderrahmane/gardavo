@@ -154,6 +154,12 @@ class GuardedReducerTest {
         val touched = reduceGuarded(armed, GuardedEvent.TriggerDetected(TriggerReason.INPUT), 2_200L, config)
         assertEquals(GuardedState.Suspicious(reason = TriggerReason.INPUT, deadline = 7_200L), touched.state)
 
+        val lost = GuardedEvent.TriggerDetected(TriggerReason.INPUT_MONITOR_LOST)
+        val interrupted = reduceGuarded(armed, lost, 2_200L, config)
+        assertEquals(GuardedState.Suspicious(TriggerReason.INPUT_MONITOR_LOST, deadline = 7_200L), interrupted.state)
+        assertEquals(listOf(Effect.PublishGuardedState), interrupted.effects)
+        assertEquals(ignored, reduceGuarded(armed, lost, 2_200L, config.copy(triggers = emptySet())))
+
         val inputOnly = config.copy(triggers = setOf(TriggerReason.INPUT))
         assertEquals(ignored, reduceGuarded(armed, unpluggedAndRemoved, 2_300L, inputOnly))
     }

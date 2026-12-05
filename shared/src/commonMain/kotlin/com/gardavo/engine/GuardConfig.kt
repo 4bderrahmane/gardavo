@@ -15,7 +15,7 @@ data class GuardConfig(
         get() = heartbeatMillis * missedHeartbeatThreshold
 
     companion object {
-        /** Every reason the guarded device can detect itself. [TriggerReason.LINK_LOST] belongs to the watcher. */
+        /** Guard settings. Losing an active input monitor follows the input setting. */
         val GUARD_TRIGGERS: Set<TriggerReason> =
             setOf(
                 TriggerReason.POWER_CHANGED,

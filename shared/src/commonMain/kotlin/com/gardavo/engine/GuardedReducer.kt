@@ -99,7 +99,8 @@ fun reduceGuarded(
             }
 
             is GuardedEvent.TriggerDetected -> {
-                if (event.reason in config.triggers) startGraceWindow(event.reason, now, config) else Transition(state)
+                val setting = if (event.reason == TriggerReason.INPUT_MONITOR_LOST) TriggerReason.INPUT else event.reason
+                if (setting in config.triggers) startGraceWindow(event.reason, now, config) else Transition(state)
             }
 
             is GuardedEvent.PinEntered -> if (event.correct) disarmGuarded() else Transition(state)

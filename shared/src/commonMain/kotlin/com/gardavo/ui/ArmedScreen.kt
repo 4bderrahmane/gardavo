@@ -102,7 +102,7 @@ internal fun describeTriggers(triggers: Set<TriggerReason>): String {
                 TriggerReason.HEADPHONES_CHANGED -> "headphones"
                 TriggerReason.INPUT -> "input"
                 TriggerReason.MOTION -> "movement"
-                TriggerReason.LINK_LOST -> null
+                TriggerReason.INPUT_MONITOR_LOST, TriggerReason.LINK_LOST -> null
             }?.takeIf { reason in triggers }
         }
     return if (names.size <= 1) names.joinToString() else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"

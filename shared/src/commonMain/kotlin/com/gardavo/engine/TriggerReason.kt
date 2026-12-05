@@ -12,6 +12,8 @@ enum class TriggerReason {
 
     INPUT,
 
+    INPUT_MONITOR_LOST,
+
     MOTION,
 
     LINK_LOST,
@@ -23,6 +25,7 @@ enum class TriggerReason {
             DEVICE_CHANGED -> "Attached peripheral changed"
             HEADPHONES_CHANGED -> "Headphones plugged in or unplugged"
             INPUT -> "Interaction detected on the armed device"
+            INPUT_MONITOR_LOST -> "Input monitoring stopped while armed"
             MOTION -> "Device movement detected"
             LINK_LOST -> "Connection lost (missed heartbeats)"
         }
