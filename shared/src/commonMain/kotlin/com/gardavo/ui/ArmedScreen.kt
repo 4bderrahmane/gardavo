@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.gardavo.engine.DeviceSnapshot
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.TriggerReason
+import com.gardavo.sensors.InputCoverage
 
 @Composable
 fun ArmedScreen(
@@ -26,6 +27,7 @@ fun ArmedScreen(
     peerConnected: Boolean = false,
     peerVerified: Boolean = false,
     watcherName: String? = null,
+    inputCoverage: InputCoverage? = null,
     onInteraction: () -> Unit = {},
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -74,6 +76,16 @@ fun ArmedScreen(
             Divider(color = GardavoTheme.colors.border)
             BaselineRow("Headphones") { Text(headphones, style = MaterialTheme.typography.body2) }
             Divider(color = GardavoTheme.colors.border)
+            if (inputCoverage != null) {
+                BaselineRow("Input") {
+                    when (inputCoverage) {
+                        InputCoverage.DESKTOP -> StatusLine("Desktop, including pointer movement", Tone.SUCCESS)
+                        InputCoverage.WINDOW -> StatusLine("Gardavo window only", Tone.WARNING)
+                        InputCoverage.SCREEN_CONTROLS -> StatusLine("Armed screen controls only", Tone.WARNING)
+                    }
+                }
+                Divider(color = GardavoTheme.colors.border)
+            }
             BaselineRow("Watcher") { StatusLine(watcher, watcherTone) }
         }
 

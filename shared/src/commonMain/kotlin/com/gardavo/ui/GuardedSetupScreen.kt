@@ -21,6 +21,7 @@ fun GuardedSetupScreen(
     onArmWithPin: (String) -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    hasInputMonitor: Boolean = false,
 ) {
     var pinInput by rememberSaveable { mutableStateOf("") }
     var pinError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,6 +71,12 @@ fun GuardedSetupScreen(
                 isError = pinError != null,
             )
             pinError?.let { ErrorText(it) }
+            if (hasInputMonitor) {
+                Hint(
+                    "Check the Input row after arming. Desktop monitoring includes pointer movement in other apps. " +
+                        "If unavailable, protection is limited to Gardavo.",
+                )
+            }
             PrimaryButton(text = "Arm in ${config.countdownMillis / 1000}s", onClick = ::submitArmRequest)
         }
     }

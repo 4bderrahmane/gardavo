@@ -35,6 +35,9 @@ import com.gardavo.protocol.InMemoryIdentityStore
 import com.gardavo.protocol.ListenerTrust
 import com.gardavo.protocol.PairingToken
 import com.gardavo.relay.gardavoRelay
+import com.gardavo.sensors.InputActivityMonitor
+import com.gardavo.sensors.InputCoverage
+import com.gardavo.sensors.Sensors
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.session.AppSessionController
 import com.gardavo.session.Appearance
@@ -117,6 +120,34 @@ class RoleScreensUITest {
         guard.await("Set up the guard")
         watch.await("Waiting for the guard to arm")
         assertTrue(watch.shows("Connected and verified"))
+    }
+
+    @Test
+    fun guardedScreenShowsActualCoverageOnEachArming() {
+        var coverage = InputCoverage.WINDOW
+        val sensors = object : Sensors by SimulatedSensors() {
+            override val inputMonitor = InputActivityMonitor { ready ->
+                ready(coverage)
+                awaitCancellation()
+            }
+        }
+        runTwoDeviceUITest(guardSensors = sensors) { guard, _, _, _ ->
+            guard.chooseCountdown("3s")
+            guard.click("Guard this device")
+            guard.type("Session PIN", "4826")
+            guard.click("Arm in 3s")
+            guard.await("Gardavo window only")
+            guard.click("Enter PIN")
+            guard.type("Disarm PIN", "4826")
+            guard.click("Disarm")
+            guard.await("Set up the guard")
+
+            coverage = InputCoverage.DESKTOP
+            guard.type("Session PIN", "4826")
+            guard.click("Arm in 3s")
+            guard.await("Desktop, including pointer movement")
+            assertFalse(guard.shows("Gardavo window only"))
+        }
     }
 
     @Test
@@ -610,9 +641,10 @@ class RoleScreensUITest {
 
     private fun runTwoDeviceUITest(
         timeProvider: TimeProvider = SystemTimeProvider,
+        guardSensors: Sensors = SimulatedSensors().apply { setPower(true) },
         launchGuard: () -> AppSessionController = {
             AppSessionController(
-                sensors = SimulatedSensors().apply { setPower(true) },
+                sensors = guardSensors,
                 alarmPlayer = SilentAlarmPlayer,
                 lanAddressProvider = { PairingDetails.DEFAULT_HOST },
                 timeProvider = timeProvider,

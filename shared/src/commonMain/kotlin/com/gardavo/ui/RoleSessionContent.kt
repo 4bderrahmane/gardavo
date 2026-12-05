@@ -60,6 +60,7 @@ fun GuardedRoleContent(
                     securityFailure = securityFailure,
                     connectionError = connectionError,
                     onArmWithPin = runtime::requestArm,
+                    hasInputMonitor = sensors.inputMonitor != null,
                     onOpenSettings = onOpenSettings,
                     onBack = onBack,
                 )
@@ -75,7 +76,9 @@ fun GuardedRoleContent(
             }
 
             is GuardedState.Armed -> {
+                val inputCoverage by runtime.inputCoverage.collectAsState()
                 ArmedScreen(
+                    inputCoverage = inputCoverage,
                     snapshot = current.snapshot,
                     triggers = config.triggers,
                     peerConnected = peerConnected,
