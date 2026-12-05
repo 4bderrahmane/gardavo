@@ -63,8 +63,7 @@ private const val UNTIL_PIPE_CLOSES = "cat"
 internal fun suspendInhibitorCommands(osName: String, currentDesktop: String?): List<List<String>> {
     if (!osName.startsWith("Linux")) return emptyList()
     val logind = listOf("systemd-inhibit", "--what=sleep", "--who=$APP_NAME", "--why=$REASON", "--mode=block", UNTIL_PIPE_CLOSES)
-    val onGnome = currentDesktop.orEmpty().split(':').any { it.equals("GNOME", ignoreCase = true) }
-    if (!onGnome) return listOf(logind)
+    if (!isGnomeDesktop(currentDesktop)) return listOf(logind)
     val gnomeSession = listOf("gnome-session-inhibit", "--app-id=$APP_NAME", "--reason=$REASON", "--inhibit=suspend", UNTIL_PIPE_CLOSES)
     return listOf(gnomeSession, logind)
 }
