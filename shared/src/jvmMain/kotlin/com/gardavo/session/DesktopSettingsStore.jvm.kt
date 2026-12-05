@@ -17,7 +17,8 @@ class DesktopSettingsStore(
     @Synchronized
     override fun write(encodedSettings: String) {
         Files.createDirectories(directory)
-        val temporary = directory.resolve("$FILE_NAME.tmp")
+        // A name of its own, so a second copy of the app saving at the same time cannot delete this one's file.
+        val temporary = Files.createTempFile(directory, "$FILE_NAME.", ".tmp")
         try {
             Files.writeString(temporary, encodedSettings)
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)

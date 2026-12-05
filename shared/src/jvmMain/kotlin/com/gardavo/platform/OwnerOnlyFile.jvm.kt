@@ -22,19 +22,14 @@ internal class OwnerOnlyFile(
 
     @Synchronized
     fun write(contents: ByteArray) {
-        if (POSIX) {
-            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerDirectoryPermissions))
-        } else {
-            Files.createDirectories(directory)
-        }
-        val temporary = directory.resolve("$fileName.tmp")
-        Files.deleteIfExists(temporary)
-        if (POSIX) {
-            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(ownerFilePermissions))
-        } else {
-            Files.createFile(temporary)
-            restrictToOwner(temporary)
-        }
+        createDirectory()
+        // Each write gets its own temporary name, so two processes saving at once never delete or reuse each other's.
+        val temporary =
+            if (POSIX) {
+                Files.createTempFile(directory, "$fileName.", ".tmp", PosixFilePermissions.asFileAttribute(ownerFilePermissions))
+            } else {
+                Files.createTempFile(directory, "$fileName.", ".tmp").also { restrictToOwner(it) }
+            }
         try {
             Files.write(temporary, contents)
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
@@ -46,6 +41,14 @@ internal class OwnerOnlyFile(
     @Synchronized
     fun delete() {
         Files.deleteIfExists(file)
+    }
+
+    private fun createDirectory() {
+        if (POSIX) {
+            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerDirectoryPermissions))
+        } else {
+            Files.createDirectories(directory)
+        }
     }
 
     private fun restrictToOwner(path: Path) {
