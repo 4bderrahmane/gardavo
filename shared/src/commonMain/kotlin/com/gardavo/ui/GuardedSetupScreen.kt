@@ -73,8 +73,8 @@ fun GuardedSetupScreen(
             pinError?.let { ErrorText(it) }
             if (hasInputMonitor) {
                 Hint(
-                    "Check the Input row after arming. Desktop monitoring includes pointer movement in other apps. " +
-                        "If unavailable, protection is limited to Gardavo.",
+                    "On Linux, the screen locks once armed. On GNOME, any key press or pointer movement then alerts the watcher, " +
+                        "even on the lock screen. Elsewhere, only input inside Gardavo counts.",
                 )
             }
             PrimaryButton(text = "Arm in ${config.countdownMillis / 1000}s", onClick = ::submitArmRequest)
