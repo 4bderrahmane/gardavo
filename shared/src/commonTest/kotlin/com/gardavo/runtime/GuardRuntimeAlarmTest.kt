@@ -245,4 +245,49 @@ class GuardRuntimeAlarmTest {
         assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
         assertTrue(watcherAlarm.playing)
     }
+
+    @Test
+    fun aGuardWithItsSirenOffStaysQuietWhileTheWatcherSoundsTheAlarm() = runTest {
+        val config = GuardConfig(countdownMillis = 500L, graceMillis = 300L, sirenEnabled = false)
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val sensors = SimulatedSensors().apply { setPower(true) }
+        val guardedAlarm = RecordingAlarmPlayer()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val clock = TimeProvider { testScheduler.currentTime }
+        val guarded =
+            GuardRuntime(
+                role = Role.GUARDED,
+                config = config,
+                sensors = sensors,
+                transport = guardedTransport,
+                alarmPlayer = guardedAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = config,
+                sensors = SimulatedSensors(),
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = clock,
+                scope = backgroundScope,
+                tickIntervalMillis = 100L,
+            )
+
+        guarded.requestArm(pin = "1111")
+        advanceTimeBy(600L)
+        runCurrent()
+        assertIs<WatcherState.Watching>(watcher.watcherState.value)
+
+        sensors.emit(SensorEvent.MotionDetected)
+        advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(GuardedState.Alarm(TriggerReason.MOTION), guarded.guardedState.value)
+        assertFalse(guardedAlarm.playing)
+        assertEquals(WatcherState.Alarm(TriggerReason.MOTION), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+    }
 }
