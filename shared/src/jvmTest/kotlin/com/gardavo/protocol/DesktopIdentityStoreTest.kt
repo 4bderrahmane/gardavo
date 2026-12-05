@@ -5,6 +5,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,6 +26,32 @@ class DesktopIdentityStoreTest {
         assertEquals(firstLaunch.publicKey, secondLaunch.publicKey)
         val message = "restart".encodeToByteArray()
         assertTrue(firstLaunch.publicKey.verify(message, secondLaunch.sign(message)))
+    }
+
+    @Test
+    fun launchesThatStartTogetherSaveAndUseOneIdentity() = withTemporaryDirectory { directory ->
+        val launches = 8
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(launches)
+        try {
+            // Each launch has a store of its own, as two copies of the app would.
+            val results =
+                List(launches) {
+                    pool.submit(
+                        Callable {
+                            start.await()
+                            DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory)).publicKey
+                        },
+                    )
+                }
+            start.countDown()
+            val keys = results.map { it.get(30, TimeUnit.SECONDS) }
+
+            assertEquals(1, keys.toSet().size)
+            assertEquals(keys.first(), DeviceIdentity.loadOrCreate(DesktopIdentityStore(directory)).publicKey)
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     @Test
@@ -59,9 +89,10 @@ class DesktopIdentityStoreTest {
         // A second write replaces the file and must leave it just as private.
         store.write(store.read()!!)
 
-        val files = Files.list(directory).use { stream -> stream.toList() }
-        assertEquals(listOf("identity.key"), files.map { it.fileName.toString() })
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(files.single())))
+        val files = Files.list(directory).use { stream -> stream.toList() }.sortedBy { it.fileName.toString() }
+        // The lock taken while creating the identity leaves its empty file beside the key.
+        assertEquals(listOf("identity.key", "identity.key.lock"), files.map { it.fileName.toString() })
+        for (file in files) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
         assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory)))
     }
 

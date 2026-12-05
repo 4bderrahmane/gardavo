@@ -56,14 +56,22 @@ class DeviceIdentity private constructor(
         }
 
         fun loadOrCreate(store: IdentityStore): DeviceIdentity {
-            val saved = store.read()
-            if (saved != null) {
-                try {
-                    decodeOrNull(saved)?.let { return it }
-                } finally {
-                    saved.fill(0)
-                }
+            load(store)?.let { return it }
+            // Another copy of the app may save its identity while this one waits for the lock. Reading again under
+            // the lock makes this copy use that identity instead of replacing it with its own.
+            return store.withCreationLock { load(store) ?: create(store) }
+        }
+
+        private fun load(store: IdentityStore): DeviceIdentity? {
+            val saved = store.read() ?: return null
+            try {
+                return decodeOrNull(saved)
+            } finally {
+                saved.fill(0)
             }
+        }
+
+        private fun create(store: IdentityStore): DeviceIdentity {
             val created = generate()
             val encoded = created.encodeForStorage()
             try {

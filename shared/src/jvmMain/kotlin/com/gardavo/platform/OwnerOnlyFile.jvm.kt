@@ -1,9 +1,11 @@
 package com.gardavo.platform
 
+import java.nio.channels.FileChannel
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 
@@ -16,6 +18,7 @@ internal class OwnerOnlyFile(
     private val fileName: String,
 ) {
     private val file: Path = directory.resolve(fileName)
+    private val lockFile: Path = directory.resolve("$fileName.lock")
 
     @Synchronized
     fun read(): ByteArray? = runCatching { Files.readAllBytes(file) }.getOrNull()
@@ -43,11 +46,32 @@ internal class OwnerOnlyFile(
         Files.deleteIfExists(file)
     }
 
+    /**
+     * Runs [action] while holding an exclusive lock on a `.lock` file beside this one, which other processes calling
+     * this for the same file wait for. The lock file stays in place: deleting it could let two processes lock
+     * different files.
+     */
+    fun <T> withLock(action: () -> T): T = synchronized(processLock) {
+        createDirectory()
+        openLockFile().use { channel ->
+            channel.lock().use { action() }
+        }
+    }
+
     private fun createDirectory() {
         if (POSIX) {
             Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(ownerDirectoryPermissions))
         } else {
             Files.createDirectories(directory)
+        }
+    }
+
+    private fun openLockFile(): FileChannel {
+        val options = setOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        return if (POSIX) {
+            FileChannel.open(lockFile, options, PosixFilePermissions.asFileAttribute(ownerFilePermissions))
+        } else {
+            FileChannel.open(lockFile, options)
         }
     }
 
@@ -63,5 +87,8 @@ internal class OwnerOnlyFile(
         val POSIX: Boolean = "posix" in FileSystems.getDefault().supportedFileAttributeViews()
         val ownerDirectoryPermissions: Set<PosixFilePermission> = PosixFilePermissions.fromString("rwx------")
         val ownerFilePermissions: Set<PosixFilePermission> = PosixFilePermissions.fromString("rw-------")
+
+        // A JVM allows one lock on a file at a time, so threads of this process take turns before locking.
+        val processLock = Any()
     }
 }

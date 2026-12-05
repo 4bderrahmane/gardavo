@@ -155,4 +155,20 @@ class DeviceIdentityTest {
 
         assertEquals(identity.publicKey, DeviceIdentity.loadOrCreate(store).publicKey)
     }
+
+    @Test
+    fun identitySavedByAnotherCopyWhileWaitingForTheLockIsUsedInsteadOfANewOne() {
+        val otherCopy = InMemoryIdentityStore()
+        val otherIdentity = DeviceIdentity.loadOrCreate(otherCopy)
+        val store =
+            object : IdentityStore by InMemoryIdentityStore() {
+                // The other copy saves its identity after this one found none, before this one gets the lock.
+                override fun <T> withCreationLock(action: () -> T): T {
+                    write(otherCopy.read()!!)
+                    return action()
+                }
+            }
+
+        assertEquals(otherIdentity.publicKey, DeviceIdentity.loadOrCreate(store).publicKey)
+    }
 }

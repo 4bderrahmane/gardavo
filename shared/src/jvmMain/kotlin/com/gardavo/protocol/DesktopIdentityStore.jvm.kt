@@ -16,6 +16,8 @@ class DesktopIdentityStore(
 
     override fun clear() = file.delete()
 
+    override fun <T> withCreationLock(action: () -> T): T = file.withLock(action)
+
     private companion object {
         const val FILE_NAME = "identity.key"
     }
