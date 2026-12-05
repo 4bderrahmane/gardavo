@@ -154,12 +154,12 @@ This pairs two real app windows over the encrypted link.
    ```
 2. In the first window, choose **Guard this device**. When it reads "Listening on …", a QR code appears. Press **Copy code**.
 3. In the second window, choose **Enter a pairing code**, press **Paste**, then **Connect**. It becomes the watcher and shows "Connected and verified". The first window's QR code disappears, because the code works once.
-4. In the first window, enter a PIN of at least four characters and press **Arm in …**. The gear lets you shorten the countdown first.
-5. Once armed, click anywhere in the first window. The PIN window opens and the watcher raises the alarm. Enter the PIN to disarm both.
-6. To try detection outside Gardavo, arm again and focus another app **during the countdown**. Leave the guard visible. Check the **Input** row once armed.
-   - **Desktop, including pointer movement** means GNOME reports activity across the current desktop session. Press a key in the other app. The guard should open the PIN prompt and the watcher should alarm. Moving the pointer alone can also trigger it.
-   - **Gardavo window only** means only key presses, clicks and scrolling inside Gardavo count. This is the fallback on other desktops and when the GNOME service is unavailable.
-   - **Armed screen controls only** means even the window listener was unavailable. Use **Enter PIN** to open the prompt.
+4. In the first window, open the gear, shorten the countdown, and set **Time to enter the PIN after a trigger** to 30 seconds, which leaves time to unlock the screen. Enter a PIN of at least four characters and press **Arm in …**.
+5. On Linux, the screen locks once armed. On GNOME, move the pointer or press a key: the watcher raises the alarm at once, though only the lock screen shows. Unlock the screen and enter the PIN in the first window to disarm both.
+6. Elsewhere, only input inside Gardavo counts. Unlock the screen if it locked, then click anywhere in the first window: the PIN window opens and the watcher raises the alarm. The armed screen's **Input** row names what counts:
+   - **Desktop, including pointer movement**: GNOME reports activity anywhere in the desktop session, the lock screen included.
+   - **Gardavo window only**: key presses, clicks and scrolling inside Gardavo. This is the fallback on other desktops and when the GNOME service is unavailable.
+   - **Armed screen controls only**: even the window listener was unavailable. Use **Enter PIN** to open the prompt.
 
 On Linux, Gardavo uses GNOME Mutter's one-shot activity notification over the session bus through `libsystemd.so.0`. It receives no key contents or pointer coordinates from GNOME and needs no administrator privileges. The watch ends on the first trigger or disarm. If the service disappears while armed, the guard opens the PIN prompt and reports the loss to the watcher.
 
