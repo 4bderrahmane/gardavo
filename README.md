@@ -60,7 +60,8 @@ Either device can take either role. On the guarded device, **Cancel** stops the 
 | `POWER_CHANGED`      | The charger is plugged in or unplugged.                                                                |
 | `DEVICE_CHANGED`     | A USB device is attached or removed.                                                                   |
 | `HEADPHONES_CHANGED` | Wired headphones, or a USB headset on Android, are plugged in or unplugged. Read on Linux and Android. |
-| `INPUT`              | Someone taps, clicks, or types in the armed Gardavo window or screen.                                  |
+| `INPUT`              | Someone interacts with the armed screen, or the desktop detects activity within the scope shown under **Input**. |
+| `INPUT_MONITOR_LOST` | The desktop loses its input monitor after arming. Update both peers so the watcher recognizes this reason. |
 | `MOTION`             | The guarded phone is moved.                                                                            |
 | `LINK_LOST`          | The watcher misses three heartbeats (6 seconds by default).                                            |
 
@@ -155,7 +156,12 @@ This pairs two real app windows over the encrypted link.
 3. In the second window, choose **Enter a pairing code**, press **Paste**, then **Connect**. It becomes the watcher and shows "Connected and verified". The first window's QR code disappears, because the code works once.
 4. In the first window, enter a PIN of at least four characters and press **Arm in …**. The gear lets you shorten the countdown first.
 5. Once armed, click anywhere in the first window. The PIN window opens and the watcher raises the alarm. Enter the PIN to disarm both.
-6. Arm again and close the first window. After 6 seconds the watcher raises the alarm with "Connection lost (missed heartbeats)".
+6. To try detection outside Gardavo, arm again and focus another app **during the countdown**. Leave the guard visible. Check the **Input** row once armed.
+   - **Desktop, including pointer movement** means GNOME reports activity across the current desktop session. Press a key in the other app. The guard should open the PIN prompt and the watcher should alarm. Moving the pointer alone can also trigger it.
+   - **Gardavo window only** means only key presses, clicks and scrolling inside Gardavo count. This is the fallback on other desktops and when the GNOME service is unavailable.
+   - **Armed screen controls only** means even the window listener was unavailable. Use **Enter PIN** to open the prompt.
+
+On Linux, Gardavo uses GNOME Mutter's one-shot activity notification over the session bus through `libsystemd.so.0`. It receives no key contents or pointer coordinates from GNOME and needs no administrator privileges. The watch ends on the first trigger or disarm. If the service disappears while armed, the guard opens the PIN prompt and reports the loss to the watcher.
 
 Either window can hold either role, and the two windows now remember each other:
 
@@ -174,6 +180,8 @@ Install the app on the phone and start the desktop app on the laptop, both on th
 - **The phone watches the laptop.** On the laptop, choose **Guard this device**. On the phone, press **Scan a pairing code**, allow the camera, and point it at the laptop's screen. Arm on the laptop.
 - **The laptop watches the phone.** On the laptop, choose **Watch the other device** and scan its code with the phone. The phone opens **Set up the guard**; arm it there, and moving the phone becomes a trigger.
 - **Without using the camera**, open **Scan a pairing code** (or **Enter a pairing code** if there is no camera) and type the code in the text field below.
+
+To test link loss, let the phone watch the armed laptop and disconnect the phone from Wi-Fi. After 6 seconds the watcher should report "Connection lost (missed heartbeats)". Using the laptop to close its window can trigger input first.
 
 On Android 13 and later, allow notifications when the phone asks. While a role screen is open, the phone shows "Gardavo is running" and keeps the link open with the screen off or another app in front; tap the notification to return.
 
@@ -204,6 +212,7 @@ On a self-hosted relay, follow the process's stderr in the terminal or service l
 | QR pairing                      | Working. Common-code QR encoder, verified by camera scan on a physical Android phone and by pasted text on desktop.                                                                                                          |
 | Remembered pairing              | Working in automated tests: restarted apps reconnect without a code, swap roles, and forget each other. Not yet tried by hand on a phone. A changed address needs a new code.                                                |
 | Desktop (Ubuntu)                | Charger and USB triggers verified on an Ubuntu laptop; headphone jack reading works on Linux (unplugging while armed has not been tried).                                                                                    |
+| Desktop input                   | GNOME watch registration checked on Ubuntu. Activity and service loss tested with a simulated D-Bus service. Physical cross-window input and locked-screen behaviour remain unverified.                                      |
 | Desktop idle suspend            | Blocked during a session: on Ubuntu with GNOME, `gnome-session-inhibit --list` shows Gardavo from arming to disarm or window close. No idle timeout or lid close was tried. Other desktops are untested.                     |
 | Desktop screen lock             | Locks when the guard arms, through GNOME Shell or `loginctl lock-session`. Checked in the app with logging stand-ins for those commands, not on a real screen. Other desktops are untested.                                  |
 | Guard siren switch              | Tested in the desktop app: with the siren off, the guard reached the alarm without starting its siren, and the setting was saved. Not tried on a phone.                                                                      |
@@ -212,7 +221,7 @@ On a self-hosted relay, follow the process's stderr in the terminal or service l
 | Internet relay                  | Relay pairing was tested locally and between an Ubuntu laptop and a physical Android phone. The built-in hostname and pairing across Wi-Fi and cellular networks still need a live test.                                     |
 | Installers & other OSes         | `.deb` builds on Ubuntu (unsigned, installation untried). macOS and Windows have never been run by hand; a manual CI run runs desktop tests and builds their installers.                                                     |
 
-Other limits: the desktop sees input only inside the Gardavo window, Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.
+Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.
 
 ## Tests and checks
 
