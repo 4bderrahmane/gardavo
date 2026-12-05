@@ -31,7 +31,7 @@ fun CountdownScreen(
             totalMillis = config.countdownMillis,
             currentTimeMillis = currentTimeMillis,
             caption = if (state.snapshotRequested) {
-                "Recording the power and USB baseline…"
+                "Preparing the guard…"
             } else {
                 "Step away from the device."
             },
