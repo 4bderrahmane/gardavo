@@ -7,6 +7,7 @@ import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.TimeProvider
+import com.gardavo.protocol.Message
 import com.gardavo.sensors.SensorEvent
 import com.gardavo.sensors.SimulatedSensors
 import com.gardavo.transport.inMemoryTransportPair
@@ -243,6 +244,31 @@ class GuardRuntimeAlarmTest {
         advanceTimeBy(1_200L)
         runCurrent()
         assertEquals(WatcherState.Alarm(TriggerReason.LINK_LOST), watcher.watcherState.value)
+        assertTrue(watcherAlarm.playing)
+    }
+
+    @Test
+    fun triggerReportRaisesTheAlarmOnAWatcherThatMissedTheArmAnnouncement() = runTest {
+        val (guardedTransport, watcherTransport) = inMemoryTransportPair()
+        val watcherAlarm = RecordingAlarmPlayer()
+        val watcher =
+            GuardRuntime(
+                role = Role.WATCHER,
+                config = GuardConfig(),
+                sensors = SimulatedSensors(),
+                transport = watcherTransport,
+                alarmPlayer = watcherAlarm,
+                timeProvider = { testScheduler.currentTime },
+                scope = backgroundScope,
+            )
+        runCurrent()
+        assertEquals(WatcherState.NotWatching, watcher.watcherState.value)
+
+        guardedTransport.send(Message.Trigger(7L, TriggerReason.POWER_CHANGED))
+        runCurrent()
+
+        assertEquals(WatcherState.Alarm(TriggerReason.POWER_CHANGED), watcher.watcherState.value)
+        assertEquals(WatchedSession(id = 7L, armed = true), watcher.watchedSession.value)
         assertTrue(watcherAlarm.playing)
     }
 

@@ -179,8 +179,9 @@ class GuardRuntime(
 
             is Message.Trigger -> {
                 observeSessionLocked(message.sessionId, armed = true)
+                // A watcher that missed the arm announcement learns from the trigger that the guard armed.
                 if (_watcherState.value == WatcherState.NotWatching) {
-                    processWatcherEventLocked(WatcherEvent.WatchStarted)
+                    processWatcherEventLocked(WatcherEvent.ArmReceived)
                 }
                 processWatcherEventLocked(WatcherEvent.TriggerReceived(message.reason))
             }
