@@ -14,6 +14,7 @@ It runs on **Android** and **desktop (Linux)**, built with [Kotlin Multiplatform
 ## Contents
 
 - [Quick start](#quick-start)
+- [Install a release](#install-a-release)
 - [How it works](#how-it-works)
 - [Kotlin Multiplatform at a glance](#kotlin-multiplatform-at-a-glance)
 - [Requirements](#requirements)
@@ -35,6 +36,19 @@ cd gardavo
 ```
 
 The first run might take some time while Gradle downloads its dependencies. Then follow [Both roles in one window](#1-both-roles-in-one-window).
+
+## Install a release
+
+To try Gardavo without building it, download an installer from the [Releases page](https://github.com/4bderrahmane/gardavo/releases). CI builds each one from the tagged commit.
+
+| Device | File | How to install |
+| --- | --- | --- |
+| Android 8.0 or newer | `Gardavo-<version>.apk` | Open it on the phone and allow your browser or file manager to install apps. It is signed with a debug key that changes with every build, so uninstall any other copy of Gardavo first, which also forgets its pairing. |
+| Ubuntu or another Debian-based Linux, x86-64 | `gardavo_<version>_amd64.deb` | Run `sudo apt install ./gardavo_<version>_amd64.deb` in the download folder, then start Gardavo from the app menu. |
+| Mac with Apple silicon | `Gardavo-<version>-arm64.dmg` | Never run on a Mac. It is unsigned, so macOS blocks it at first; Apple's guide to [opening an app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac) shows how to allow it. |
+| Windows, x64 | `Gardavo-<version>.msi` | Tried only in a virtual machine, without the Linux features (see [Run on desktop](#run-on-desktop)). It is unsigned, so when Windows warns that it protected your PC, choose **More info**, then **Run anyway**. |
+
+Then follow [A laptop and a phone](#3-a-laptop-and-a-phone), or press **Try both roles on this computer** in the desktop app to open the demo.
 
 ## How it works
 
@@ -161,7 +175,7 @@ Close both windows and start them again: they reconnect with no code. **Forget t
 
 ### 3. A laptop and a phone
 
-Install the app on the phone and start it on the laptop, on the same Wi-Fi network.
+Install the app on the phone, from [Run on Android](#run-on-android) or a [release](#install-a-release), and start it on the laptop, on the same Wi-Fi network.
 
 - **The phone watches the laptop.** On the laptop, choose **Guard this device**. On the phone, press **Scan a pairing code** and point the camera at the laptop's screen. Arm on the laptop, then unplug its charger.
 - **The laptop watches the phone.** On the laptop, choose **Watch the other device** and scan its code with the phone. Arm the phone, then pick it up.
@@ -188,7 +202,7 @@ When the devices are on different networks, press **Use Internet relay** on the 
 | Android (physical phone) | Charger, motion, and headphone triggers, siren, and locked-screen watching verified. Background service checked on an emulator only. |
 | Laptop and phone together | Verified in both roles over Wi-Fi: QR pairing, triggers, alarms, remote disarm, and link loss. |
 | Internet relay | Tested on one computer and between a laptop and a phone. Default relay and Wi-Fi-to-cellular not yet tried. |
-| Installers & other OSes | `.deb` installed and run on Ubuntu (unsigned). Windows tried in a VirtualBox VM, without the Linux and GNOME features. macOS never run. CI builds the `.dmg` and `.msi` on request. |
+| Installers & other OSes | `.deb` installed and run on Ubuntu (unsigned). Windows tried in a VirtualBox VM, without the Linux and GNOME features. macOS never run. CI builds the `.apk`, `.deb`, `.dmg` and `.msi` for each [release](#install-a-release). |
 
 Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.
 
