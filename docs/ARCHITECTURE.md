@@ -9,6 +9,7 @@ It describes the code as it is. It does not repeat what other files already cove
 | Build, launch, and try the app | [README.md](../README.md) |
 | See what is finished and what was verified where | The README's [Current status](../README.md#current-status) |
 | Follow the handshake step by step | [PROTOCOL.md](PROTOCOL.md) |
+| Pair across networks, or host and diagnose a relay | [RELAY.md](RELAY.md) |
 
 ## Contents
 
