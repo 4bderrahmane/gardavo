@@ -27,6 +27,7 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import com.gardavo.engine.GuardConfig
 import com.gardavo.engine.Role
 import com.gardavo.engine.TriggerReason
+import com.gardavo.engine.WatcherEvent
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.platform.SystemTimeProvider
 import com.gardavo.platform.TimeProvider
@@ -81,12 +82,8 @@ class RoleScreensUITest {
     @Test
     fun ownerPairsArmsTriggersAndDisarmsUsingOnlyTheTwoRoleScreens() = runTwoDeviceUITest { guard, watch, guardController, _ ->
         pair(guard, watch, guardController)
-
-        watch.click("Start heartbeat timer")
-        watch.await("Monitoring heartbeats manually")
-        watch.click("Stop monitoring")
         watch.await("Waiting for the guard to arm")
-        assertFalse(watch.shows("Disarm not confirmed"))
+        assertFalse(watch.shows("Start heartbeat timer"))
 
         guard.chooseCountdown("3s")
         guard.await("Watcher verified: Pixel 8")
@@ -538,17 +535,17 @@ class RoleScreensUITest {
         val phone = RestartableDevice("Pixel 8")
         runTwoDeviceUITest(launchGuard = laptop::launch, launchWatch = phone::launch) { guard, watch, guardController, watchController ->
             pair(guard, watch, guardController)
-            // An idle guard sends no heartbeats, so a long link-loss time keeps this manual watch from raising its alarm.
+            // An idle guard sends no heartbeats, so a long link-loss time keeps this watch from raising its alarm.
             assertTrue(watchController.updateSettings(watchController.config.value.copy(missedHeartbeatThreshold = 60)))
-            watch.click("Start heartbeat timer")
-            watch.await("Monitoring heartbeats manually")
+            runBlocking { assertNotNull(watchController.runtime.value).dispatchWatcher(WatcherEvent.ArmReceived) }
+            watch.await("Guard is armed")
 
             guard.click(BACK_LABEL)
             guard.click("Watch the other device")
             watch.await("The guard refused this device")
             watch.await("ThinkPad now holds this device's role")
 
-            watch.click("Stop monitoring")
+            watch.click("Disarm guard")
             watch.await("Watcher verified: ThinkPad")
             guard.await("Connected and verified")
         }

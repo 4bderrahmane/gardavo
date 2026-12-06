@@ -151,7 +151,7 @@ A wrong PIN never changes the state, so it cannot extend the grace deadline. An 
 
 | State | Event and condition | Next state | Effects |
 |---|---|---|---|
-| `NotWatching` | `WatchStarted` or `ArmReceived` | `Watching(lastHeartbeatAt = now)` | none |
+| `NotWatching` | `ArmReceived` | `Watching(lastHeartbeatAt = now)` | none |
 | `Watching` | `ArmReceived` or `HeartbeatReceived` | `Watching(lastHeartbeatAt = now)` | none |
 | `Watching` | `Tick`, `now - lastHeartbeatAt >= linkLossMillis` | `Alarm(LINK_LOST)` | `StartSiren` |
 | `Watching` | `TriggerReceived(reason)` | `Alarm(reason)` | `StartSiren` |
@@ -215,8 +215,7 @@ The UI uses commands. It cannot inject raw reducer events; `dispatchGuarded` and
 | `cancelArming()` | Guarded | Returns to idle only if the countdown has not yet reached the baseline read. |
 | `submitPin(candidate)` | Guarded | Compares against the session's PIN digest and feeds the verdict to the reducer. |
 | `updateConfig(config)` | Both | Replaces the config in place. Refused unless idle: a guard with no session or arm request pending, or a watcher that is not watching. Keeps the pairing, counters, and verified peer. |
-| `startWatching()` | Watcher | Starts the heartbeat deadline by hand. |
-| `requestDisarm()` | Watcher | Silences the watcher and requests disarm for the session shown on screen. A retry targets that same session. Before any session announcement, the button only stops manual monitoring. |
+| `requestDisarm()` | Watcher | Silences the watcher and requests disarm for the session shown on screen. A retry targets that same session. |
 | `close()` | Both | Cancels all jobs, stops audio, releases the keep-alive, and clears the PIN vault. |
 
 The runtime publishes these `StateFlow`s: `guardedState`, `watcherState`, `config`, `currentTimeMillis`, `peerVerified`, `peerAuthFailed`, `watchedSession`, `remoteDisarmPending`, `audioAvailable`, `armedScreenVisible`, `inputCoverage`, `lastNotification`, and `sessionActive`.

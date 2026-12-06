@@ -312,17 +312,7 @@ class GuardRuntime(
         }
     }
 
-    fun startWatching() {
-        check(role == Role.WATCHER) { "Only a watcher runtime can start watching." }
-        runtimeScope.launch {
-            dispatchWatcher(WatcherEvent.WatchStarted)
-        }
-    }
-
-    /**
-     * Silences the watcher and requests disarm for the session shown on screen. Without an announced session,
-     * it stops local monitoring only.
-     */
+    /** Silences the watcher and requests disarm for the session shown on screen. */
     fun requestDisarm() = requestDisarm(observedSession.value?.id)
 
     /** Preserves the session ID shown at the time of the click. */

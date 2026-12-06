@@ -1,8 +1,6 @@
 package com.gardavo.engine
 
 sealed interface WatcherEvent {
-    data object WatchStarted : WatcherEvent
-
     data object Tick : WatcherEvent
 
     data object ArmReceived : WatcherEvent

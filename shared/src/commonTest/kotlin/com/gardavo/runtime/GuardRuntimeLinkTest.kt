@@ -55,7 +55,7 @@ class GuardRuntimeLinkTest {
             )
         runCurrent()
         assertTrue(watcher.peerVerified.value)
-        watcher.startWatching()
+        link.guardEnd.send(Message.Arm(1L))
         runCurrent()
 
         advanceTimeBy(500L)

@@ -9,9 +9,7 @@ fun reduceWatcher(
 ): Transition<WatcherState> = when (state) {
     WatcherState.NotWatching -> {
         when (event) {
-            WatcherEvent.WatchStarted,
-            WatcherEvent.ArmReceived,
-            -> Transition(WatcherState.Watching(lastHeartbeatAt = now))
+            WatcherEvent.ArmReceived -> Transition(WatcherState.Watching(lastHeartbeatAt = now))
 
             WatcherEvent.Tick,
             WatcherEvent.HeartbeatReceived,
@@ -59,8 +57,6 @@ fun reduceWatcher(
                     effects = listOf(Effect.StopSiren),
                 )
             }
-
-            WatcherEvent.WatchStarted -> Transition(state)
         }
     }
 
@@ -80,7 +76,6 @@ fun reduceWatcher(
                 )
             }
 
-            WatcherEvent.WatchStarted,
             WatcherEvent.Tick,
             WatcherEvent.ArmReceived,
             WatcherEvent.HeartbeatReceived,

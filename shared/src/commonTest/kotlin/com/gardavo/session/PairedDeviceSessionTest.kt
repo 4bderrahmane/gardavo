@@ -1,6 +1,7 @@
 package com.gardavo.session
 
 import com.gardavo.engine.Role
+import com.gardavo.engine.WatcherEvent
 import com.gardavo.engine.WatcherState
 import com.gardavo.platform.AlarmPlayer
 import com.gardavo.protocol.HandshakeFailure
@@ -85,10 +86,10 @@ class PairedDeviceSessionTest {
         val phone = Device("Pixel 8")
         val (laptopController, phoneController) = pairWithCode(laptop.launch(), phone.launch(), Role.GUARDED)
         try {
-            // An idle guard sends no heartbeats, so a long link-loss time keeps this manual watch from raising its alarm.
+            // An idle guard sends no heartbeats, so a long link-loss time keeps this watch from raising its alarm.
             assertTrue(phoneController.updateSettings(phoneController.config.value.copy(missedHeartbeatThreshold = 60)))
             val watchRuntime = assertNotNull(phoneController.runtime.value)
-            watchRuntime.startWatching()
+            watchRuntime.dispatchWatcher(WatcherEvent.ArmReceived)
             withTimeout(WAIT_MILLIS) {
                 watchRuntime.watcherState.first { it is WatcherState.Watching }
             }

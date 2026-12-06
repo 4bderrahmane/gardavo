@@ -26,7 +26,6 @@ fun AlarmScreen(
     peerConnected: Boolean = true,
     onSubmitPin: (String) -> Unit = {},
     onRequestDisarm: () -> Unit = {},
-    canDisarmPeer: Boolean = true,
 ) {
     // Only the alarm's own controls leave it, so back cannot hide a siren that is still sounding.
     SystemBackHandler {}
@@ -40,7 +39,7 @@ fun AlarmScreen(
             }
             when (role) {
                 Role.GUARDED -> GuardedAlarmActions(reason = reason, onSubmitPin = onSubmitPin)
-                Role.WATCHER -> WatcherAlarmActions(peerConnected, canDisarmPeer, onRequestDisarm)
+                Role.WATCHER -> WatcherAlarmActions(peerConnected, onRequestDisarm)
             }
         }
     }
@@ -78,24 +77,13 @@ private fun GuardedAlarmActions(reason: TriggerReason, onSubmitPin: (String) -> 
 }
 
 @Composable
-private fun WatcherAlarmActions(
-    peerConnected: Boolean,
-    canDisarmPeer: Boolean,
-    onRequestDisarm: () -> Unit,
-) {
+private fun WatcherAlarmActions(peerConnected: Boolean, onRequestDisarm: () -> Unit) {
     val (explanation, action) =
-        when {
-            !canDisarmPeer -> "The manual heartbeat timer ran out before the guard announced a session." to "Silence"
-
-            peerConnected -> {
-                "This silences the watcher and sends an encrypted disarm request to the guard." to
-                    "Silence and disarm guard"
-            }
-
-            else -> {
-                "The guard is unreachable. This silences the watcher; the disarm stays unconfirmed until " +
-                    "the guard answers." to "Silence and request disarm"
-            }
+        if (peerConnected) {
+            "This silences the watcher and sends an encrypted disarm request to the guard." to "Silence and disarm guard"
+        } else {
+            "The guard is unreachable. This silences the watcher; the disarm stays unconfirmed until " +
+                "the guard answers." to "Silence and request disarm"
         }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Hint(explanation)

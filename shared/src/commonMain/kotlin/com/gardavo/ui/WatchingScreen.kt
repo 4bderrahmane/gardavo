@@ -22,12 +22,9 @@ fun WatchingScreen(
     connectionError: String? = null,
     /** Why the guard refused this device when it last reconnected. */
     refusal: String? = null,
-    onStartWatching: () -> Unit = {},
     onRequestDisarm: () -> Unit = {},
     onChangeCode: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
-    canDisarmPeer: Boolean = true,
-    peerArmed: Boolean = true,
 ) {
     val (linkStatus, linkTone) =
         when {
@@ -80,7 +77,6 @@ fun WatchingScreen(
                     title = if (remoteDisarmPending) "Waiting for disarm confirmation" else "Waiting for the guard to arm",
                 ) {
                     Hint("Heartbeat monitoring starts on its own when the guard finishes its countdown.")
-                    SecondaryButton(text = "Start heartbeat timer", onClick = onStartWatching)
                 }
             }
 
@@ -89,8 +85,6 @@ fun WatchingScreen(
                     state = state,
                     currentTimeMillis = currentTimeMillis,
                     config = config,
-                    peerArmed = peerArmed,
-                    canDisarmPeer = canDisarmPeer,
                     onRequestDisarm = onRequestDisarm,
                 )
             }
@@ -105,8 +99,6 @@ private fun WatchingSection(
     state: WatcherState.Watching,
     currentTimeMillis: Long,
     config: GuardConfig,
-    peerArmed: Boolean,
-    canDisarmPeer: Boolean,
     onRequestDisarm: () -> Unit,
 ) {
     val linkLossMillis = config.linkLossMillis
@@ -118,7 +110,7 @@ private fun WatchingSection(
             else -> Tone.DANGER to "Heartbeats missing"
         }
 
-    Section(title = if (peerArmed) "Guard is armed" else "Monitoring heartbeats manually") {
+    Section(title = "Guard is armed") {
         HeartbeatTrace(
             lastHeartbeatAt = state.lastHeartbeatAt,
             currentTimeMillis = currentTimeMillis,
@@ -131,11 +123,7 @@ private fun WatchingSection(
             "A heartbeat every ${config.heartbeatMillis / 1000}s. The alarm sounds after " +
                 "${linkLossMillis / 1000}s without one.",
         )
-        if (canDisarmPeer) {
-            PrimaryButton(text = "Disarm guard", onClick = onRequestDisarm)
-        } else {
-            SecondaryButton(text = "Stop monitoring", onClick = onRequestDisarm)
-        }
+        PrimaryButton(text = "Disarm guard", onClick = onRequestDisarm)
     }
 }
 

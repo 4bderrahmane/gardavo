@@ -12,16 +12,10 @@ class WatcherReducerTest {
     }
 
     @Test
-    fun startingWatchSeedsHeartbeatTime() {
-        val config = GuardConfig()
-
-        val byWatchStarted = reduceWatcher(WatcherState.NotWatching, WatcherEvent.WatchStarted, 5_000L, config)
-        assertEquals(WatcherState.Watching(lastHeartbeatAt = 5_000L), byWatchStarted.state)
-        assertEquals(emptyList(), byWatchStarted.effects)
-
-        val byArmReceived = reduceWatcher(WatcherState.NotWatching, WatcherEvent.ArmReceived, 6_500L, config)
-        assertEquals(WatcherState.Watching(lastHeartbeatAt = 6_500L), byArmReceived.state)
-        assertEquals(emptyList(), byArmReceived.effects)
+    fun armAnnouncementSeedsHeartbeatTime() {
+        val result = reduceWatcher(WatcherState.NotWatching, WatcherEvent.ArmReceived, 6_500L, GuardConfig())
+        assertEquals(WatcherState.Watching(lastHeartbeatAt = 6_500L), result.state)
+        assertEquals(emptyList(), result.effects)
     }
 
     @Test
@@ -116,9 +110,7 @@ class WatcherReducerTest {
                 WatcherState.NotWatching to WatcherEvent.TriggerReceived(TriggerReason.INPUT),
                 WatcherState.NotWatching to WatcherEvent.DisarmRequested,
                 WatcherState.NotWatching to WatcherEvent.DisarmReceived,
-                watching to WatcherEvent.WatchStarted,
                 watching to WatcherEvent.Tick,
-                alarm to WatcherEvent.WatchStarted,
                 alarm to WatcherEvent.Tick,
                 alarm to WatcherEvent.ArmReceived,
                 alarm to WatcherEvent.HeartbeatReceived,

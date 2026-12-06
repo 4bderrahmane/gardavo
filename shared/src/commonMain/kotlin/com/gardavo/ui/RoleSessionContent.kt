@@ -203,9 +203,6 @@ fun WatcherRoleContent(
                             remoteDisarmPending = remoteDisarmPending,
                             connectionError = connectionError,
                             refusal = refusal,
-                            onStartWatching = runtime::startWatching,
-                            peerArmed = session?.armed == true,
-                            canDisarmPeer = session != null,
                             onRequestDisarm = { runtime.requestDisarm(session?.id) },
                             onChangeCode = link?.onChangeCode?.takeIf { fromCode },
                             onBack = onBack,
@@ -220,7 +217,6 @@ fun WatcherRoleContent(
                     reason = current.reason,
                     audioAvailable = audioAvailable,
                     peerConnected = peerConnected,
-                    canDisarmPeer = session != null,
                     onRequestDisarm = { runtime.requestDisarm(session?.id) },
                 )
             }
