@@ -1,7 +1,9 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -113,9 +115,11 @@ compose.resources {
     packageOfResClass = "com.gardavo.resources"
 }
 
+val desktopMainClass = "com.gardavo.Main_jvmKt"
+
 compose.desktop {
     application {
-        mainClass = "com.gardavo.Main_jvmKt"
+        mainClass = desktopMainClass
 
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Dmg, TargetFormat.Msi)
@@ -129,6 +133,7 @@ compose.desktop {
 
             linux {
                 shortcut = true
+                menuGroup = "System;Security;"
                 // The window icon doubles as the Linux package icon, which must be a PNG.
                 iconFile.set(project.file("src/jvmMain/composeResources/drawable/gardavo_icon.png"))
             }
@@ -141,6 +146,32 @@ compose.desktop {
                 iconFile.set(project.file("packaging/gardavo.ico"))
             }
         }
+    }
+}
+
+interface InjectedExecOperations {
+    @get:Inject
+    val execOperations: ExecOperations
+}
+
+// jpackage writes the menu entry without StartupWMClass, which GNOME needs to match the open window to the entry.
+// Java's X11 toolkit names the window class after the main class, with dashes for dots.
+val desktopEntryAdditions = listOf(
+    "Keywords=anti-theft;alarm;guard;watcher;",
+    "StartupWMClass=${desktopMainClass.replace('.', '-')}",
+)
+
+tasks.withType<AbstractJPackageTask>().matching { it.targetFormat == TargetFormat.Deb }.configureEach {
+    val execOperations = project.objects.newInstance<InjectedExecOperations>().execOperations
+    doLast {
+        val deb = destinationDir.asFileTree.matching { include("*.deb") }.singleFile
+        val tree = temporaryDir.resolve("deb")
+        tree.deleteRecursively()
+        execOperations.exec { commandLine("dpkg-deb", "--raw-extract", deb, tree) }
+        val entry = tree.resolve("opt").walk().single { it.isFile && it.extension == "desktop" }
+        entry.writeText((entry.readLines() + desktopEntryAdditions).joinToString(separator = "\n", postfix = "\n"))
+        execOperations.exec { commandLine("dpkg-deb", "--root-owner-group", "--build", tree, deb) }
+        tree.deleteRecursively()
     }
 }
 
