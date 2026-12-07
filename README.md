@@ -163,7 +163,7 @@ If the connection fails, the screen names the route and the address it tried; ch
 
 ### 2. Across networks, through a relay
 
-When the devices are on different networks, press **Use Internet relay** on the device showing the code, then scan the new code. [docs/RELAY.md](docs/RELAY.md) explains what the relay can see, how to run your own, and how to read its logs.
+When the devices are on different networks, press **Use Internet relay** on the device showing the code, then scan the new code. The app uses the relay at `wss://relay.4bderrahmane.com` unless you set another in **Settings**, so there is nothing to host or configure. [docs/RELAY.md](docs/RELAY.md) explains what the relay can see, how to run your own, and how to read its logs.
 
 ### 3. Two windows on one computer
 
