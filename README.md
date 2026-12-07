@@ -4,6 +4,10 @@ Gardavo turns two devices into an anti-theft guard. Leave your laptop or phone *
 
 It runs on **Android** and **desktop (Linux)**, built with [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) and [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/). About **83%** of the production Kotlin, including every screen, is common code. Gardavo is an entry for the [Kotlin Multiplatform Contest](https://kotlinconf.com/contest/) (KotlinConf 2027).
 
+**Watch the screencast on [YouTube](https://www.youtube.com/watch?v=tJSHo-xZBWE)** to see the main features before you build anything.
+
+[![Gardavo screencast on YouTube](https://img.youtube.com/vi/tJSHo-xZBWE/maxresdefault.jpg)](https://www.youtube.com/watch?v=tJSHo-xZBWE)
+
 ## What makes it different
 
 - **The alarm reaches you, not just the thief.** A siren on a stolen laptop can be ignored. The watcher in your pocket goes off too, and it goes off when the guarded device is switched off or cut from the network, because its heartbeats stop.
