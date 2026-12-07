@@ -214,7 +214,7 @@ Without audio output, the red alarm panels still show which role triggered and w
 | Guard siren switch | Tested in the desktop app, not on a phone. |
 | Android (physical phone) | Charger, motion, and headphone triggers, siren, and locked-screen watching verified. Background service checked on an emulator only. |
 | Laptop and phone together | Verified in both roles over Wi-Fi: QR pairing, triggers, alarms, remote disarm, and link loss. |
-| Internet relay | Tested on one computer and between a laptop and a phone. Default relay and Wi-Fi-to-cellular not yet tried. |
+| Internet relay | Tested on one computer and between a laptop and a phone, including through the default relay. Wi-Fi-to-cellular not yet tried. |
 | Installers & other OSes | `.deb` installed and run on Ubuntu (unsigned). Windows tried in a VirtualBox VM, without the Linux and GNOME features. macOS never run. CI builds the `.apk`, `.deb`, `.dmg` and `.msi` for each [release](#install-a-release). |
 
 Bluetooth headphones are not counted, and the key exchange has had no outside review. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#known-limitations) keeps the full list.

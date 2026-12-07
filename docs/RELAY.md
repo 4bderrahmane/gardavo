@@ -154,4 +154,4 @@ The relay writes timestamped events to stderr. Each room gets a random ID of its
 - Registering a room needs no account, so anyone who can reach a relay can fill its 256 rooms and keep new pairings out.
 - A live session on the local network cannot move to the relay; the route is chosen before pairing.
 
-Relay pairing has been tried on one computer and between an Ubuntu laptop and a physical Android phone. The default relay's hostname and a pairing across Wi-Fi and cellular networks still need a live test.
+Relay pairing has been tried on one computer and between an Ubuntu laptop and a physical Android phone, including through the default relay. A pairing across Wi-Fi and cellular networks still needs a live test.
