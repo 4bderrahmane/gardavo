@@ -31,15 +31,20 @@ It runs on **Android** and **desktop (Linux)**, built with [Kotlin Multiplatform
 
 ## Quick start
 
-With **JDK 17 or newer** installed, this opens both roles side by side in one window. It needs no Android SDK and no second device.
+Gardavo is two devices watching each other, so try it on a Linux laptop and an Android phone. They can share a Wi-Fi network, or sit on different networks and pair through the Internet relay.
 
-```bash
-git clone https://github.com/4bderrahmane/gardavo.git
-cd gardavo
-./gradlew demo
-```
+1. On the phone, install `Gardavo-<version>.apk` from the [latest release](https://github.com/4bderrahmane/gardavo/releases/latest), or build it yourself as in [Run on Android](#run-on-android).
+2. On the laptop, with **JDK 17 or newer** installed, start the desktop app. It needs no Android SDK. The first run might take some time while Gradle downloads its dependencies.
 
-The first run might take some time while Gradle downloads its dependencies. Then follow [Both roles in one window](#1-both-roles-in-one-window).
+   ```bash
+   git clone https://github.com/4bderrahmane/gardavo.git
+   cd gardavo
+   ./gradlew desktop
+   ```
+
+3. Follow [A laptop and a phone](#1-a-laptop-and-a-phone). On different networks, first press **Use Internet relay** on the device showing the pairing code, as in [Across networks, through a relay](#2-across-networks-through-a-relay).
+
+Without a phone, [Two windows on one computer](#3-two-windows-on-one-computer) pairs two real app windows over the encrypted link. `./gradlew demo` is only a simulation: buttons stand in for the sensors and both roles run in one window, so it shows the screens and the alarm flow but tests no real hardware, network, or second device.
 
 ## Install a release
 
@@ -52,7 +57,7 @@ To try Gardavo without building it, download an installer from the [Releases pag
 | Mac with Apple silicon | `Gardavo-<version>-arm64.dmg` | Never run on a Mac. It is unsigned, so macOS blocks it at first; Apple's guide to [opening an app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac) shows how to allow it. |
 | Windows, x64 | `Gardavo-<version>.msi` | Tried only in a virtual machine, without the Linux features (see [Run on desktop](#run-on-desktop)). It is unsigned, so when Windows warns that it protected your PC, choose **More info**, then **Run anyway**. |
 
-Then follow [A laptop and a phone](#3-a-laptop-and-a-phone), or press **Try both roles on this computer** in the desktop app to open the demo.
+Then follow [A laptop and a phone](#1-a-laptop-and-a-phone).
 
 ## How it works
 
@@ -114,7 +119,7 @@ Platform code only implements small interfaces declared in common code, such as 
 ./gradlew desktop
 ```
 
-A window titled **Gardavo** opens. **Try both roles on this computer** opens the same two-panel demo as `./gradlew demo`.
+A window titled **Gardavo** opens. **Try both roles on this computer** opens the same simulation as `./gradlew demo`, described in [A simulation in one window](#4-a-simulation-in-one-window).
 
 On Linux, the app keeps the computer from suspending while a session runs, and an armed guard locks the screen. To come back without an alarm, disarm from the watcher first, or set **Time to enter the PIN after a trigger** to 30 seconds so you have time to unlock and enter the PIN. Closing a laptop's lid still suspends it, which the watcher reports as a lost connection.
 
@@ -144,19 +149,23 @@ On Android 13 and later, allow notifications when asked. While a role screen is 
 
 ## Try it
 
-### 1. Both roles in one window
+Gardavo is meant for two devices, so start with a laptop and a phone. The last section is a simulation that needs neither.
 
-Run `./gradlew demo`. The guarded device is on the left and the watcher on the right, already paired. The buttons above the panels simulate the hardware, and the demo uses short timings: a 3-second countdown, 8 seconds for the PIN, and 1-second heartbeats.
+### 1. A laptop and a phone
 
-1. In **Set up the guard**, enter a PIN of at least four characters and press **Arm in 3s**. Wait for **This device is armed** on the left and **Guard is armed** on the right, where each heartbeat draws on a moving trace.
-2. Press **Unplug charger**. The watcher raises the alarm at once and names the reason. Enter the PIN on the left and press **Disarm** within 8 seconds.
-3. Arm again, press **Remove USB drive**, and let the PIN window run out. Both panels raise the alarm. Press **Silence and disarm guard** on the watcher.
-4. Try **Unplug headphones**, **Send input**, and **Move device** the same way.
-5. Arm once more and press **Cut link**. The trace runs flat, turns amber, then red, and only the watcher raises the alarm. Press **Silence and request disarm**: the watcher shows **Disarm not confirmed**, because the guard cannot hear it. Press **Restore link**, then **Disarm guard**.
+Install the app on the phone, from [Run on Android](#run-on-android) or a [release](#install-a-release), and start it on the laptop, on the same Wi-Fi network. On different networks, pair them [through the relay](#2-across-networks-through-a-relay) instead.
 
-Without audio output, the red alarm panels still show which role triggered and why.
+- **The phone watches the laptop.** On the laptop, choose **Guard this device**. On the phone, press **Scan a pairing code** and point the camera at the laptop's screen. Arm on the laptop, then unplug its charger.
+- **The laptop watches the phone.** On the laptop, choose **Watch the other device** and scan its code with the phone. Arm the phone, then pick it up.
+- **Link loss.** While the phone watches the armed laptop, turn off the phone's Wi-Fi. After 6 seconds the watcher reports "Connection lost (missed heartbeats)".
 
-### 2. Two windows on one computer
+If the connection fails, the screen names the route and the address it tried; check that both devices share a network and that the firewall allows the port. If the camera struggles with glare, press **New code**.
+
+### 2. Across networks, through a relay
+
+When the devices are on different networks, press **Use Internet relay** on the device showing the code, then scan the new code. [docs/RELAY.md](docs/RELAY.md) explains what the relay can see, how to run your own, and how to read its logs.
+
+### 3. Two windows on one computer
 
 This pairs two real app windows over the encrypted link.
 
@@ -177,19 +186,19 @@ This pairs two real app windows over the encrypted link.
 
 Close both windows and start them again: they reconnect with no code. **Forget this device** on the home screen unpairs them. The desktop keeps its identity, settings, and paired device in `~/.config/gardavo` (or `$XDG_CONFIG_HOME/gardavo`); `GARDAVO_DATA_DIR` replaces that folder.
 
-### 3. A laptop and a phone
+### 4. A simulation in one window
 
-Install the app on the phone, from [Run on Android](#run-on-android) or a [release](#install-a-release), and start it on the laptop, on the same Wi-Fi network.
+This is a quick look at the screens and the alarm flow, not a test of the app. Buttons stand in for the sensors, both roles run in one window instead of across a network, and the timings are short: a 3-second countdown, 8 seconds for the PIN, and 1-second heartbeats. Use the sections above to try real hardware and a real link.
 
-- **The phone watches the laptop.** On the laptop, choose **Guard this device**. On the phone, press **Scan a pairing code** and point the camera at the laptop's screen. Arm on the laptop, then unplug its charger.
-- **The laptop watches the phone.** On the laptop, choose **Watch the other device** and scan its code with the phone. Arm the phone, then pick it up.
-- **Link loss.** While the phone watches the armed laptop, turn off the phone's Wi-Fi. After 6 seconds the watcher reports "Connection lost (missed heartbeats)".
+Run `./gradlew demo`. The guarded device is on the left and the watcher on the right, already paired.
 
-If the connection fails, the screen names the route and the address it tried; check that both devices share a network and that the firewall allows the port. If the camera struggles with glare, press **New code**.
+1. In **Set up the guard**, enter a PIN of at least four characters and press **Arm in 3s**. Wait for **This device is armed** on the left and **Guard is armed** on the right, where each heartbeat draws on a moving trace.
+2. Press **Unplug charger**. The watcher raises the alarm at once and names the reason. Enter the PIN on the left and press **Disarm** within 8 seconds.
+3. Arm again, press **Remove USB drive**, and let the PIN window run out. Both panels raise the alarm. Press **Silence and disarm guard** on the watcher.
+4. Try **Unplug headphones**, **Send input**, and **Move device** the same way.
+5. Arm once more and press **Cut link**. The trace runs flat, turns amber, then red, and only the watcher raises the alarm. Press **Silence and request disarm**: the watcher shows **Disarm not confirmed**, because the guard cannot hear it. Press **Restore link**, then **Disarm guard**.
 
-### 4. Across networks, through a relay
-
-When the devices are on different networks, press **Use Internet relay** on the device showing the code, then scan the new code. [docs/RELAY.md](docs/RELAY.md) explains what the relay can see, how to run your own, and how to read its logs.
+Without audio output, the red alarm panels still show which role triggered and why.
 
 ## Current status
 
